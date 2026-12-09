@@ -48,7 +48,7 @@ let extraLoaded = false;
 async function loadExtra() {
   if (extraLoaded || !me || !(isAdmin || profile?.approved)) return;
   try { const s = await fb.getDoc(fb.doc(fb.db, 'content', 'speaking500')); if (!s.exists()) return; extraLoaded = true;
-    const have = new Set(SPK.speaking.map(x => x.q)); (s.data().items || []).forEach(x => { if (x && x.q && !have.has(x.q)) SPK.speaking.push({ u: String(x.u), t: String(x.t), q: String(x.q), src: '500' }) });
+    const have = new Set(SPK.speaking.map(x => x.q)); (s.data().items || []).forEach(x => { if (x && x.q && !have.has(x.q)) SPK.speaking.push({ u: String(x.u), t: String(x.t), q: String(x.q), lv: /^[ABC][12]$/.test(x.lv) ? x.lv : '', src: '500' }) });
     if ((location.hash || '').startsWith('#speak')) A.route() } catch (e) { }
 }
 /* ---------- hooks from the app ---------- */
@@ -184,14 +184,14 @@ function hostView() {
     const units = U.filter(u => u.topics.some(t => t.q.some(q => q[0] === 'mc')));
     return `<a class="crumb" href="#teacher">‹ Teacher</a><h1>Live game</h1><p class="muted">Öğrenciler kendi telefonlarından PIN ile katılır. Birden fazla sınıf seçersen sınıflar birbirine karşı yarışır.</p>
     <form id="hostf" class="qcard" style="max-width:760px">
-     <label>Questions<br><select id="hsrc"><optgroup label="Game packs">${PK.map(p => `<option value="${p.id}">${esc(p.title)}</option>`).join('')}</optgroup><optgroup label="Units">${units.map(u => `<option value="${u.id}">Unit ${u.n}: ${esc(u.title)}</option>`).join('')}</optgroup></select></label>
+     <label>Questions<br><select id="hsrc"><optgroup label="Game packs">${PK.map(p => `<option value="${p.id}">${esc(p.title)} (${esc(p.cefr || p.lv)})</option>`).join('')}</optgroup><optgroup label="Units">${units.map(u => `<option value="${u.id}">Unit ${u.n}: ${esc(u.title)}</option>`).join('')}</optgroup><optgroup label="Single topics">${units.map(u => u.topics.filter(t => t.q.some(q => q[0] === 'mc')).map(t => `<option value="${t.id}">U${u.n} · ${esc(t.title)} · ${esc(t.lv || '')}</option>`).join('')).join('')}</optgroup></select></label>
      <div class="row" style="margin-top:10px"><b>Classes</b>${CLS.map(c => `<label><input type="checkbox" name="hc" value="${c.id}" ${c.id === S.tclass ? 'checked' : ''}> ${c.name}</label>`).join('')}</div>
      <div class="row" style="margin-top:10px"><label>Rounds <select id="hn">${[5, 10, 15].map(n => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label>Seconds <select id="hs">${[15, 20, 30].map(n => `<option ${n === 20 ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
      <div class="row" style="margin-top:14px"><button class="btn">Create game</button></div></form>`;
   }
   return `<div id="host"><p class="muted">Loading…</p></div>`;
 }
-const pickPool = src => { const p = PK.find(x => x.id === src); if (p) return p.q.slice(); const u = U.find(x => x.id === src); const out = []; (u ? [u] : U).forEach(x => x.topics.forEach(t => t.q.forEach(q => { if (q[0] === 'mc') out.push(q) }))); return out };
+const pickPool = src => { const p = PK.find(x => x.id === src); if (p) return p.q.slice(); const tp = A.topicById(src)[1]; if (tp) return tp.q.filter(q => q[0] === 'mc'); const u = U.find(x => x.id === src); const out = []; (u ? [u] : U).forEach(x => x.topics.forEach(t => t.q.forEach(q => { if (q[0] === 'mc') out.push(q) }))); return out };
 
 async function createGame(src, classes, n, secs) {
   const pin = String(Math.floor(100000 + Math.random() * 900000));
@@ -246,7 +246,7 @@ function renderGame(g, host) {
    <div class="tiles" style="margin-top:12px">${tiles}</div>
    ${g.phase === 'reveal' ? `${!host ? `<div class="fb ${mine === g.correct ? 'ok' : 'no'}">${mine === g.correct ? 'Correct!' : 'Not this time.'} ${esc(g.why || '')}</div>` : `<div class="fb ok">${esc(g.why || '')}</div>`}<div class="sec board">${boardList(g.board, g.classBoard)}</div>` : ''}
    ${host ? `<div class="row" style="margin-top:14px">${g.phase === 'q' ? `<button class="btn" data-host="reveal">Reveal answer</button>` : `<button class="btn" data-host="next">${g.qi + 1 < g.total ? 'Next question' : 'Final results'}</button>`}<button class="btn alt" data-host="end">End game</button></div>` : ''}`;
-  if (g.phase === 'reveal' && !host && S.notedQi !== g.qi) { S.notedQi = g.qi; if (mine === g.correct) A.playNotif() }
+  if (g.phase === 'reveal' && !host && S.notedQi !== g.qi) { S.notedQi = g.qi; if (mine === g.correct) A.playNotif(); else if (A.playFail) A.playFail() }
 }
 setInterval(() => { document.querySelectorAll('[data-ends]').forEach(t => { const l = Math.max(0, Math.round((+t.dataset.ends - Date.now()) / 1000)); t.textContent = l > 0 ? l : "Time's up!" }) }, 500);
 
@@ -414,7 +414,7 @@ function mediaEditor(m) {
   m = m || { type: 'clip', title: '', url: '', level: 'A2', classes: CLS.map(c => c.id), vocab: [], qs: [], gap: '', speak: [] };
   return `<a class="crumb" href="#media">‹ Videos & songs</a><h1>${m.id ? 'Edit activity' : 'New activity'}</h1>
   <form id="mform" class="qcard" style="max-width:820px;display:grid;gap:10px">
-   <div class="row"><label>Type <select id="mtype"><option value="clip" ${m.type === 'clip' ? 'selected' : ''}>Clip (cartoon, series, film)</option><option value="song" ${m.type === 'song' ? 'selected' : ''}>Song</option></select></label><label>Level <select id="mlv">${['A1', 'A2', 'B1', 'B2'].map(l => `<option ${m.level === l ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+   <div class="row"><label>Type <select id="mtype"><option value="clip" ${m.type === 'clip' ? 'selected' : ''}>Clip (cartoon, series, film)</option><option value="song" ${m.type === 'song' ? 'selected' : ''}>Song</option></select></label><label>Level <select id="mlv">${['A1', 'A2', 'B1', 'B2', 'C1'].map(l => `<option ${m.level === l ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
    <label>Title<br><input class="namein" id="mtitle" maxlength="80" required value="${esc(m.title)}"></label>
    <label>YouTube link (official channel)<br><input class="namein" id="murl" required value="${esc(m.url)}" placeholder="https://www.youtube.com/watch?v=..."></label>
    <div class="row"><b>Classes</b>${CLS.map(c => `<label><input type="checkbox" name="mc" value="${c.id}" ${m.classes.includes(c.id) ? 'checked' : ''}> ${c.name}</label>`).join('')}</div>

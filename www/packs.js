@@ -1,6 +1,6 @@
 // Extra multiple-choice packs for Team Battle (classroom games). Same format as unit exercises.
 SPK.packs=[
-{id:"p-psc",title:"Present Simple vs Present Continuous",lv:"9th grade",q:[
+{id:"p-psc",cefr:"A1–A2",title:"Present Simple vs Present Continuous",lv:"9th grade",q:[
 ["mc","Look! The baby ___.",["sleeps","is sleeping","sleep"],1,"'Look!' şu an olan eylem: Present Continuous."],
 ["mc","My father ___ to work every day.",["drives","is driving","drive"],0,"every day: alışkanlık, Present Simple."],
 ["mc","I ___ my homework now. Can you call me later?",["do","am doing","does"],1,"now: şu an."],
@@ -17,7 +17,7 @@ SPK.packs=[
 ["mc","How often ___ she ___ the gym?",["is / going to","does / go to","do / go to"],1,"How often: sıklık, Present Simple."],
 ["mc","Be quiet! The students ___ an exam.",["take","are taking","takes"],1,"Şu an devam eden eylem."],
 ["mc","We never ___ to school by bus.",["are going","go","goes"],1,"never: sıklık zarfı, Present Simple."]]},
-{id:"p-pspc",title:"Past Simple vs Past Continuous",lv:"9th–10th grade",q:[
+{id:"p-pspc",cefr:"A2",title:"Past Simple vs Past Continuous",lv:"9th–10th grade",q:[
 ["mc","I ___ TV when the phone rang.",["watched","was watching","am watching"],1,"Kesilen uzun eylem."],
 ["mc","She ___ to Paris last summer.",["went","was going","goes"],0,"last summer: bitmiş eylem."],
 ["mc","While we ___ dinner, the lights went out.",["had","were having","have"],1,"while + Past Continuous."],
@@ -28,7 +28,7 @@ SPK.packs=[
 ["mc","They ___ football at 5 o'clock.",["played","were playing","play"],1,"Saat 5'te devam ediyor."],
 ["mc","When I arrived, she ___ a cake.",["made","was making","makes"],1,"Geldiğimde devam ediyordu."],
 ["mc","Mozart ___ his first symphony at the age of eight.",["wrote","was writing","writes"],0,"Tamamlanmış geçmiş eylem."]]},
-{id:"p-fut",title:"will vs be going to",lv:"9th–10th grade",q:[
+{id:"p-fut",cefr:"A2–B1",title:"will vs be going to",lv:"9th–10th grade",q:[
 ["mc","Look at those clouds! It ___ rain.",["will","is going to","is"],1,"Kanıta dayalı tahmin."],
 ["mc","I'm hungry. — I ___ make you a sandwich.",["will","am going to","make"],0,"Anlık karar."],
 ["mc","We ___ visit our cousins next weekend. We planned it last month.",["will","are going to","visit"],1,"Önceden plan."],
@@ -37,7 +37,7 @@ SPK.packs=[
 ["mc","She has bought paint. She ___ paint her room.",["will","is going to","paints"],1,"Niyet: be going to."],
 ["mc","The phone is ringing. — I ___ answer it.",["'ll","'m going to","answer"],0,"Anlık karar."],
 ["mc","Be careful! You ___ drop the glasses!",["will","are going to","drop"],1,"Şu anki kanıt."]]},
-{id:"p-comp",title:"Comparatives & Superlatives",lv:"9th grade",q:[
+{id:"p-comp",cefr:"A2",title:"Comparatives & Superlatives",lv:"9th grade",q:[
 ["mc","An elephant is ___ than a horse.",["big","bigger","biggest"],1,"Karşılaştırma: -er."],
 ["mc","This is the ___ day of my life!",["happier","happiest","most happy"],1,"Üstünlük: the -iest."],
 ["mc","Maths is ___ than English for me.",["difficulter","more difficult","most difficult"],1,"Uzun sıfat: more."],
@@ -46,7 +46,7 @@ SPK.packs=[
 ["mc","Today is ___ than yesterday.",["bad","worse","worst"],1,"bad-worse-worst."],
 ["mc","Mount Everest is the ___ mountain in the world.",["higher","highest","most high"],1,"Üstünlük."],
 ["mc","She sings ___ than her sister.",["more beautifully","beautifuller","most beautiful"],0,"Zarf karşılaştırması."]]},
-{id:"p-modal",title:"can, must, have to, should",lv:"9th–10th grade",q:[
+{id:"p-modal",cefr:"A2–B1",title:"can, must, have to, should",lv:"9th–10th grade",q:[
 ["mc","You ___ use your phone in the exam. It's forbidden.",["mustn't","don't have to","should"],0,"Yasak."],
 ["mc","Tomorrow is a holiday, so we ___ go to school.",["mustn't","don't have to","can't"],1,"Gerekli değil."],
 ["mc","You look tired. You ___ go to bed early.",["should","mustn't","can't"],0,"Tavsiye."],
@@ -57,7 +57,7 @@ SPK.packs=[
 ["mc","Drivers ___ stop at a red light.",["must","should not","can't"],0,"Zorunluluk."]]}
 ];
 SPK.packs.push(
-{id:"p-vocab-a2",title:"Everyday vocabulary",lv:"A2",q:[
+{id:"p-vocab-a2",cefr:"A2",title:"Everyday vocabulary",lv:"A2",q:[
 ["mc","You use a ___ to cut paper.",["spoon","pair of scissors","towel"],1,"scissors = makas."],
 ["mc","The opposite of 'cheap' is ___.",["expensive","easy","empty"],0,"cheap ↔ expensive."],
 ["mc","A person who repairs cars is a ___.",["chef","mechanic","pilot"],1,"mechanic = tamirci."],
@@ -70,7 +70,7 @@ SPK.packs.push(
 ["mc","It's raining. Take an ___.",["umbrella","envelope","ambulance"],0,"umbrella = şemsiye."],
 ["mc","A place where you watch films is a ___.",["library","cinema","pharmacy"],1,"cinema = sinema."],
 ["mc","Which word means 'çok güzel, harika'?",["awful","gorgeous","boring"],1,"gorgeous = harika, çok güzel."]]},
-{id:"p-phrasal",title:"Phrasal verbs",lv:"B1",q:[
+{id:"p-phrasal",cefr:"B1",title:"Phrasal verbs",lv:"B1",q:[
 ["mc","Please ___ your shoes before you come in.",["take off","take after","take up"],0,"take off = çıkarmak."],
 ["mc","I ___ at 7 every morning.",["get up","get on","get over"],0,"get up = kalkmak."],
 ["mc","Can you ___ my cat while I'm on holiday?",["look after","look for","look up"],0,"look after = bakmak, ilgilenmek."],
@@ -81,7 +81,7 @@ SPK.packs.push(
 ["mc","Please ___ the TV. It's too loud.",["turn down","turn up","turn into"],0,"turn down = sesini kısmak."],
 ["mc","It took me two weeks to ___ the flu.",["get over","get on","get up"],0,"get over = atlatmak."],
 ["mc","The plane ___ at 9:30.",["took off","took after","took up"],0,"take off = havalanmak."]]},
-{id:"p-idioms",title:"Idioms & daily expressions",lv:"B1–B2",q:[
+{id:"p-idioms",cefr:"B1–B2",title:"Idioms & daily expressions",lv:"B1–B2",q:[
 ["mc","'It's a piece of cake' means it is ___.",["delicious","very easy","expensive"],1,"Çocuk oyuncağı."],
 ["mc","'Break a leg!' is said to wish someone ___.",["good luck","a fast recovery","a happy birthday"],0,"Bol şans (özellikle sahneye çıkmadan önce)."],
 ["mc","'I'm feeling under the weather' means I'm ___.",["cold","a bit ill","very happy"],1,"Kendimi biraz hasta hissediyorum."],
@@ -92,7 +92,7 @@ SPK.packs.push(
 ["mc","'Spill the beans' means ___.",["cook dinner","tell a secret","make a mess"],1,"Sırrı açıklamak."],
 ["mc","How do you answer 'How do you do?'",["Fine, thanks.","How do you do?","I do my homework."],1,"Resmî selamlaşmaya aynı ifadeyle karşılık verilir."],
 ["mc","'I'm all ears' means ___.",["I'm listening carefully","My ears hurt","I can't hear"],0,"Can kulağıyla dinliyorum."]]},
-{id:"p-spell",title:"Spelling & word forms",lv:"A2–B1",q:[
+{id:"p-spell",cefr:"A2–B1",title:"Spelling & word forms",lv:"A2–B1",q:[
 ["mc","Which spelling is correct?",["recieve","receive","receeve"],1,"i before e, except after c: receive."],
 ["mc","Which spelling is correct?",["beautiful","beatiful","beautifull"],0,"beautiful."],
 ["mc","The noun form of 'decide' is ___.",["decision","decidement","decisive"],0,"decide → decision."],

@@ -2,5 +2,5 @@
   "appId": "app.speakopat.english",
   "appName": "Speakopat English",
   "webDir": "www",
-  "server": { "url": "https://klknight.github.io/speakopat/", "cleartext": false }
+  "server": { "url": "https://speakopat.github.io/speakopat/", "cleartext": false }
 }

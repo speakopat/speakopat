@@ -1,6 +1,7 @@
 
 {
-window.SPKAPP={};const U=SPK.units,S=SPK.speaking,W=SPK.writing,PK=SPK.packs||[],CLASSES=['9/A','10/A','11/A','11/B'],app=document.getElementById('app');
+window.SPKAPP={};const LVS=['A1','A2','B1','B2','C1'],lvB=l=>l?`<span class="lv lv-${esc(l.slice(0,2))}" title="CEFR level">${esc(l)}</span>`:'',lvRange=a=>{const s=[...new Set(a.filter(Boolean))].sort();return s.length?(s.length>1?s[0]+'–'+s[s.length-1]:s[0]):''};
+const U=SPK.units,S=SPK.speaking,W=SPK.writing,PK=SPK.packs||[],CLASSES=['9/A','10/A','11/A','11/B'],app=document.getElementById('app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('spk.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('spk.'+k,JSON.stringify(v))}catch(e){}}};
 const scores=()=>store.get('scores',{});
@@ -42,12 +43,19 @@ function heroArt(){
 }
 function learn(){
  return `<h1>Grammar library</h1><p class="muted">Excellence Grade 11 kitabındaki 12 ünite. Bir üniteye dokun, konuyu oku, sonra alıştırma yap.</p>
- <div class="grid">${U.map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">Unit ${u.n}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} konu</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div>`;
+ <div class="grid">${U.map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">Unit ${u.n}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} konu ${lvB(lvRange(u.topics.map(t=>t.lv)))}</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div>
+ <div class="sec"><h2>Browse by level</h2><p class="muted">Seviyene göre konuları listele (CEFR: A1 başlangıç → C1 ileri).</p><div class="lvbar">${LVS.map(l=>{const n=U.reduce((a,u)=>a+u.topics.filter(t=>t.lv===l).length,0);return n?`<a class="btn sm alt" href="#lvl-${l}">${lvB(l)} ${n} topics</a>`:''}).join('')}</div></div>`;
+}
+function levelView(l){
+ const list=[];U.forEach(u=>u.topics.forEach(t=>{if(t.lv===l)list.push([u,t])}));
+ return `<a class="crumb" href="#learn">‹ All units</a><h1>Level ${lvB(l)} topics</h1><div class="lvbar">${LVS.map(x=>`<a class="btn sm ${x===l?'':'alt'}" href="#lvl-${x}">${x}</a>`).join('')}</div>
+ <div class="grid">${list.map(([u,t])=>`<a class="card unit" style="--c:${u.color}" href="#t-${t.id}"><span class="n">Unit ${u.n}</span><h3>${esc(t.title)}</h3><p>${esc(t.tr)}</p></a>`).join('')}</div>
+ <div class="row sec"><a class="btn" href="#speak">Speaking wheel</a></div>`;
 }
 function unit(id){
  const u=U.find(x=>x.id===id);if(!u)return learn();const s=scores();
  return `<a class="crumb" href="#learn">‹ All units</a><h1 style="color:${u.color}">Unit ${u.n}: ${esc(u.title)}</h1><p class="muted">${esc(u.tr)}</p>
- <div class="grid">${u.topics.map(t=>`<a class="card unit" style="--c:${u.color}" href="#t-${t.id}"><h3>${esc(t.title)}</h3><p>${esc(t.tr)}</p><div class="bar"><i style="width:${s[t.id]||0}%"></i></div></a>`).join('')}</div>
+ <div class="grid">${u.topics.map(t=>`<a class="card unit" style="--c:${u.color}" href="#t-${t.id}"><h3>${esc(t.title)} ${lvB(t.lv)}</h3><p>${esc(t.tr)}</p><div class="bar"><i style="width:${s[t.id]||0}%"></i></div></a>`).join('')}</div>
  <div class="row sec"><a class="btn" href="#q-${u.id}">Practise the whole unit</a><a class="btn alt" href="#speak-${u.id}">Speaking wheel for this unit</a></div>`;
 }
 function topic(id){
@@ -55,19 +63,19 @@ function topic(id){
  const i=u.topics.indexOf(t),nx=u.topics[i+1];
  const sq=shuffle(S.filter(x=>x.u===u.id)).slice(0,4);
  return `<a class="crumb" href="#u-${u.id}">‹ Unit ${u.n}: ${esc(u.title)}</a>
- <h1>${esc(t.title)}</h1><p class="muted" style="font-size:18px">${esc(t.tr)}</p>
+ <h1>${esc(t.title)} ${lvB(t.lv)}</h1><p class="muted" style="font-size:18px">${esc(t.tr)} · Level ${esc(t.lv||'')}</p>
  <div class="sec"><h2>Kurallar</h2><ul class="rules">${t.rules.map(r=>`<li>${r}</li>`).join('')}</ul></div>
  <div class="sec"><h2>Yapı</h2><div class="scroll"><table><thead><tr><th>Yapı</th><th>Formül</th><th>Örnek</th></tr></thead><tbody>${t.form.map(f=>`<tr><td><b>${esc(f[0])}</b></td><td><code>${esc(f[1])}</code></td><td>${esc(f[2])}</td></tr>`).join('')}</tbody></table></div></div>
  <div class="sec"><h2>Örnekler</h2><ul class="ex">${t.ex.map(e=>`<li>${sayBtn(e[0])}<span><b>${esc(e[0])}</b><span class="tr">${esc(e[1])}</span></span></li>`).join('')}</ul></div>
  <div class="row sec"><a class="btn" href="#q-${t.id}">Practise this topic (${t.q.length})</a>${nx?`<a class="btn alt" href="#t-${nx.id}">Next: ${esc(nx.title)}</a>`:''}</div>
- ${sq.length?`<div class="sec"><h2>Speaking: ${esc(u.title)}</h2><ul class="ex">${sq.map(q=>`<li>${sayBtn(q.q)}<span>${esc(q.q)}<span class="tr">${esc(q.t)}</span></span></li>`).join('')}</ul><p><a href="#speak-${u.id}">More questions on the wheel ›</a></p></div>`:''}`;
+ ${sq.length?`<div class="sec"><h2>Speaking: ${esc(u.title)}</h2><ul class="ex">${sq.map(q=>`<li>${sayBtn(q.q)}<span>${esc(q.q)}<span class="tr">${esc(q.t)} ${lvB(q.lv)}</span></span></li>`).join('')}</ul><p><a href="#speak-${u.id}">More questions on the wheel ›</a></p></div>`:''}`;
 }
 /* practice */
 let Q=null;
 function practiceMenu(){
  return `<h1>Practice</h1><p class="muted">Bir ünite ya da konu seç. Her soruda neden doğru olduğunu Türkçe açıklıyoruz.</p>
  <div class="row sec"><a class="btn" href="#q-mixed">Mixed test: 10 random questions</a></div>
- ${U.map(u=>`<div class="sec"><h3 style="color:${u.color}">Unit ${u.n}: ${esc(u.title)}</h3><div class="row"><a class="btn sm" href="#q-${u.id}">Whole unit</a>${u.topics.map(t=>`<a class="btn sm alt" href="#q-${t.id}">${esc(t.title)}</a>`).join('')}</div></div>`).join('')}`;
+ ${U.map(u=>`<div class="sec"><h3 style="color:${u.color}">Unit ${u.n}: ${esc(u.title)}</h3><div class="row"><a class="btn sm" href="#q-${u.id}">Whole unit</a>${u.topics.map(t=>`<a class="btn sm alt" href="#q-${t.id}">${esc(t.title)} ${lvB(t.lv)}</a>`).join('')}</div></div>`).join('')}`;
 }
 function startQuiz(key){
  let pool=[],title='';
@@ -90,7 +98,7 @@ function quizView(){
 }
 const norm=s=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/[.,!?]/g,'').replace(/\s+/g,' ').trim();
 function answer(ok,why,right){
- Q.answered=true;Q.res.push(ok);addXP(ok?10:2);
+ Q.answered=true;Q.res.push(ok);answerSound(ok);addXP(ok?10:2);
  const fb=document.getElementById('fb');
  fb.innerHTML=`<div class="fb ${ok?'ok':'no'}">${ok?'Correct!':'Not quite. Answer: <b>'+esc(right)+'</b>'}<br>${esc(why)}</div><div class="row" style="margin-top:12px"><button class="btn" id="nextq">${Q.i+1<Q.pool.length?'Next question':'See my score'}</button></div>`;
  document.getElementById('nextq').focus();
@@ -125,23 +133,25 @@ function spinTo(n,cb){
  const el=document.getElementById('wsvg');el.style.transform=`rotate(${wheel.rot}deg)`;
  const done=()=>cb(k);const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;setTimeout(done,reduce?50:4300);
 }
-let SP={u:'all'};
+let SP={u:'all',lv:'all'};
+const spPool=()=>S.filter(x=>(SP.u==='all'||x.u===SP.u)&&(SP.lv==='all'||x.lv===SP.lv));
 function speakView(uid){
  if(uid)SP.u=uid;
- const pool=SP.u==='all'?S:S.filter(x=>x.u===SP.u);
- const segs=SP.u==='all'?U.filter(u=>S.some(x=>x.u===u.id)).map(u=>({l:'U'+u.n+' '+u.title,f:x=>x.u===u.id})):[...new Set(pool.map(x=>x.t))].map(t=>({l:t,f:x=>x.t===t}));
+ let pool=spPool();if(!pool.length){SP.lv='all';pool=spPool()}
+ const segs=SP.u==='all'?U.filter(u=>pool.some(x=>x.u===u.id)).map(u=>({l:'U'+u.n+' '+u.title,f:x=>x.u===u.id})):[...new Set(pool.map(x=>x.t))].map(t=>({l:t,f:x=>x.t===t}));
  SP.segs=segs;
  return `<h1>Speaking wheel</h1><p class="muted">Çarkı çevir, gelen soruyu sayaç bitene kadar cevapla. Sınıfta projeksiyonda kullanmak için "Big screen" moduna geç.</p>
  <div class="row" style="margin-bottom:16px"><label for="spu"><b>Unit</b></label><select id="spu"><option value="all">All units (${S.length})</option>${U.filter(u=>S.some(x=>x.u===u.id)).map(u=>`<option value="${u.id}" ${SP.u===u.id?'selected':''}>Unit ${u.n}: ${esc(u.title)} (${S.filter(x=>x.u===u.id).length})</option>`).join('')}</select>
+ <label for="splv"><b>Level</b></label><select id="splv"><option value="all">All levels</option>${LVS.map(l=>{const n=S.filter(x=>x.lv===l&&(SP.u==='all'||x.u===SP.u)).length;return n?`<option value="${l}" ${SP.lv===l?'selected':''}>${l} (${n})</option>`:''}).join('')}</select>
  <label for="spt"><b>Timer</b></label><select id="spt">${[30,60,90,120].map(s=>`<option ${s===store.get('timer',60)?'selected':''} value="${s}">${s} sec</option>`).join('')}</select><button class="btn sm alt" id="bigb">Big screen</button></div>
  <div class="spin">${wheelSvg(segs.map(s=>s.l))}<div class="prompt" id="pcard"><span class="chip">Ready</span><div class="big">Spin the wheel to get a speaking question.</div><p class="muted">Tip: answer in at least three sentences and give a reason (because, so, although).</p></div></div>`;
 }
 function showSpeak(k){
- const seg=SP.segs[k];const pool=(SP.u==='all'?S:S.filter(x=>x.u===SP.u)).filter(seg.f);
+ const seg=SP.segs[k];const pool=spPool().filter(seg.f);
  const seen=store.get('seen',[]);let fresh=pool.filter(x=>!seen.includes(x.q));if(!fresh.length)fresh=pool;
  const q=fresh[Math.floor(Math.random()*fresh.length)];seen.push(q.q);store.set('seen',seen.slice(-400));
  const u=U.find(x=>x.id===q.u);const secs=+document.getElementById('spt').value;
- document.getElementById('pcard').innerHTML=`<span class="chip" style="background:${u.color};color:#fff">Unit ${u.n} · ${esc(q.t)}</span><div class="big">${esc(q.q)}</div>
+ document.getElementById('pcard').innerHTML=`<span class="chip" style="background:${u.color};color:#fff">Unit ${u.n} · ${esc(q.t)}</span> ${lvB(q.lv)}<div class="big">${esc(q.q)}</div>
  <div class="row"><span class="timer" id="tm">${secs}</span><button class="btn sm" id="tgo">Start timer</button>${sayBtn(q.q)}<button class="btn sm alt" id="again2">Same topic, new question</button></div><div class="row" style="margin-top:10px"><button class="btn sm" id="spdone">I answered it (+10 XP)</button></div>`;
  SP.last=k;
 }
@@ -151,7 +161,7 @@ function writeView(){
  const pool=WR.lv==='all'?W:W.filter(w=>w.lv===WR.lv);WR.pool=pool;
  const draft=store.get('draft',{p:null,t:''});
  return `<h1>Writing wheel</h1><p class="muted">Seviyeni seç, çarkı çevir, gelen konuyu yaz. Taslağın bu cihazda otomatik kaydedilir.</p>
- <div class="row" style="margin-bottom:16px"><label for="wlv"><b>Level</b></label><select id="wlv">${['all','A2','B1','B2'].map(l=>`<option value="${l}" ${WR.lv===l?'selected':''}>${l==='all'?'All levels':l} (${l==='all'?W.length:W.filter(w=>w.lv===l).length})</option>`).join('')}</select></div>
+ <div class="row" style="margin-bottom:16px"><label for="wlv"><b>Level</b></label><select id="wlv">${['all',...LVS.filter(l=>W.some(w=>w.lv===l))].map(l=>`<option value="${l}" ${WR.lv===l?'selected':''}>${l==='all'?'All levels':l} (${l==='all'?W.length:W.filter(w=>w.lv===l).length})</option>`).join('')}</select></div>
  <div class="spin">${wheelSvg(pool.map(w=>w.lv+' '+w.ty))}<div class="prompt" id="wcard">${draft.p!=null&&W[draft.p]?wCard(W[draft.p]):'<span class="chip">Ready</span><div class="big">Spin the wheel to get a writing task.</div>'}</div></div>
  <div class="sec"><h2>Your writing</h2><textarea id="wta" placeholder="Start writing here…">${esc(draft.t)}</textarea><div class="row"><span id="wc" class="muted">0 words</span><button class="btn sm" id="wcopy">Copy text</button><button class="btn sm alt" id="wclear">Clear</button><button class="btn sm" id="wdone">I finished (+30 XP)</button><span id="wmsg" class="muted"></span></div>
  <h3 style="margin-top:20px">Checklist</h3><ul class="check">${['Paragraflara böldüm (giriş, gelişme, sonuç).','Konunun dilbilgisi yapısını en az 3 kez kullandım.','Bağlaçlar kullandım (first, however, because, so...).','Kelime sayısına uydum.','Büyük harf, nokta ve yazımı kontrol ettim.'].map((c,k)=>`<li><label><input type="checkbox" data-ck="${k}"> ${c}</label></li>`).join('')}</ul></div>`;
@@ -167,6 +177,9 @@ function progressView(){
  <div class="row"><label class="btn sm" for="songin">Choose a song file</label><input id="songin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="songtest">Play</button><button class="btn sm alt" id="songdel">Use default melody</button><span id="songst" class="muted">${songUrl?'Your song: '+esc(store.get('songname','custom file')):'Default melody'}</span></div>
  <h3 style="margin-top:16px">Notification sound</h3><p class="muted">Görev tamamlanınca, konu öğrenilince ya da bir bildirim gelince çalar. Günlük hedef şarkısından ayrıdır.</p>
  <div class="row"><label class="btn sm" for="notifin">Choose a sound file</label><input id="notifin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="notiftest">Play</button><button class="btn sm alt" id="notifdel">Use default sound</button><span id="notifst" class="muted">${notifUrl?'Your sound: '+esc(store.get('notifname','custom file')):'Default sound'}</span></div>
+ <p class="muted">Bu ses her doğru cevapta da çalar.</p>
+ <h3 style="margin-top:16px">Wrong-answer sound</h3><p class="muted">Yanlış cevapta çalar. Kendi dosyanı seçebilirsin; seçmezsen kısa bir uyarı sesi çalar.</p>
+ <div class="row"><label class="btn sm" for="failin">Choose a sound file</label><input id="failin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="failtest">Play</button><button class="btn sm alt" id="faildel">Use default sound</button><span id="failst" class="muted">${failUrl?'Your sound: '+esc(store.get('failname','custom file')):'Default sound'}</span></div>
  <p class="muted" style="margin-top:12px">Bu sayfadaki ayarlar ve şarkılar bu cihazda saklanır. XP'n sınıf hesabına (Class sekmesi) otomatik eklenir.</p></div><p class="muted">Her konudaki en iyi puanın. Veriler sadece bu cihazda ve tarayıcıda saklanır.</p>
  <div class="grid">${U.map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">Unit ${u.n}</span><h3>${esc(u.title)}</h3><p>${unitPct(u)}% · ${u.topics.filter(t=>s[t.id]).length}/${u.topics.length} topics</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div>
  <div class="sec"><h2>Recent tests</h2>${h.length?`<div class="scroll"><table><thead><tr><th>Test</th><th>Score</th><th>Date</th></tr></thead><tbody>${h.map(x=>`<tr><td>${esc(x.k)}</td><td>${x.p}%</td><td style="white-space:nowrap">${esc(x.d)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No tests yet. <a href="#practice">Do your first practice test.</a></p>'}</div>
@@ -193,6 +206,11 @@ async function loadSong(){const b=await songGet();if(songUrl)URL.revokeObjectURL
 let notifUrl=null,nAudio=null;
 async function loadNotif(){const b=await songGet('notif');if(notifUrl)URL.revokeObjectURL(notifUrl);notifUrl=b?URL.createObjectURL(b):null}
 function ding(){try{const a=new AudioContext();[880,1320].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.12;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.35);o.start(t);o.stop(t+.36)})}catch(e){}}
+let failUrl=null,fAudio=null;
+async function loadFail(){const b=await songGet('fail');if(failUrl)URL.revokeObjectURL(failUrl);failUrl=b?URL.createObjectURL(b):null}
+function buzz(){try{const a=new AudioContext();[330,220].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.18;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.12,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.start(t);o.stop(t+.31)})}catch(e){}}
+function playFail(){if(document.querySelector('.celebrate'))return;if(fAudio)fAudio.pause();if(failUrl){fAudio=new Audio(failUrl);fAudio.play().catch(buzz)}else buzz()}
+function answerSound(ok){ok?playNotif():playFail()}
 function playNotif(){if(document.querySelector('.celebrate'))return;if(nAudio)nAudio.pause();if(notifUrl){nAudio=new Audio(notifUrl);nAudio.play().catch(ding)}else ding()}
 function notify(msg){playNotif();let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t)}t.textContent=msg;t.className='show';clearTimeout(t._h);t._h=setTimeout(()=>{t.className=''},3200)}
 function jingle(){try{const a=new AudioContext();[523,659,784,1047,784,1047].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='triangle';o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.14;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.start(t);o.stop(t+.32)})}catch(e){}}
@@ -224,7 +242,7 @@ function battleSetup(){
  const units=U.filter(u=>u.topics.some(t=>t.q.some(q=>q[0]==='mc')));
  return `<h1>Team Battle</h1><p class="muted">Sınıfı seç (9/A, 10/A, 11/A, 11/B) ya da sınıfları birbirine karşı yarıştır. Konuyu seç (ör. Present Simple vs Present Continuous), soruyu projeksiyonda göster. Her takım cevabını (A/B/C) parmakla ya da kartla gösterir, sen takımın seçimine dokunursun. Doğru cevap 100 puan, süre dolmadan doğru bilen takıma hız bonusu.</p>
  <div class="qcard" style="max-width:760px"><div class="row"><label for="bnt"><b>Teams</b></label><select id="bnt">${[2,3,4,5,6].map(n=>`<option ${n===B.nteams?'selected':''}>${n}</option>`).join('')}</select>
- <label for="bsrc"><b>Questions from</b></label><select id="bsrc"><option value="mixed">All units (mixed)</option><optgroup label="Game packs (grammar, vocabulary, idioms)">${PK.map(p=>`<option value="${p.id}" ${B.src===p.id?'selected':''}>${esc(p.title)} (${p.lv})</option>`).join('')}</optgroup><optgroup label="Whole units">${units.map(u=>`<option value="${u.id}" ${B.src===u.id?'selected':''}>Unit ${u.n}: ${esc(u.title)}</option>`).join('')}</optgroup><optgroup label="Single topics">${units.map(u=>u.topics.filter(t=>t.q.some(q=>q[0]==='mc')).map(t=>`<option value="${t.id}" ${B.src===t.id?'selected':''}>U${u.n} · ${esc(t.title)}</option>`).join('')).join('')}</optgroup></select></div>
+ <label for="bsrc"><b>Questions from</b></label><select id="bsrc"><option value="mixed">All units (mixed)</option><optgroup label="Game packs (grammar, vocabulary, idioms)">${PK.map(p=>`<option value="${p.id}" ${B.src===p.id?'selected':''}>${esc(p.title)} (${p.cefr||p.lv})</option>`).join('')}</optgroup><optgroup label="Whole units">${units.map(u=>`<option value="${u.id}" ${B.src===u.id?'selected':''}>Unit ${u.n}: ${esc(u.title)}</option>`).join('')}</optgroup><optgroup label="Single topics">${units.map(u=>u.topics.filter(t=>t.q.some(q=>q[0]==='mc')).map(t=>`<option value="${t.id}" ${B.src===t.id?'selected':''}>U${u.n} · ${esc(t.title)} · ${t.lv||''}</option>`).join('')).join('')}</optgroup></select></div>
  <div class="row" style="margin-top:10px"><label for="bcls"><b>Class</b></label><select id="bcls">${CLASSES.map(c=>`<option ${B.cls===c?'selected':''}>${c}</option>`).join('')}<option value="vs" ${B.cls==='vs'?'selected':''}>Class vs class (teams = classes)</option></select></div>
  <div class="row" style="margin-top:10px"><label for="bnq"><b>Rounds</b></label><select id="bnq">${[5,10,15,20].map(n=>`<option ${n===B.nq?'selected':''}>${n}</option>`).join('')}</select><label for="bsec"><b>Seconds</b></label><select id="bsec">${[10,20,30,45].map(n=>`<option ${n===B.secs?'selected':''}>${n}</option>`).join('')}</select></div>
  <div class="teams">${TC.slice(0,B.nteams).map((t,k)=>`<label class="team" style="border-left:8px solid ${t[1]}"><span class="muted" style="width:5em">Team ${k+1}</span><input class="namein" data-tn="${k}" value="${esc(B.names[k]||'Team '+t[0])}" maxlength="24"></label>`).join('')}</div>
@@ -255,7 +273,7 @@ function bStart(){let pool=[];const pk=PK.find(p=>p.id===B.src),[,tp]=topicById(
  else (B.src==='mixed'?U:U.filter(u=>u.id===B.src)).forEach(u=>u.topics.forEach(t=>t.q.forEach(q=>{if(q[0]==='mc')pool.push(q)})));
  B.qs=shuffle(pool).slice(0,B.nq);B.teams=TC.slice(0,B.nteams).map((t,k)=>({n:(B.names[k]||'Team '+t[0]).trim()||'Team '+t[0],c:t[1],s:0,pick:null,gain:0,at:0}));B.i=0;bRound()}
 function bRound(){B.phase='q';B.left=B.secs;B.teams.forEach(t=>{t.pick=null;t.gain=0;t.at=0});bRender();bTick()}
-function bReveal(){bStop();const q=B.qs[B.i];B.teams.forEach(t=>{t.gain=t.pick===q[3]?100+Math.round(50*Math.max(0,t.at)/B.secs):0;t.s+=t.gain});B.phase='reveal';bRender()}
+function bReveal(){bStop();const q=B.qs[B.i];B.teams.forEach(t=>{t.gain=t.pick===q[3]?100+Math.round(50*Math.max(0,t.at)/B.secs):0;t.s+=t.gain});B.phase='reveal';bRender();answerSound(B.teams.some(t=>t.gain>0))}
 
 /* router */
 function route(){
@@ -264,6 +282,7 @@ function route(){
  else if(h==='learn'){html=learn();tab='learn'}
  else if(h.startsWith('u-')){html=unit(h.slice(2));tab='learn'}
  else if(h.startsWith('t-')){html=topic(h.slice(2));tab='learn'}
+ else if(h.startsWith('lvl-')){html=levelView(h.slice(4));tab='learn'}
  else if(h==='practice'){html=practiceMenu();tab='practice'}
  else if(h.startsWith('q-')){html=startQuiz(h.slice(2));tab='practice'}
  else if(h==='speak'){html=speakView('all');tab='speak'}
@@ -293,6 +312,8 @@ app.addEventListener('click',e=>{
   if(n<min){m.textContent=`En az ${min} kelime yaz (şu an ${n}).`;return}if(!onceToday('write',dr.p)){m.textContent='Bu görev için bugün XP aldın.';return}m.textContent='Well done! +30 XP';notify('Writing task completed (+30 XP)');addXP(30);return}
  if(b.id==='songtest'){playSong();return}
  if(b.id==='notiftest'){playNotif();return}
+ if(b.id==='failtest'){playFail();return}
+ if(b.id==='faildel'){songPut(null,'fail').then(loadFail).then(()=>{store.set('failname','');const s=document.getElementById('failst');if(s)s.textContent='Default sound'});return}
  if(b.id==='notifdel'){songPut(null,'notif').then(loadNotif).then(()=>{store.set('notifname','');const s=document.getElementById('notifst');if(s)s.textContent='Default sound'});return}
  if(b.id==='songdel'){songPut(null).then(loadSong).then(()=>{store.set('songname','');const s=document.getElementById('songst');if(s)s.textContent='Default melody'});return}
  if(b.dataset.tp){const [ti,k]=b.dataset.tp.split(':').map(Number);const t=B.teams[ti];t.pick=k;t.at=Math.max(0,B.left);bRender();return}
@@ -317,6 +338,7 @@ app.addEventListener('change',e=>{
 
  if(e.target.id==='goalsel'){const d=daily();d.goal=+e.target.value;store.set('daily',d);store.set('goalset',true);sync();route()}
  if(e.target.id==='songin'){const f=e.target.files&&e.target.files[0];if(!f)return;const s=document.getElementById('songst');if(f.size>30e6){s.textContent='File is too big (max 30 MB).';return}songPut(f).then(loadSong).then(()=>{store.set('songname',f.name);s.textContent='Your song: '+f.name},()=>{s.textContent='Could not save the file in this browser.'})}
+ if(e.target.id==='failin'){const f=e.target.files&&e.target.files[0];if(!f)return;const s=document.getElementById('failst');if(f.size>10e6){s.textContent='File is too big (max 10 MB).';return}songPut(f,'fail').then(loadFail).then(()=>{store.set('failname',f.name);s.textContent='Your sound: '+f.name;playFail()},()=>{s.textContent='Could not save the file in this browser.'})}
  if(e.target.id==='notifin'){const f=e.target.files&&e.target.files[0];if(!f)return;const s=document.getElementById('notifst');if(f.size>10e6){s.textContent='File is too big (max 10 MB).';return}songPut(f,'notif').then(loadNotif).then(()=>{store.set('notifname',f.name);s.textContent='Your sound: '+f.name;playNotif()},()=>{s.textContent='Could not save the file in this browser.'})}
  if(e.target.id==='bnt'){B.nteams=+e.target.value;bRender()}
  if(e.target.id==='bcls'){B.cls=e.target.value;if(B.cls==='vs'){B.nteams=4;B.names=CLASSES.slice().concat(['Team Purple','Team Teal'])}bRender()}
@@ -326,11 +348,12 @@ app.addEventListener('change',e=>{
  if(e.target.id==='spu'){location.hash=e.target.value==='all'?'speak':'speak-'+e.target.value}
  if(e.target.id==='spt'){store.set('timer',+e.target.value)}
  if(e.target.id==='wlv'){WR.lv=e.target.value;route()}
+ if(e.target.id==='splv'){SP.lv=e.target.value;route()}
 });
 app.addEventListener('input',e=>{if(e.target.dataset.tn!=null){B.names[+e.target.dataset.tn]=e.target.value;store.set('battle',B)}});
-Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
+Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playFail,store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
 window.addEventListener('hashchange',route);
-loadSong();loadNotif();
+loadSong();loadNotif();loadFail();
 route();
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 }

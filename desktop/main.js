@@ -1,6 +1,6 @@
 // Speakopat English for Windows: a window around the live site, so it always has the newest lessons.
 const { app, BrowserWindow, shell } = require('electron');
-const URL = 'https://klknight.github.io/speakopat/';
+const URL = 'https://speakopat.github.io/speakopat/';
 function open() {
   const win = new BrowserWindow({ width: 1200, height: 820, minWidth: 380, backgroundColor: '#ffd23f', title: 'Speakopat English', autoHideMenuBar: true, icon: __dirname + '/icon.png' });
   win.loadURL(URL);
