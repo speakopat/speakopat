@@ -1,0 +1,478 @@
+// Speakopat English: class features (accounts, rankings, class goals, chat, messages, live game).
+// Needs firebase-config.js with the project's web config. Without it the app runs offline as before.
+import { FIREBASE_CONFIG } from './firebase-config.js';
+
+const A = window.SPKAPP;
+const { esc, notify, store, shuffle, U, PK, CLASSES } = A;
+const CLS = CLASSES.map(n => ({ id: n.replace('/', ''), name: n })); // 9A, 10A, 11A, 11B
+const clsName = id => (CLS.find(c => c.id === id) || { name: id || '' }).name;
+const ROUTES = ['login', 'class', 'rank', 'chat', 'dm', 'live', 'teacher', 'media'];
+const ready = !!(FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey);
+
+let fb = null, me = null, profile = null, isAdmin = false, unsub = [];
+const S = { tclass: store.get('tclass', '9A'), chatCls: null, dmWith: null, game: null, pin: null };
+
+function weekId(d = new Date()) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return t.getUTCFullYear() + '-W' + String(Math.ceil(((t - y) / 864e5 + 1) / 7)).padStart(2, '0');
+}
+const BAD = /\b(fuck|shit|bitch|asshole|dick|bastard|amk|aq|siktir|orospu|piç|yarrak|göt|salak|aptal|gerizekal[ıi])\b/i;
+const clean = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+const emailFor = u => u.toLowerCase().replace(/[^a-z0-9._-]/g, '') + '@students.speakopat.app';
+const clear = () => { unsub.forEach(f => { try { f() } catch (e) { } }); unsub = []; };
+const el = id => document.getElementById(id);
+const fmtT = ts => { try { const d = ts?.toDate ? ts.toDate() : new Date(ts); return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) + ' ' + d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) } catch (e) { return '' } };
+
+async function boot() {
+  if (!ready) return;
+  const [app, auth, fs] = await Promise.all([
+    import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+    import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
+    import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')]);
+  const fapp = app.initializeApp(FIREBASE_CONFIG);
+  fb = { ...auth, ...fs, auth: auth.getAuth(fapp), db: fs.initializeFirestore(fapp, { localCache: fs.persistentLocalCache() }) };
+  fb.onAuthStateChanged(fb.auth, async u => {
+    me = u; profile = null; isAdmin = false;
+    if (u) {
+      try { isAdmin = (await fb.getDoc(fb.doc(fb.db, 'admins', u.uid))).exists() } catch (e) { }
+      try { const s = await fb.getDoc(fb.doc(fb.db, 'users', u.uid)); profile = s.exists() ? s.data() : null } catch (e) { }
+      if (profile) unsub.push(fb.onSnapshot(fb.doc(fb.db, 'users', u.uid), s => { profile = s.data() || profile }));
+    }
+    badge(); loadExtra(); A.route();
+  });
+}
+
+let extraLoaded = false;
+async function loadExtra() {
+  if (extraLoaded || !me || !(isAdmin || profile?.approved)) return;
+  try { const s = await fb.getDoc(fb.doc(fb.db, 'content', 'speaking500')); if (!s.exists()) return; extraLoaded = true;
+    const have = new Set(SPK.speaking.map(x => x.q)); (s.data().items || []).forEach(x => { if (x && x.q && !have.has(x.q)) SPK.speaking.push({ u: String(x.u), t: String(x.t), q: String(x.q), src: '500' }) });
+    if ((location.hash || '').startsWith('#speak')) A.route() } catch (e) { }
+}
+/* ---------- hooks from the app ---------- */
+let xpQueue = 0, xpT = null;
+function addXP(n, info) {
+  if (!fb || !me || !profile || profile.role !== 'student' || !profile.approved) return;
+  xpQueue += n; clearTimeout(xpT);
+  xpT = setTimeout(async () => {
+    const add = xpQueue; xpQueue = 0; const wk = weekId();
+    const ref = fb.doc(fb.db, 'users', me.uid);
+    const data = { xpTotal: fb.increment(add), todayXP: info.today, streak: info.streak, updatedAt: fb.serverTimestamp() };
+    if (profile.weekId !== wk) { data.weekId = wk; data.weekXP = add } else data.weekXP = fb.increment(add);
+    try { await fb.updateDoc(ref, data) } catch (e) { console.warn(e) }
+  }, 1200);
+}
+function badge() {
+  const t = document.querySelector('#tabs a[data-t="class"]');
+  if (t) t.lastChild.textContent = me ? (isAdmin ? 'Teacher' : 'Class') : 'Sign in';
+}
+
+/* ---------- views ---------- */
+function has(h) { return ROUTES.includes(h.split('-')[0]) }
+function tab(h) { return 'class' }
+function view(h) {
+  clear();
+  if (!ready) return `<h1>Class features</h1><p>Sınıf özellikleri henüz bağlanmadı. Öğretmen Firebase ayarlarını ekleyince giriş, sıralama ve sohbet açılacak.</p>`;
+  if (!fb) return `<p class="muted">Connecting…</p>`;
+  const r = h.split('-')[0];
+  if (!me || r === 'login') return loginView();
+  if (isAdmin && r === 'class') return teacherView();
+  if (!profile && !isAdmin) return `<h1>Almost there</h1><p>Hesabın oluşturuldu ama profilin bulunamadı. <button class="btn sm alt" id="signout">Sign out</button></p>`;
+  if (!isAdmin && !profile.approved) return `<h1>Waiting for your teacher</h1><p>Merhaba ${esc(profile.name)}! Öğretmenin hesabını onaylayınca sıralama, sohbet ve canlı oyunlar açılacak. Bu sırada derslere ve alıştırmalara devam edebilirsin.</p><div class="row"><a class="btn" href="#learn">Keep learning</a><button class="btn alt" id="signout">Sign out</button></div>`;
+  if (r === 'rank') return rankView();
+  if (r === 'chat') return chatView(h.split('-')[1]);
+  if (r === 'dm') return dmView(h.split('-')[1]);
+  if (r === 'live') return liveView();
+  if (r === 'media') return mediaView(h.slice(6));
+  if (r === 'teacher' && isAdmin) return teacherView();
+  return classView();
+}
+
+function loginView() {
+  const mode = S.loginMode || 'join';
+  const tabs = `<div class="row" style="margin-bottom:14px">${[['join', 'Join my class'], ['in', 'Sign in'], ['teacher', 'Teacher']].map(([k, l]) => `<button class="btn sm ${mode === k ? '' : 'alt'}" data-lm="${k}">${l}</button>`).join('')}</div>`;
+  let form;
+  if (mode === 'join') form = `<form id="joinf" class="qcard" style="max-width:520px">
+   <p class="muted">Öğretmeninin verdiği sınıf kodunu kullan. Gerçek soyadını yazma: adın ve soyadının baş harfi yeterli (ör. Elif K.).</p>
+   <label>Name<br><input class="namein" id="jname" maxlength="24" required placeholder="Elif K."></label>
+   <label>Class<br><select id="jcls">${CLS.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}</select></label>
+   <label>Class code<br><input class="namein" id="jcode" maxlength="12" required autocomplete="off"></label>
+   <label>Username<br><input class="namein" id="juser" maxlength="20" required autocomplete="username" placeholder="elifk9a"></label>
+   <label>PIN (6 digits)<br><input class="namein" id="jpin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="new-password"></label>
+   <div class="row" style="margin-top:12px"><button class="btn">Join</button><span id="lmsg" class="muted"></span></div></form>`;
+  else if (mode === 'in') form = `<form id="inf" class="qcard" style="max-width:520px">
+   <label>Username<br><input class="namein" id="iuser" required autocomplete="username"></label>
+   <label>PIN<br><input class="namein" id="ipin" type="password" inputmode="numeric" maxlength="6" required autocomplete="current-password"></label>
+   <div class="row" style="margin-top:12px"><button class="btn">Sign in</button><span id="lmsg" class="muted"></span></div></form>`;
+  else form = `<form id="tf" class="qcard" style="max-width:520px">
+   <label>Email<br><input class="namein" id="temail" type="email" required autocomplete="email"></label>
+   <label>Password<br><input class="namein" id="tpass" type="password" minlength="8" required autocomplete="current-password"></label>
+   <div class="row" style="margin-top:12px"><button class="btn" data-tm="in">Sign in</button><button class="btn alt" data-tm="up">Create teacher account</button><span id="lmsg" class="muted"></span></div></form>`;
+  return `<h1>${me ? 'Account' : 'Join Speakopat'}</h1>${me ? `<p>Signed in. <button class="btn sm alt" id="signout">Sign out</button></p>` : tabs + form}`;
+}
+
+function rowHtml(u, i, mine) {
+  return `<div class="row1" style="${mine ? 'background:color-mix(in srgb,var(--sun) 35%,transparent);border-radius:10px;padding:2px 6px' : ''}"><b>${i + 1}. ${esc(u.name)}${mine ? ' (you)' : ''}</b><div class="bb" style="--c:${i === 0 ? '#ffd23f' : i === 1 ? '#c0c4d6' : i === 2 ? '#d99058' : 'var(--blue)'};width:${u.pct}%"></div><span style="font:800 18px 'Baloo 2';white-space:nowrap">${u.weekXP || 0} XP</span></div>`;
+}
+function classView() {
+  const c = profile.cls;
+  return `<h1>${esc(clsName(c))}</h1><p class="muted">Merhaba ${esc(profile.name)}! Bu haftaki XP'n: <b>${profile.weekId === weekId() ? profile.weekXP || 0 : 0}</b> · Toplam: <b>${profile.xpTotal || 0}</b></p>
+  <div class="grid">
+   <a class="card" href="#rank"><b>Rankings</b><div class="muted">Sınıfında ve okulda kaçıncısın?</div></a>
+   <a class="card" href="#chat"><b>Class chat</b><div class="muted">Sınıf arkadaşlarınla İngilizce konuş</div></a>
+   <a class="card" href="#dm"><b>Message my teacher</b><div class="muted">Sadece öğretmeninle</div></a>
+   <a class="card" href="#live"><b>Live game</b><div class="muted">Öğretmenin PIN'i verince katıl</div></a>
+   <a class="card" href="#media"><b>Videos & songs</b><div class="muted">Dinle, izle, söyle</div></a>
+  </div>
+  <div class="sec"><h2>Class goal this week</h2><div id="cgoal" class="muted">Loading…</div></div>
+  <div class="sec"><h2>Class vs class</h2><div id="cvc" class="muted">Loading…</div></div>
+  <div class="sec"><h2>Top of ${esc(clsName(c))}</h2><div id="ctop" class="board muted">Loading…</div></div>
+  <button class="btn sm alt" id="signout">Sign out</button>`;
+}
+function rankView() {
+  return `<a class="crumb" href="#class">‹ My class</a><h1>Rankings</h1><p class="muted">Haftalık XP sıralaması her pazartesi sıfırlanır. Her gün biraz çalışarak zirveye çık!</p>
+  <div class="row" style="margin-bottom:12px">${[['cls', 'My class'], ['all', 'Whole school']].map(([k, l]) => `<button class="btn sm ${(S.rk || 'cls') === k ? '' : 'alt'}" data-rk="${k}">${l}</button>`).join('')}</div>
+  <div id="rlist" class="board muted">Loading…</div>`;
+}
+function chatView(cid) {
+  const c = isAdmin ? (cid || S.chatCls || S.tclass) : profile.cls; S.chatCls = c;
+  return `<a class="crumb" href="${isAdmin ? '#teacher' : '#class'}">‹ Back</a><h1>${esc(clsName(c))} chat</h1>
+  ${isAdmin ? `<div class="row" style="margin-bottom:10px">${CLS.map(x => `<a class="btn sm ${x.id === c ? '' : 'alt'}" href="#chat-${x.id}">${x.name}</a>`).join('')}</div>` : ''}
+  <p class="muted">Kurallar: İngilizce yazmaya çalış, kibar ol, kişisel bilgi (telefon, adres, şifre) paylaşma. Öğretmenin tüm mesajları görebilir.</p>
+  <div id="msgs" class="qcard" style="max-height:60vh;overflow:auto;display:grid;gap:8px"><span class="muted">Loading…</span></div>
+  <form id="chatf" class="row" style="margin-top:10px"><input class="namein" id="chatin" maxlength="300" autocomplete="off" placeholder="Write in English…" style="flex:1"><button class="btn">Send</button></form><div id="chatmsg" class="muted"></div>`;
+}
+function dmView(sid) {
+  if (isAdmin && !sid) return `<a class="crumb" href="#teacher">‹ Teacher</a><h1>Messages</h1><div id="dmlist" class="muted">Loading…</div>`;
+  const who = isAdmin ? sid : me.uid; S.dmWith = who;
+  return `<a class="crumb" href="${isAdmin ? '#dm' : '#class'}">‹ Back</a><h1>${isAdmin ? 'Message' : 'Message my teacher'}</h1>
+  <div id="msgs" class="qcard" style="max-height:60vh;overflow:auto;display:grid;gap:8px"><span class="muted">Loading…</span></div>
+  <form id="dmf" class="row" style="margin-top:10px"><input class="namein" id="dmin" maxlength="500" autocomplete="off" style="flex:1"><button class="btn">Send</button></form>`;
+}
+
+/* ---------- teacher ---------- */
+function teacherView() {
+  const c = S.tclass;
+  return `<h1>Teacher panel</h1><p class="muted">Your user id: <code>${esc(me.uid)}</code></p>
+  <div class="row" style="margin-bottom:12px">${CLS.map(x => `<button class="btn sm ${x.id === c ? '' : 'alt'}" data-tc="${x.id}">${x.name}</button>`).join('')}</div>
+  <div class="grid">
+   <a class="card" href="#live"><b>Start a live game</b><div class="muted">Öğrenciler kendi telefonlarından katılır</div></a>
+   <a class="card" href="#battle"><b>Team Battle</b><div class="muted">Projeksiyonda takım oyunu</div></a>
+   <a class="card" href="#chat-${c}"><b>${clsName(c)} chat</b><div class="muted">Oku, gizle, sustur</div></a>
+   <a class="card" href="#dm"><b>Messages</b><div class="muted">Öğrencilerden gelenler</div></a>
+   <a class="card" href="#rank"><b>Rankings</b><div class="muted">Sınıf ve okul</div></a>
+   <a class="card" href="#media"><b>Videos & songs</b><div class="muted">Klip ve şarkı etkinlikleri ekle</div></a>
+  </div>
+  <div class="sec qcard"><h2>${clsName(c)} settings</h2><div id="tset" class="muted">Loading…</div></div>
+  <div class="sec"><h2>Waiting for approval</h2><div id="tpend" class="muted">Loading…</div></div>
+  <div class="sec"><h2>Students in ${clsName(c)}</h2><div id="tstud" class="muted">Loading…</div></div>
+  <div class="sec"><h2>Reports</h2><div id="trep" class="muted">Loading…</div></div>
+  <div class="sec qcard"><h2>Speaking question bank</h2><p class="muted">500 soruluk kitaptaki soruları sadece onaylı öğrencilerin görmesi için buradan bir kez yükle (speaking-questions-500.json).</p><div class="row"><label class="btn sm" for="qimp">Import question file</label><input id="qimp" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"><span id="qimpmsg" class="muted">${extraLoaded ? 'Question bank is loaded.' : ''}</span></div></div>
+  <button class="btn sm alt" id="signout">Sign out</button>`;
+}
+
+/* ---------- live game (students on their phones) ---------- */
+function liveView() {
+  if (isAdmin) return hostView();
+  if (!S.pin) return `<a class="crumb" href="#class">‹ My class</a><h1>Live game</h1><form id="pinf" class="qcard" style="max-width:420px"><label>Game PIN<br><input class="namein" id="pinin" inputmode="numeric" maxlength="6" autocomplete="off" style="font-size:28px;letter-spacing:.2em"></label><div class="row" style="margin-top:12px"><button class="btn">Join</button><span id="pmsg" class="muted"></span></div></form>`;
+  return `<h1>Live game</h1><div id="play" class="quiz"><p class="muted">Waiting for the teacher to start…</p></div>`;
+}
+function hostView() {
+  if (!S.game) {
+    const units = U.filter(u => u.topics.some(t => t.q.some(q => q[0] === 'mc')));
+    return `<a class="crumb" href="#teacher">‹ Teacher</a><h1>Live game</h1><p class="muted">Öğrenciler kendi telefonlarından PIN ile katılır. Birden fazla sınıf seçersen sınıflar birbirine karşı yarışır.</p>
+    <form id="hostf" class="qcard" style="max-width:760px">
+     <label>Questions<br><select id="hsrc"><optgroup label="Game packs">${PK.map(p => `<option value="${p.id}">${esc(p.title)}</option>`).join('')}</optgroup><optgroup label="Units">${units.map(u => `<option value="${u.id}">Unit ${u.n}: ${esc(u.title)}</option>`).join('')}</optgroup></select></label>
+     <div class="row" style="margin-top:10px"><b>Classes</b>${CLS.map(c => `<label><input type="checkbox" name="hc" value="${c.id}" ${c.id === S.tclass ? 'checked' : ''}> ${c.name}</label>`).join('')}</div>
+     <div class="row" style="margin-top:10px"><label>Rounds <select id="hn">${[5, 10, 15].map(n => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label>Seconds <select id="hs">${[15, 20, 30].map(n => `<option ${n === 20 ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+     <div class="row" style="margin-top:14px"><button class="btn">Create game</button></div></form>`;
+  }
+  return `<div id="host"><p class="muted">Loading…</p></div>`;
+}
+const pickPool = src => { const p = PK.find(x => x.id === src); if (p) return p.q.slice(); const u = U.find(x => x.id === src); const out = []; (u ? [u] : U).forEach(x => x.topics.forEach(t => t.q.forEach(q => { if (q[0] === 'mc') out.push(q) }))); return out };
+
+async function createGame(src, classes, n, secs) {
+  const pin = String(Math.floor(100000 + Math.random() * 900000));
+  const qs = shuffle(pickPool(src)).slice(0, n);
+  S.game = { pin, qs, secs, classes };
+  await fb.setDoc(fb.doc(fb.db, 'games', pin), { host: me.uid, phase: 'lobby', qi: -1, total: qs.length, classes, secs, q: null, correct: null, endsAt: 0, board: [], classBoard: [], createdAt: fb.serverTimestamp() });
+  store.set('hostgame', { pin, src, n, secs, classes, qs });
+  A.route();
+}
+async function hostStep(action) {
+  const g = S.game, ref = fb.doc(fb.db, 'games', g.pin);
+  if (action === 'next') {
+    g.qi = (g.qi ?? -1) + 1;
+    if (g.qi >= g.qs.length) return hostStep('end');
+    const q = g.qs[g.qi];
+    await fb.updateDoc(ref, { phase: 'q', qi: g.qi, q: { text: q[1], opts: q[2] }, correct: null, endsAt: Date.now() + g.secs * 1000 });
+  } else if (action === 'reveal') {
+    const q = g.qs[g.qi];
+    const ans = await fb.getDocs(fb.query(fb.collection(ref, 'answers'), fb.where('qi', '==', g.qi)));
+    const pl = await fb.getDocs(fb.collection(ref, 'players'));
+    const players = {}; pl.forEach(d => players[d.id] = { ...d.data() });
+    const batch = fb.writeBatch(fb.db);
+    ans.forEach(d => { const a = d.data(), p = players[a.uid]; if (!p) return; if (a.a === q[3]) { const pts = 500 + Math.round(500 * Math.max(0, Math.min(1, a.left / g.secs))); p.score = (p.score || 0) + pts; batch.update(fb.doc(ref, 'players', a.uid), { score: p.score }) } });
+    const list = Object.values(players).sort((a, b) => (b.score || 0) - (a.score || 0));
+    const byCls = {}; list.forEach(p => { (byCls[p.cls] = byCls[p.cls] || { cls: p.cls, sum: 0, n: 0 }); byCls[p.cls].sum += p.score || 0; byCls[p.cls].n++ });
+    const classBoard = Object.values(byCls).map(c => ({ cls: c.cls, avg: Math.round(c.sum / c.n), n: c.n })).sort((a, b) => b.avg - a.avg);
+    batch.update(ref, { phase: 'reveal', correct: q[3], why: q[4], board: list.slice(0, 10).map(p => ({ name: p.name, cls: p.cls, score: p.score || 0 })), classBoard });
+    await batch.commit();
+  } else if (action === 'end') {
+    await fb.updateDoc(ref, { phase: 'end' }); store.set('hostgame', null);
+  }
+}
+function boardList(board, classBoard) {
+  return `${classBoard && classBoard.length > 1 ? `<h3>Classes (average points)</h3>${classBoard.map((c, i) => `<div class="row1"><b>${i + 1}. ${esc(clsName(c.cls))}</b><div class="bb" style="--c:var(--coral);width:${Math.max(3, c.avg / Math.max(1, classBoard[0].avg) * 100)}%"></div><span>${c.avg}</span></div>`).join('')}` : ''}
+  <h3>Top players</h3>${(board || []).map((p, i) => `<div class="row1"><b>${i + 1}. ${esc(p.name)} <span class="muted">${esc(clsName(p.cls))}</span></b><div class="bb" style="--c:var(--blue);width:${Math.max(3, p.score / Math.max(1, board[0].score) * 100)}%"></div><span>${p.score}</span></div>`).join('') || '<p class="muted">No points yet.</p>'}`;
+}
+const AC = ['#e5383b', '#1f6feb', '#c98a00', '#1f9d55'];
+function renderGame(g, host) {
+  const box = el(host ? 'host' : 'play'); if (!box) return;
+  const left = Math.max(0, Math.round((g.endsAt - Date.now()) / 1000));
+  if (g.phase === 'lobby') { box.innerHTML = host ? `<h1>PIN: <span style="letter-spacing:.15em">${esc(S.game.pin)}</span></h1><p>Öğrenciler <b>Class → Live game</b> sayfasından bu PIN ile katılır.</p><div class="stat" id="pcount">0 players</div><div id="plist" class="muted"></div><div class="row"><button class="btn" data-host="next">Start</button><button class="btn alt" data-host="end">Cancel</button></div>` : `<div class="qcard"><h2>You're in!</h2><p>Öğretmen başlatınca soru burada görünecek.</p></div>`; return }
+  if (g.phase === 'end') { box.innerHTML = `<h1>Final results</h1>${boardList(g.board, g.classBoard)}${host ? `<div class="row"><button class="btn" data-host="new">New game</button></div>` : ''}`; if (!S.endPlayed) { S.endPlayed = true; A.playSong() } return }
+  const q = g.q || { text: '', opts: [] };
+  const qt = esc(q.text).replace('___', '<span style="border-bottom:3px solid var(--coral);padding:0 1.2em"></span>');
+  const mine = S.myAns && S.myAns.qi === g.qi ? S.myAns.a : null;
+  const tiles = q.opts.map((o, k) => {
+    const cls = g.phase === 'reveal' ? (k === g.correct ? 'win' : 'dim') : (mine === k ? 'win' : '');
+    return host ? `<div class="tile ${cls}" style="background:${AC[k]}"><b>${'ABCD'[k]}</b>${esc(o)}</div>` : `<button class="tile ${cls}" style="background:${AC[k]};text-align:left" data-ans="${k}" ${g.phase !== 'q' || mine != null || left <= 0 ? 'disabled' : ''}><b>${'ABCD'[k]}</b>${esc(o)}</button>`
+  }).join('');
+  box.innerHTML = `<span class="chip">Question ${g.qi + 1} of ${g.total}</span><div class="qtext" style="font-size:clamp(22px,4vw,40px)">${qt}</div>
+   ${g.phase === 'q' ? `<div class="row"><span class="timer" data-ends="${g.endsAt}">${left}</span>${host ? `<span class="muted" id="acount"></span>` : mine != null ? '<b>Answer sent!</b>' : ''}</div>` : ''}
+   <div class="tiles" style="margin-top:12px">${tiles}</div>
+   ${g.phase === 'reveal' ? `${!host ? `<div class="fb ${mine === g.correct ? 'ok' : 'no'}">${mine === g.correct ? 'Correct!' : 'Not this time.'} ${esc(g.why || '')}</div>` : `<div class="fb ok">${esc(g.why || '')}</div>`}<div class="sec board">${boardList(g.board, g.classBoard)}</div>` : ''}
+   ${host ? `<div class="row" style="margin-top:14px">${g.phase === 'q' ? `<button class="btn" data-host="reveal">Reveal answer</button>` : `<button class="btn" data-host="next">${g.qi + 1 < g.total ? 'Next question' : 'Final results'}</button>`}<button class="btn alt" data-host="end">End game</button></div>` : ''}`;
+  if (g.phase === 'reveal' && !host && S.notedQi !== g.qi) { S.notedQi = g.qi; if (mine === g.correct) A.playNotif() }
+}
+setInterval(() => { document.querySelectorAll('[data-ends]').forEach(t => { const l = Math.max(0, Math.round((+t.dataset.ends - Date.now()) / 1000)); t.textContent = l > 0 ? l : "Time's up!" }) }, 500);
+
+/* ---------- live data per view ---------- */
+function bind(h) {
+  if (!fb || !ready) return;
+  const r = h.split('-')[0];
+  document.querySelectorAll('#signout').forEach(b => b.onclick = () => { fb.signOut(fb.auth); location.hash = 'home' });
+  if (!me || r === 'login') return bindLogin();
+  if (isAdmin && (r === 'class' || r === 'teacher')) return bindTeacher();
+  if (!profile || (!profile.approved && !isAdmin)) return;
+  if (r === 'class') bindClass();
+  if (r === 'rank') bindRank();
+  if (r === 'chat') bindChat();
+  if (r === 'dm') bindDm(h.split('-')[1]);
+  if (r === 'live') bindLive();
+  if (r === 'media') bindMedia(h.slice(6));
+}
+function bindLogin() {
+  document.querySelectorAll('[data-lm]').forEach(b => b.onclick = () => { S.loginMode = b.dataset.lm; A.route() });
+  const msg = t => { const m = el('lmsg'); if (m) m.textContent = t };
+  const jf = el('joinf'); if (jf) jf.onsubmit = async e => {
+    e.preventDefault(); const name = clean(el('jname').value).slice(0, 24), user = el('juser').value.trim(), pin = el('jpin').value.trim(), cls = el('jcls').value, code = el('jcode').value.trim();
+    if (!/^[0-9]{6}$/.test(pin)) return msg('PIN 6 rakam olmalı.');
+    if (!/^[a-zA-Z0-9._-]{3,20}$/.test(user)) return msg('Kullanıcı adı 3-20 harf/rakam olmalı.');
+    if (BAD.test(name)) return msg('Lütfen uygun bir isim yaz.');
+    msg('Creating your account…');
+    try {
+      const cred = await fb.createUserWithEmailAndPassword(fb.auth, emailFor(user), pin);
+      try {
+        await fb.setDoc(fb.doc(fb.db, 'users', cred.user.uid), { name, username: user.toLowerCase(), cls, joinCode: code, role: 'student', approved: false, muted: false, xpTotal: 0, weekXP: 0, weekId: weekId(), streak: 0, todayXP: 0, createdAt: fb.serverTimestamp(), updatedAt: fb.serverTimestamp() });
+      } catch (err) { await cred.user.delete().catch(() => { }); return msg('Sınıf kodu yanlış. Öğretmenine sor.') }
+      profile = (await fb.getDoc(fb.doc(fb.db, 'users', cred.user.uid))).data(); notify('Welcome to ' + clsName(cls) + '!'); location.hash = 'class'; A.route();
+    } catch (err) { msg(err.code === 'auth/email-already-in-use' ? 'Bu kullanıcı adı alınmış.' : 'Olmadı: ' + (err.code || err.message)) }
+  };
+  const inf = el('inf'); if (inf) inf.onsubmit = async e => { e.preventDefault(); msg('Signing in…'); try { await fb.signInWithEmailAndPassword(fb.auth, emailFor(el('iuser').value.trim()), el('ipin').value.trim()); location.hash = 'class' } catch (err) { msg('Kullanıcı adı ya da PIN yanlış.') } };
+  const tf = el('tf'); if (tf) tf.onsubmit = e => e.preventDefault();
+  document.querySelectorAll('[data-tm]').forEach(b => b.onclick = async e => { e.preventDefault(); const em = el('temail').value.trim(), pw = el('tpass').value; msg('…'); try { if (b.dataset.tm === 'up') await fb.createUserWithEmailAndPassword(fb.auth, em, pw); else await fb.signInWithEmailAndPassword(fb.auth, em, pw); location.hash = 'class' } catch (err) { msg('Olmadı: ' + (err.code || err.message)) } });
+}
+function rankRows(docs, box, mineUid) {
+  const wk = weekId(); const list = docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.weekId === wk && u.approved);
+  list.sort((a, b) => (b.weekXP || 0) - (a.weekXP || 0)); const max = Math.max(1, ...list.map(u => u.weekXP || 0));
+  list.forEach(u => u.pct = Math.max(2, (u.weekXP || 0) / max * 100));
+  box.classList.remove('muted');
+  box.innerHTML = list.length ? list.slice(0, 50).map((u, i) => rowHtml({ ...u, name: u.name + (S.rk === 'all' ? ' · ' + clsName(u.cls) : '') }, i, u.id === mineUid)).join('') : '<p class="muted">Bu hafta henüz XP kazanan yok. İlk sen ol!</p>';
+}
+function classStats(cb) {
+  unsub.push(fb.onSnapshot(fb.query(fb.collection(fb.db, 'users'), fb.where('approved', '==', true), fb.where('weekId', '==', weekId())), snap => {
+    const by = {}; CLS.forEach(c => by[c.id] = { id: c.id, sum: 0, n: 0 });
+    snap.forEach(d => { const u = d.data(); if (u.role === 'student' && by[u.cls]) { by[u.cls].sum += u.weekXP || 0; by[u.cls].n++ } });
+    cb(by, snap.docs);
+  }));
+}
+function cvcHtml(by) {
+  const rows = Object.values(by).map(c => ({ ...c, avg: c.n ? Math.round(c.sum / c.n) : 0 })).sort((a, b) => b.avg - a.avg); const max = Math.max(1, ...rows.map(r => r.avg));
+  return `<p class="muted">Öğrenci başına ortalama haftalık XP (adil karşılaştırma).</p>${rows.map((c, i) => `<div class="row1"><b>${i + 1}. ${esc(clsName(c.id))}</b><div class="bb" style="--c:${['#ffd23f', '#ff5a5f', '#8aa2ff', '#5ee39a'][i % 4]};width:${Math.max(2, c.avg / max * 100)}%"></div><span>${c.avg} XP</span></div>`).join('')}`;
+}
+function bindClass() {
+  const c = profile.cls;
+  unsub.push(fb.onSnapshot(fb.doc(fb.db, 'classes', c), s => { S.goal = (s.data() || {}).weeklyGoal || 3000; draw() }));
+  let last = null; const draw = () => { if (!last) return; const g = last.by[c]; const box = el('cgoal'); if (!box) return; const pct = Math.min(100, Math.round(g.sum / (S.goal || 3000) * 100)); box.classList.remove('muted'); box.innerHTML = `<div class="stat">${g.sum} / ${S.goal || 3000} XP</div><div class="bar" style="height:16px"><i style="width:${pct}%;background:var(--ok)"></i></div><p>${pct >= 100 ? 'Hedef tamam! Harika iş, ' + esc(clsName(c)) + '!' : `Hedefe ${(S.goal || 3000) - g.sum} XP kaldı. Herkes katkı yapsın!`}</p>`; if (pct >= 100 && store.get('cgoalDone') !== weekId() + c) { store.set('cgoalDone', weekId() + c); A.celebrate('Class goal complete!', clsName(c) + ' reached ' + (S.goal || 3000) + ' XP this week') } };
+  classStats((by, docs) => { last = { by }; draw(); const cv = el('cvc'); if (cv) { cv.classList.remove('muted'); cv.innerHTML = cvcHtml(by) } const t = el('ctop'); if (t) rankRows(docs.filter(d => d.data().cls === c), t, me.uid) });
+}
+function bindRank() {
+  document.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { S.rk = b.dataset.rk; A.route() });
+  const box = el('rlist'); const cls = isAdmin ? S.tclass : profile.cls;
+  classStats((by, docs) => rankRows(S.rk === 'all' ? docs : docs.filter(d => d.data().cls === cls), box, me.uid));
+}
+function msgHtml(m, id, mod) {
+  const mine = m.uid === me.uid;
+  return `<div style="justify-self:${mine ? 'end' : 'start'};max-width:85%;background:${mine ? 'color-mix(in srgb,var(--sun) 40%,var(--bg))' : 'var(--bg)'};border:2px solid var(--line);border-radius:14px;padding:6px 10px">
+   <div style="font-size:13px" class="muted"><b>${esc(m.name || 'Teacher')}</b> · ${fmtT(m.t)}</div><div>${m.hidden ? '<i class="muted">Removed by teacher</i>' : esc(m.text)}</div>
+   ${mod ? `<div class="row" style="gap:6px;margin-top:4px">${isAdmin ? `<button class="btn sm alt" data-hide="${id}">${m.hidden ? 'Show' : 'Hide'}</button><button class="btn sm alt" data-mute="${esc(m.uid)}">Mute writer</button>` : !mine && !m.hidden ? `<button class="btn sm alt" data-report="${id}">Report</button>` : ''}</div>` : ''}</div>`;
+}
+function bindChat() {
+  const c = S.chatCls, col = fb.collection(fb.db, 'classes', c, 'messages'), box = el('msgs');
+  unsub.push(fb.onSnapshot(fb.doc(fb.db, 'classes', c), s => { const open = (s.data() || {}).chatOpen !== false; const f = el('chatf'); if (f) f.style.display = open || isAdmin ? '' : 'none'; const m = el('chatmsg'); if (m) m.textContent = open ? '' : 'Chat is closed right now. Öğretmenin sohbeti şu an kapattı.' }));
+  let first = true;
+  unsub.push(fb.onSnapshot(fb.query(col, fb.orderBy('t', 'desc'), fb.limit(100)), snap => {
+    const docs = snap.docs.slice().reverse(); box.innerHTML = docs.map(d => msgHtml(d.data(), d.id, true)).join('') || '<span class="muted">No messages yet. Say hello in English!</span>'; box.scrollTop = box.scrollHeight;
+    if (!first && snap.docChanges().some(ch => ch.type === 'added' && ch.doc.data().uid !== me.uid)) A.playNotif(); first = false;
+  }));
+  el('chatf').onsubmit = async e => { e.preventDefault(); const inp = el('chatin'), t = clean(inp.value); if (!t) return; if (BAD.test(t)) { el('chatmsg').textContent = 'Bu mesaj uygun değil. Lütfen kibar ol.'; return } if (profile?.muted) { el('chatmsg').textContent = 'Öğretmenin seni şimdilik susturdu.'; return } inp.value = ''; try { await fb.addDoc(col, { uid: me.uid, name: isAdmin ? 'Teacher' : profile.name, text: t, hidden: false, t: fb.serverTimestamp() }) } catch (err) { el('chatmsg').textContent = 'Gönderilemedi.' } };
+  box.onclick = async e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.hide) { const ref = fb.doc(col, b.dataset.hide); const s = await fb.getDoc(ref); await fb.updateDoc(ref, { hidden: !s.data().hidden }) }
+    if (b.dataset.mute) { await fb.updateDoc(fb.doc(fb.db, 'users', b.dataset.mute), { muted: true }).catch(() => { }); notify('Student muted. Unmute in the teacher panel.') }
+    if (b.dataset.report) { await fb.addDoc(fb.collection(fb.db, 'reports'), { cls: c, msgId: b.dataset.report, by: me.uid, t: fb.serverTimestamp() }); b.textContent = 'Reported'; b.disabled = true } };
+}
+function bindDm(sid) {
+  if (isAdmin && !sid) { const box = el('dmlist'); unsub.push(fb.onSnapshot(fb.query(fb.collection(fb.db, 'dms'), fb.orderBy('lastT', 'desc'), fb.limit(100)), snap => { box.classList.remove('muted'); box.innerHTML = snap.docs.map(d => { const x = d.data(); return `<a class="card" style="margin-bottom:8px" href="#dm-${esc(d.id)}"><b>${esc(x.name)}</b> <span class="muted">${esc(clsName(x.cls))} · ${fmtT(x.lastT)}</span>${x.unreadTeacher ? ' <span class="chip" style="background:var(--coral);color:#fff">new</span>' : ''}</a>` }).join('') || '<p class="muted">No messages yet.</p>' })); return }
+  const who = S.dmWith, col = fb.collection(fb.db, 'dms', who, 'messages'), box = el('msgs');
+  fb.setDoc(fb.doc(fb.db, 'dms', who), isAdmin ? { unreadTeacher: false } : { name: profile.name, cls: profile.cls, unreadStudent: false }, { merge: true }).catch(() => { });
+  let first = true;
+  unsub.push(fb.onSnapshot(fb.query(col, fb.orderBy('t', 'asc'), fb.limit(200)), snap => { box.innerHTML = snap.docs.map(d => msgHtml(d.data(), d.id, false)).join('') || '<span class="muted">Öğretmenine İngilizce ya da Türkçe yazabilirsin.</span>'; box.scrollTop = box.scrollHeight; if (!first && snap.docChanges().some(ch => ch.type === 'added' && ch.doc.data().uid !== me.uid)) A.playNotif(); first = false }));
+  el('dmf').onsubmit = async e => { e.preventDefault(); const inp = el('dmin'), t = String(inp.value || '').trim().slice(0, 500); if (!t) return; inp.value = '';
+    await fb.addDoc(col, { uid: me.uid, name: isAdmin ? 'Teacher' : profile.name, text: t, t: fb.serverTimestamp() });
+    await fb.setDoc(fb.doc(fb.db, 'dms', who), isAdmin ? { lastT: fb.serverTimestamp(), unreadStudent: true } : { lastT: fb.serverTimestamp(), name: profile.name, cls: profile.cls, unreadTeacher: true }, { merge: true }) };
+}
+function bindTeacher() {
+  document.querySelectorAll('[data-tc]').forEach(b => b.onclick = () => { S.tclass = b.dataset.tc; store.set('tclass', S.tclass); A.route() });
+  const c = S.tclass, cref = fb.doc(fb.db, 'classes', c);
+  unsub.push(fb.onSnapshot(cref, s => { const d = s.data(); const box = el('tset'); if (!box) return; box.classList.remove('muted');
+    box.innerHTML = d ? `<div class="row"><span>Class code: <b style="font-size:22px;letter-spacing:.1em">${esc(d.code)}</b></span><button class="btn sm alt" data-cset="newcode">New code</button></div>
+     <div class="row" style="margin-top:8px"><label>Weekly class goal <input class="namein" id="cgoalin" type="number" min="100" step="100" value="${d.weeklyGoal || 3000}" style="width:8em"></label><button class="btn sm" data-cset="goal">Save</button></div>
+     <div class="row" style="margin-top:8px"><span>Chat is <b>${d.chatOpen === false ? 'closed' : 'open'}</b></span><button class="btn sm alt" data-cset="chat">${d.chatOpen === false ? 'Open chat' : 'Close chat'}</button></div>`
+      : `<p>Bu sınıf henüz kurulmadı.</p><button class="btn" data-cset="create">Set up ${clsName(c)}</button>` }));
+  el('tset').onclick = async e => { const b = e.target.closest('[data-cset]'); if (!b) return; const k = b.dataset.cset; const code = () => Math.random().toString(36).slice(2, 8).toUpperCase();
+    if (k === 'create') await fb.setDoc(cref, { name: clsName(c), code: code(), weeklyGoal: 3000, chatOpen: true });
+    if (k === 'newcode') await fb.updateDoc(cref, { code: code() });
+    if (k === 'goal') await fb.updateDoc(cref, { weeklyGoal: Math.max(100, +el('cgoalin').value || 3000) });
+    if (k === 'chat') { const s = await fb.getDoc(cref); await fb.updateDoc(cref, { chatOpen: s.data().chatOpen === false }) } };
+  unsub.push(fb.onSnapshot(fb.query(fb.collection(fb.db, 'users'), fb.where('cls', '==', c)), snap => {
+    const all = snap.docs.map(d => ({ id: d.id, ...d.data() })), pend = all.filter(u => !u.approved), ok = all.filter(u => u.approved).sort((a, b) => (b.weekXP || 0) - (a.weekXP || 0));
+    const p = el('tpend'), s = el('tstud'); if (!p) return; p.classList.remove('muted'); s.classList.remove('muted');
+    p.innerHTML = pend.length ? pend.map(u => `<div class="team"><span class="nm">${esc(u.name)} <span class="muted">@${esc(u.username)}</span></span><button class="btn sm" data-ap="${u.id}">Approve</button><button class="btn sm alt" data-rej="${u.id}">Reject</button></div>`).join('') : '<p class="muted">Nobody is waiting.</p>';
+    s.innerHTML = ok.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>This week</th><th>Total</th><th>Streak</th><th></th></tr></thead><tbody>${ok.map(u => `<tr><td><b>${esc(u.name)}</b> <span class="muted">@${esc(u.username)}</span></td><td>${u.weekId === weekId() ? u.weekXP || 0 : 0}</td><td>${u.xpTotal || 0}</td><td>${u.streak || 0}</td><td><button class="btn sm alt" data-mt="${u.id}:${u.muted ? 0 : 1}">${u.muted ? 'Unmute' : 'Mute'}</button> <a class="btn sm alt" href="#dm-${u.id}">Message</a></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No students yet. Share the class code.</p>';
+  }));
+  const main = document.getElementById('app');
+  main.onclick = async e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.ap) await fb.updateDoc(fb.doc(fb.db, 'users', b.dataset.ap), { approved: true, joinCode: fb.deleteField() });
+    if (b.dataset.rej) await fb.deleteDoc(fb.doc(fb.db, 'users', b.dataset.rej));
+    if (b.dataset.mt) { const [id, v] = b.dataset.mt.split(':'); await fb.updateDoc(fb.doc(fb.db, 'users', id), { muted: v === '1' }) }
+    if (b.dataset.rdel) await fb.deleteDoc(fb.doc(fb.db, 'reports', b.dataset.rdel)) };
+  unsub.push(() => { main.onclick = null });
+  const qi = el('qimp'); if (qi) qi.onchange = async () => { const f = qi.files[0]; if (!f) return; const m = el('qimpmsg');
+    try { const j = JSON.parse(await f.text()); const items = (j.items || []).filter(x => x && x.q && x.u).map(x => ({ u: String(x.u), t: String(x.t || ''), q: String(x.q).slice(0, 300) })).slice(0, 2000);
+      await fb.setDoc(fb.doc(fb.db, 'content', 'speaking500'), { items, updatedAt: fb.serverTimestamp() }); extraLoaded = false; await loadExtra(); m.textContent = items.length + ' questions imported.' } catch (err) { m.textContent = 'Import failed: ' + (err.code || err.message) } };
+  unsub.push(fb.onSnapshot(fb.query(fb.collection(fb.db, 'reports'), fb.orderBy('t', 'desc'), fb.limit(30)), snap => { const r = el('trep'); if (!r) return; r.classList.remove('muted'); r.innerHTML = snap.docs.map(d => { const x = d.data(); return `<div class="team"><span class="nm">${esc(clsName(x.cls))} chat · ${fmtT(x.t)}</span><a class="btn sm alt" href="#chat-${esc(x.cls)}">Open chat</a><button class="btn sm alt" data-rdel="${d.id}">Done</button></div>` }).join('') || '<p class="muted">No reports.</p>' }));
+}
+function bindLive() {
+  if (isAdmin) {
+    const saved = store.get('hostgame', null); if (!S.game && saved) S.game = { ...saved, qi: undefined };
+    const hf = el('hostf'); if (hf) hf.onsubmit = e => { e.preventDefault(); const classes = [...document.querySelectorAll('[name=hc]:checked')].map(x => x.value); if (!classes.length) return notify('Pick at least one class'); createGame(el('hsrc').value, classes, +el('hn').value, +el('hs').value) };
+    if (!S.game) return;
+    const ref = fb.doc(fb.db, 'games', S.game.pin);
+    unsub.push(fb.onSnapshot(ref, s => { const g = s.data(); if (!g) return; S.game.qi = g.qi; renderGame(g, true) }));
+    unsub.push(fb.onSnapshot(fb.collection(ref, 'players'), s => { const pc = el('pcount'); if (pc) pc.textContent = s.size + ' players'; const pl = el('plist'); if (pl) { const by = {}; s.forEach(d => { const p = d.data(); (by[p.cls] = by[p.cls] || []).push(p.name) }); pl.textContent = Object.entries(by).map(([k, v]) => clsName(k) + ': ' + v.join(', ')).join(' · ') } }));
+    unsub.push(fb.onSnapshot(fb.collection(ref, 'answers'), s => { const a = el('acount'); if (a) a.textContent = s.docs.filter(d => d.data().qi === S.game.qi).length + ' answers' }));
+    const box = el('host'); box.onclick = async e => { const b = e.target.closest('[data-host]'); if (!b) return; b.disabled = true; const k = b.dataset.host; if (k === 'new') { S.game = null; S.endPlayed = false; A.route(); return } try { await hostStep(k) } catch (err) { notify('Error: ' + (err.code || err.message)) } b.disabled = false };
+    return;
+  }
+  const pf = el('pinf'); if (pf) pf.onsubmit = async e => { e.preventDefault(); const pin = el('pinin').value.trim(); const m = el('pmsg');
+    try { const g = await fb.getDoc(fb.doc(fb.db, 'games', pin)); if (!g.exists() || g.data().phase === 'end') return m.textContent = 'PIN bulunamadı.'; if (!g.data().classes.includes(profile.cls)) return m.textContent = 'Bu oyun senin sınıfın için değil.';
+      await fb.setDoc(fb.doc(fb.db, 'games', pin, 'players', me.uid), { name: profile.name, cls: profile.cls, score: 0 }); S.pin = pin; S.endPlayed = false; A.route() } catch (err) { m.textContent = 'Katılamadın: ' + (err.code || err.message) } };
+  if (!S.pin) return;
+  const ref = fb.doc(fb.db, 'games', S.pin);
+  unsub.push(fb.onSnapshot(ref, s => { const g = s.data(); if (!g) return; if (g.phase === 'q' && (!S.myAns || S.myAns.qi !== g.qi)) S.myAns = { qi: g.qi, a: null }; renderGame(g, false); S.cur = g }));
+  el('play').onclick = async e => { const b = e.target.closest('[data-ans]'); if (!b || !S.cur || S.cur.phase !== 'q') return; const a = +b.dataset.ans; S.myAns = { qi: S.cur.qi, a }; renderGame(S.cur, false);
+    try { await fb.setDoc(fb.doc(ref, 'answers', me.uid + '_' + S.cur.qi), { uid: me.uid, qi: S.cur.qi, a, left: Math.max(0, (S.cur.endsAt - Date.now()) / 1000) }) } catch (err) { notify('Answer not sent') } };
+}
+
+
+/* ---------- videos & songs: listening, vocabulary, gap-fill, karaoke ---------- */
+const ytId = u => { const m = String(u || '').match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : (/^[A-Za-z0-9_-]{11}$/.test(u) ? u : null) };
+const embed = id => `<div style="position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?rel=0&modestbranding=1" title="Video" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>`;
+const parseLines = t => String(t || '').split('\n').map(s => s.trim()).filter(Boolean);
+function mediaView(id) {
+  if (id === 'new' && isAdmin) return mediaEditor(null);
+  if (id && id.startsWith('edit-') && isAdmin) return `<div id="medit">Loading…</div>`;
+  if (id) return `<div id="mact">Loading…</div>`;
+  return `<a class="crumb" href="${isAdmin ? '#teacher' : '#class'}">‹ Back</a><h1>Videos & songs</h1><p class="muted">Çizgi film, dizi ve film sahneleri ile şarkılardan dinleme, kelime, boşluk doldurma ve karaoke etkinlikleri.</p>
+  ${isAdmin ? '<a class="btn" href="#media-new">Add a video or song</a>' : ''}<div class="row" style="margin:12px 0">${['all', 'clip', 'song'].map(k => `<button class="btn sm ${(S.mf || 'all') === k ? '' : 'alt'}" data-mf="${k}">${{ all: 'All', clip: 'Clips', song: 'Songs' }[k]}</button>`).join('')}</div><div id="mlist" class="grid"><span class="muted">Loading…</span></div>`;
+}
+function mediaEditor(m) {
+  m = m || { type: 'clip', title: '', url: '', level: 'A2', classes: CLS.map(c => c.id), vocab: [], qs: [], gap: '', speak: [] };
+  return `<a class="crumb" href="#media">‹ Videos & songs</a><h1>${m.id ? 'Edit activity' : 'New activity'}</h1>
+  <form id="mform" class="qcard" style="max-width:820px;display:grid;gap:10px">
+   <div class="row"><label>Type <select id="mtype"><option value="clip" ${m.type === 'clip' ? 'selected' : ''}>Clip (cartoon, series, film)</option><option value="song" ${m.type === 'song' ? 'selected' : ''}>Song</option></select></label><label>Level <select id="mlv">${['A1', 'A2', 'B1', 'B2'].map(l => `<option ${m.level === l ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+   <label>Title<br><input class="namein" id="mtitle" maxlength="80" required value="${esc(m.title)}"></label>
+   <label>YouTube link (official channel)<br><input class="namein" id="murl" required value="${esc(m.url)}" placeholder="https://www.youtube.com/watch?v=..."></label>
+   <div class="row"><b>Classes</b>${CLS.map(c => `<label><input type="checkbox" name="mc" value="${c.id}" ${m.classes.includes(c.id) ? 'checked' : ''}> ${c.name}</label>`).join('')}</div>
+   <label>Vocabulary: one per line, <code>word = Türkçe</code><br><textarea id="mvocab" style="min-height:110px">${esc((m.vocab || []).map(v => v[0] + ' = ' + v[1]).join('\n'))}</textarea></label>
+   <label>Questions: one per line, <code>Question? | right answer | wrong | wrong</code> (choices are shuffled)<br><textarea id="mqs" style="min-height:110px">${esc((m.qs || []).map(q => [q.q, ...q.o].join(' | ')).join('\n'))}</textarea></label>
+   <label>${'Gap-fill: a few short lines (keep it short for songs, not the whole lyrics). Put gaps in [brackets].'}<br><textarea id="mgap" style="min-height:90px" placeholder="You can [count] on me like one two three">${esc(m.gap || '')}</textarea></label>
+   <label>Speaking questions, one per line<br><textarea id="mspeak" style="min-height:80px">${esc((m.speak || []).join('\n'))}</textarea></label>
+   <div class="row"><button class="btn">Save</button>${m.id ? `<button class="btn alt" type="button" id="mdel">Delete</button>` : ''}<span id="mmsg" class="muted"></span></div></form>`;
+}
+function bindMedia(id) {
+  const col = fb.collection(fb.db, 'media');
+  if (!id) {
+    document.querySelectorAll('[data-mf]').forEach(b => b.onclick = () => { S.mf = b.dataset.mf; A.route() });
+    unsub.push(fb.onSnapshot(fb.query(col, fb.orderBy('createdAt', 'desc'), fb.limit(100)), snap => {
+      const box = el('mlist'); if (!box) return;
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(m => (S.mf || 'all') === 'all' || m.type === S.mf).filter(m => isAdmin || (m.classes || []).includes(profile.cls));
+      box.innerHTML = list.map(m => `<a class="card" href="#media-${esc(m.id)}"><span class="chip">${m.type === 'song' ? 'Song' : 'Clip'} · ${esc(m.level)}</span><h3 style="margin-top:6px">${esc(m.title)}</h3><div class="muted">${(m.vocab || []).length} words · ${(m.qs || []).length} questions${m.type === 'song' ? ' · karaoke' : ''}</div></a>`).join('') || `<p class="muted">${isAdmin ? 'No activities yet. Add your first video or song.' : 'Öğretmenin henüz video eklemedi.'}</p>`;
+    })); return;
+  }
+  const editor = (m) => { const f = el('mform'); if (!f) return;
+    f.onsubmit = async e => { e.preventDefault(); const vid = ytId(el('murl').value.trim()); if (!vid) { el('mmsg').textContent = 'YouTube linki tanınmadı.'; return }
+      const data = { type: el('mtype').value, level: el('mlv').value, title: clean(el('mtitle').value).slice(0, 80), url: el('murl').value.trim(), vid,
+        classes: [...document.querySelectorAll('[name=mc]:checked')].map(x => x.value),
+        vocab: parseLines(el('mvocab').value).map(l => l.split('=').map(s => s.trim())).filter(v => v[0]).map(v => [v[0], v[1] || '']).slice(0, 40),
+        qs: parseLines(el('mqs').value).map(l => l.split('|').map(s => s.trim())).filter(p => p.length >= 3).map(p => ({ q: p[0], o: p.slice(1, 5) })).slice(0, 20),
+        gap: String(el('mgap').value || '').slice(0, 800), speak: parseLines(el('mspeak').value).slice(0, 10), updatedAt: fb.serverTimestamp() };
+      try { if (m) await fb.updateDoc(fb.doc(col, m.id), data); else { data.createdAt = fb.serverTimestamp(); await fb.addDoc(col, data) } notify('Activity saved'); location.hash = 'media' } catch (err) { el('mmsg').textContent = 'Kaydedilemedi: ' + (err.code || err.message) } };
+    const d = el('mdel'); if (d) d.onclick = async () => { if (d.dataset.c !== '1') { d.dataset.c = '1'; d.textContent = 'Tap again to delete'; return } await fb.deleteDoc(fb.doc(col, m.id)); location.hash = 'media' } };
+  if (id === 'new') return editor(null);
+  const mid = id.startsWith('edit-') ? id.slice(5) : id;
+  fb.getDoc(fb.doc(col, mid)).then(s => {
+    if (!s.exists()) { const b = el('mact') || el('medit'); if (b) b.textContent = 'Not found.'; return }
+    const m = { id: s.id, ...s.data() };
+    if (id.startsWith('edit-')) { el('medit').outerHTML = mediaEditor(m); return editor(m) }
+    renderActivity(m);
+  });
+}
+function renderActivity(m) {
+  const box = el('mact'); if (!box) return;
+  const qs = (m.qs || []).map(q => ({ q: q.q, right: q.o[0], opts: shuffle(q.o) }));
+  const gapHtml = esc(m.gap || '').replace(/\[([^\]]{1,30})\]/g, (_, w) => `<input class="gapin" data-gap="${esc(w.toLowerCase())}" style="display:inline-block;width:${Math.max(4, w.length + 2)}ch;padding:4px 6px;font-size:16px" autocomplete="off" aria-label="gap">`).replace(/\n/g, '<br>');
+  box.innerHTML = `<a class="crumb" href="#media">‹ Videos & songs</a><span class="chip">${m.type === 'song' ? 'Song' : 'Clip'} · ${esc(m.level)}</span><h1 style="margin-top:6px">${esc(m.title)}</h1>
+   ${isAdmin ? `<p><a class="btn sm alt" href="#media-edit-${esc(m.id)}">Edit</a></p>` : ''}
+   ${(m.vocab || []).length ? `<div class="sec"><h2>1. Before you ${m.type === 'song' ? 'listen' : 'watch'}: vocabulary</h2><ul class="ex">${m.vocab.map(v => `<li>${A.sayBtn(v[0])}<span><b>${esc(v[0])}</b><span class="tr">${esc(v[1])}</span></span></li>`).join('')}</ul></div>` : ''}
+   <div class="sec"><h2>2. ${m.type === 'song' ? 'Listen' : 'Watch'}</h2>${embed(m.vid)}<p class="muted" style="margin-top:6px">Video YouTube'dan oynatılıyor. Açılmazsa <a href="https://www.youtube.com/watch?v=${encodeURIComponent(m.vid)}" target="_blank" rel="noopener">YouTube'da aç</a>.</p></div>
+   ${qs.length ? `<div class="sec"><h2>3. Questions</h2><div id="mq" class="opts">${qs.map((q, i) => `<div class="qcard"><b>${i + 1}. ${esc(q.q)}</b><div class="opts" style="margin-top:8px">${q.opts.map(o => `<button class="opt" data-mq="${i}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`).join('')}</div></div>` : ''}
+   ${m.gap ? `<div class="sec"><h2>${qs.length ? '4' : '3'}. Fill the gaps</h2><div class="qcard" style="line-height:2.4;font-size:18px">${gapHtml}</div><div class="row" style="margin-top:10px"><button class="btn" id="gapcheck">Check</button><span id="gapres" class="muted"></span></div></div>` : ''}
+   ${m.type === 'song' ? `<div class="sec"><h2>Karaoke</h2><p class="muted">Videoyu tam ekran aç, sınıfça ya da gruplar halinde söyleyin. Öğretmen her grubu 1-5 yıldızla puanlar.</p><div class="row"><button class="btn" id="karaoke">Start karaoke (+10 XP)</button></div></div>` : ''}
+   ${(m.speak || []).length ? `<div class="sec"><h2>Speak</h2><ul class="ex">${m.speak.map(s => `<li>${A.sayBtn(s)}<span>${esc(s)}</span></li>`).join('')}</ul></div>` : ''}`;
+  let done = 0;
+  box.onclick = e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.mq != null) { const q = qs[+b.dataset.mq]; const ok = b.dataset.o === q.right; b.parentElement.querySelectorAll('.opt').forEach(o => { o.disabled = true; if (o.dataset.o === q.right) o.classList.add('ok'); else if (o === b) o.classList.add('no') }); done++; A.addXP(ok ? 10 : 2); if (done === qs.length) notify('Listening task completed') }
+    if (b.id === 'gapcheck') { let ok = 0, all = 0; box.querySelectorAll('[data-gap]').forEach(i => { all++; const r = i.value.trim().toLowerCase() === i.dataset.gap; if (r) ok++; i.style.borderColor = r ? 'var(--ok)' : 'var(--bad)' }); el('gapres').textContent = `${ok} / ${all} correct`; if (ok === all && !b.dataset.done) { b.dataset.done = '1'; notify('Gap-fill completed! +10 XP'); A.addXP(10) } }
+    if (b.id === 'karaoke') { b.disabled = true; b.textContent = 'Sing!'; notify('Karaoke time! +10 XP'); A.addXP(10) }
+  };
+}
+
+window.CLOUD = { has, tab, view, bind, addXP };
+badge();
+boot().catch(e => console.error('Class features could not start', e));
+if (location.hash.slice(1).split('-')[0] && has(location.hash.slice(1))) A.route();

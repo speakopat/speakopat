@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Speakopat English</title>
+<meta name="claude:search" content="Speakopat English is an English grammar learning app with Turkish explanations, built around twelve grammar units from tenses to tag questions. Learners read short lessons, do auto-graded gap-fill and multiple-choice practice, and spin a colourful prize wheel that picks speaking questions or writing prompts. It also has daily XP goals with streaks and a celebration screen, and a team quiz battle for the classroom projector. It works like a pocket grammar book, a quiz app with daily goals, and a classroom spin-the-wheel and team game in one.">
+<meta name="theme-color" content="#ffd23f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: warm, playful, clear, for 16-year-olds and their teacher
+   IDEA a sticker-covered classroom notebook where a talking cat (Speakopat) hosts each page
+   PICTURE the spin wheel, drawn large, and the mascot cat in a speech bubble on the home band
+   COLOUR white ground, sunshine yellow #ffd23f bands, ink #1d1b4b, coral #ff5a5f accent, unit colours on cards
+   TYPE Baloo 2 800 display + Nunito text
+   LAYOUT top bar + content up to 1100px; bottom tab bar on phones, top tabs on laptops */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14122e);--ink:light-dark(#1d1b4b,#f3f1ff);--soft:light-dark(#f4f3fb,#1f1c44);--line:light-dark(#e3e1f0,#342f66);--sun:#ffd23f;--coral:#ff5a5f;--blue:light-dark(#2348d1,#8aa2ff);--ok:light-dark(#11804a,#5ee39a);--bad:light-dark(#c62828,#ff8a8a);--mut:light-dark(#5b587d,#b9b5e0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;letter-spacing:-.01em;margin:0 0 .4em}
+h1{font-size:clamp(32px,6vw,48px)}h2{font-size:clamp(24px,4vw,32px)}h3{font-size:20px}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;background:var(--sun);color:#1d1b4b;display:flex;align-items:center;gap:12px;padding:8px max(4vw,16px)}
+.brand{display:flex;align-items:center;gap:8px;text-decoration:none;font:800 22px "Baloo 2",sans-serif;white-space:nowrap}
+.brand svg{width:38px;height:38px}
+.tabs{display:flex;gap:4px}.goalpill{margin-left:auto}
+.tabs a{text-decoration:none;font-weight:800;padding:8px 12px;border-radius:999px;display:flex;align-items:center;gap:6px}
+.tabs a.on{background:#1d1b4b;color:var(--sun)}
+.tabs svg{width:22px;height:22px}
+@media(max-width:1020px){.tabs{position:fixed;left:0;right:0;bottom:0;margin:0;background:var(--sun);justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));border-top:2px solid #1d1b4b}.tabs a{flex-direction:column;gap:0;font-size:12px;padding:6px 8px;border-radius:14px}}
+main{max-width:1100px;margin:0 auto;padding:20px max(4vw,16px) 40px}
+.hero{box-shadow:0 0 0 100vmax var(--sun);clip-path:inset(0 -100vmax);background:var(--sun);color:#1d1b4b;margin:-20px calc(-1*max(4vw,16px)) 24px;padding:20px max(4vw,16px) 28px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:center}
+.hero p{font-size:18px;max-width:36ch}
+.hero svg{width:100%;max-height:300px}
+@media(max-width:480px){.brand span{display:none}}
+@media(max-width:600px){.hero{grid-template-columns:1fr}.hero svg{max-height:200px;order:-1}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.card{background:var(--soft);border:2px solid var(--line);border-radius:18px;padding:16px;text-decoration:none;display:block;position:relative}
+a.card:hover{border-color:var(--ink)}
+.unit{border-left:10px solid var(--c)}
+.unit .n{font:800 15px "Baloo 2",sans-serif;color:var(--c)}
+.unit h3{margin:2px 0}
+.unit p{margin:0;color:var(--mut);font-size:15px}
+.bar{height:8px;background:var(--line);border-radius:9px;margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--c,var(--blue))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:999px;border:2px solid #1d1b4b;background:#1d1b4b;color:var(--sun);font-weight:800;text-decoration:none}
+.btn.alt{background:transparent;color:var(--ink);border-color:var(--ink)}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.crumb{font-weight:800;color:var(--mut);text-decoration:none;display:inline-block;margin-bottom:10px}
+.rules{padding-left:1.2em}.rules li{margin:.4em 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--mut)}
+td code{font-weight:800;color:var(--blue);font-family:inherit}
+.ex{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.ex li{background:var(--soft);border-radius:14px;padding:10px 14px;display:flex;gap:10px;align-items:flex-start}
+.ex .tr{color:var(--mut);font-size:15px;display:block}
+.say{flex:none;width:36px;height:36px;border-radius:50%;border:2px solid var(--line);background:var(--bg);display:grid;place-items:center;padding:0}
+.say svg{width:18px;height:18px}
+.sec{margin:28px 0}
+.chip{display:inline-block;font-size:13px;font-weight:800;padding:2px 10px;border-radius:999px;background:var(--line)}
+/* quiz */
+.quiz{max-width:680px;margin:0 auto}
+.qcard{background:var(--soft);border:2px solid var(--line);border-radius:22px;padding:22px}
+.qtext{font-size:clamp(20px,3.4vw,26px);font-weight:800;margin:6px 0 16px}
+.opts{display:grid;gap:10px}
+.opt{text-align:left;min-height:52px;padding:12px 16px;border-radius:14px;border:2px solid var(--line);background:var(--bg);font-weight:600}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--bg))}
+.opt.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--bg))}
+.gapin{width:100%;font-size:18px;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--bg)}
+.fb{margin-top:14px;padding:12px 14px;border-radius:14px;font-weight:600}
+.fb.ok{background:color-mix(in srgb,var(--ok) 14%,var(--bg))}.fb.no{background:color-mix(in srgb,var(--bad) 12%,var(--bg))}
+.prog{display:flex;gap:4px;margin-bottom:12px}.prog i{flex:1;height:8px;border-radius:9px;background:var(--line)}.prog i.ok{background:var(--ok)}.prog i.no{background:var(--bad)}.prog i.cur{background:var(--ink)}
+/* wheel */
+.spin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:760px){.spin{grid-template-columns:1fr}}
+.wheelbox{position:relative;max-width:460px;width:100%;margin:0 auto;aspect-ratio:1}
+.wheelbox svg.w{width:100%;height:100%;transition:transform 4.2s cubic-bezier(.12,.7,.1,1)}
+.wheelbox .ptr{position:absolute;top:-6px;left:50%;transform:translateX(-50%);width:44px;height:54px}
+.wheelbox .hub{position:absolute;inset:0;margin:auto;width:24%;height:24%;border-radius:50%;background:#1d1b4b;color:var(--sun);border:5px solid var(--sun);font:800 clamp(16px,3vw,22px) "Baloo 2",sans-serif}
+.wheelbox svg text{font:700 13px Nunito,sans-serif;fill:#1d1b4b}
+.prompt{background:var(--soft);border:3px solid var(--ink);border-radius:24px;padding:22px;min-height:200px}
+.prompt .big{font-size:clamp(22px,3.6vw,30px);font-weight:800;line-height:1.3;margin:10px 0}
+.timer{font:800 40px "Baloo 2",sans-serif;font-variant-numeric:tabular-nums}
+select{min-height:44px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-size:16px}
+textarea{width:100%;min-height:200px;padding:12px;border-radius:14px;border:2px solid var(--line);background:var(--bg);font-size:16px}
+.check li{margin:.3em 0}
+body.big .prompt .big{font-size:clamp(28px,5vw,52px)}body.big .timer{font-size:64px}
+.muted{color:var(--mut)}
+.stat{font:800 34px "Baloo 2",sans-serif}
+.goalpill{display:flex;align-items:center;gap:6px;font-weight:800;text-decoration:none;background:#1d1b4b;color:var(--sun);border-radius:999px;padding:4px 12px 4px 6px;white-space:nowrap}
+.goalpill svg{width:30px;height:30px}
+.ring{width:120px;height:120px;flex:none}
+.goalcard{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.celebrate{position:fixed;inset:0;z-index:20;background:color-mix(in srgb,#1d1b4b 88%,transparent);display:grid;place-items:center;padding:16px;overflow:hidden}
+.celebrate .box{background:var(--sun);color:#1d1b4b;border-radius:28px;padding:28px;max-width:420px;width:100%;text-align:center;position:relative;z-index:2}
+.celebrate .box svg{width:120px;height:120px}
+.conf{position:absolute;top:-20px;width:10px;height:16px;border-radius:2px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.tile{min-height:76px;border-radius:16px;color:#fff;font-weight:800;font-size:clamp(18px,2.6vw,24px);display:flex;align-items:center;gap:12px;padding:12px 16px;border:4px solid transparent}
+.tile b{font:800 28px "Baloo 2",sans-serif;width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.25);display:grid;place-items:center;flex:none}
+.tile.dim{opacity:.35}.tile.win{border-color:#1d1b4b;box-shadow:0 0 0 4px var(--sun)}
+.tbar{height:12px;border-radius:9px;background:var(--line);overflow:hidden;margin:10px 0}.tbar i{display:block;height:100%;background:var(--coral);transition:width 1s linear}
+.teams{display:grid;gap:8px;margin-top:16px}
+.team{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--soft);border-radius:14px;padding:8px 12px}
+.team .nm{font-weight:800;min-width:7em;flex:1}
+.team .pick{width:48px;height:44px;border-radius:10px;border:3px solid transparent;color:#fff;font-weight:800;font-size:18px}
+.team .pick.sel{border-color:var(--ink);transform:scale(1.08)}
+.team .pts{font:800 22px "Baloo 2",sans-serif;font-variant-numeric:tabular-nums;min-width:3.5em;text-align:right}
+.board .row1{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;margin:8px 0}
+.board .bb{height:28px;border-radius:8px;background:var(--c);transition:width .8s}
+.namein{min-height:44px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-size:16px;width:100%}
+.team .namein{flex:1 1 12em;width:auto}
+#toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:15;background:#1d1b4b;color:var(--sun);font-weight:800;padding:12px 18px;border-radius:999px;max-width:calc(100% - 32px);transition:opacity .25s,transform .25s;box-shadow:0 0 0 3px var(--sun)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media(min-width:1021px){#toast{bottom:28px}}
+@media(prefers-reduced-motion:reduce){.wheelbox svg.w{transition-duration:.01s}.conf{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="#home" aria-label="Speakopat English home"><svg viewBox="0 0 64 64"><use href="#cat"/></svg>Speakopat <span style="font-weight:600">English</span></a>
+<a class="goalpill" id="gpill" href="#progress" aria-label="Daily goal"></a>
+<nav class="tabs" id="tabs">
+<a href="#learn" data-t="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H4zM20 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/></svg>Learn</a>
+<a href="#practice" data-t="practice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h10"/></svg>Practice</a>
+<a href="#speak" data-t="speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Speak</a>
+<a href="#write" data-t="write"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>Write</a>
+<a href="#class" data-t="class"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14 20a4.5 4.5 0 0 1 7-3.7"/></svg>Class</a>
+<a href="#progress" data-t="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Me</a>
+</nav>
+</header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="cat" viewBox="0 0 64 64"><path d="M12 26 9 6l15 10a24 24 0 0 1 16 0L55 6l-3 20a22 22 0 1 1-40 0z" fill="#1d1b4b"/><circle cx="23" cy="33" r="5" fill="#ffd23f"/><circle cx="41" cy="33" r="5" fill="#ffd23f"/><circle cx="24" cy="34" r="2.2" fill="#1d1b4b"/><circle cx="42" cy="34" r="2.2" fill="#1d1b4b"/><path d="M29 42h6l-3 3z" fill="#ff5a5f"/><path d="M26 47q6 5 12 0" stroke="#ffd23f" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+<symbol id="spk" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+</defs></svg>
+<main id="app"><p>Speakopat English is loading…</p></main>
+<script src="data.js"></script>
+<script src="packs.js"></script>
+<script src="app.js"></script>
+<script type="module" src="cloud.js"></script>
+</body>
+</html>

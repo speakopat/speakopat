@@ -1,0 +1,15 @@
+{
+  "name": "speakopat",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Speakopat English: learn English with Speakopat",
+  "scripts": {
+    "test:rules": "firebase emulators:exec --only firestore --project demo-spk \"node tests/rules.test.mjs\""
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/ios": "^6.1.2"
+  }
+}

@@ -1,0 +1,336 @@
+
+{
+window.SPKAPP={};const U=SPK.units,S=SPK.speaking,W=SPK.writing,PK=SPK.packs||[],CLASSES=['9/A','10/A','11/A','11/B'],app=document.getElementById('app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('spk.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('spk.'+k,JSON.stringify(v))}catch(e){}}};
+const scores=()=>store.get('scores',{});
+const topicById=id=>{for(const u of U)for(const t of u.topics)if(t.id===id)return [u,t];return [];};
+const unitPct=u=>{const s=scores();const d=u.topics.map(t=>s[t.id]||0);return Math.round(d.reduce((a,b)=>a+b,0)/u.topics.length)};
+const sayBtn=t=>`<button class="say" data-say="${esc(t)}" aria-label="Listen"><svg><use href="#spk"/></svg></button>`;
+function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=.92;speechSynthesis.speak(u)}catch(e){}}
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let timerId=null;
+function stopTimer(){if(timerId){clearInterval(timerId);timerId=null}}
+
+/* ---------- views ---------- */
+function home(){
+ const s=scores(),done=Object.keys(s).length,total=U.reduce((a,u)=>a+u.topics.length,0);
+ const last=store.get('last',null);const lt=last&&topicById(last);
+ return `<section class="hero"><div><h1>Learn English with Speakopat</h1><p>Grade 11 grammar in 12 units, with Turkish explanations, instant practice and a spin wheel for speaking and writing.</p>
+ <div class="row">${lt&&lt[1]?`<a class="btn" href="#t-${lt[1].id}">Continue: ${esc(lt[1].title)}</a>`:`<a class="btn" href="#learn">Start learning</a>`}<a class="btn alt" style="color:#1d1b4b;border-color:#1d1b4b" href="#speak">Spin a question</a></div></div>
+ ${heroArt()}</section>
+ ${goalCard()}
+ <div class="grid">
+ <a class="card" href="#learn"><div class="stat">${U.length} units</div><b>Grammar library</b><div class="muted">${total} topics, kurallar Türkçe</div></a>
+ <a class="card" href="#practice"><div class="stat">${U.reduce((a,u)=>a+u.topics.reduce((b,t)=>b+t.q.length,0),0)}</div><b>Practice questions</b><div class="muted">Anında geri bildirim</div></a>
+ <a class="card" href="#speak"><div class="stat">${S.length}</div><b>Speaking questions</b><div class="muted">Çarkıfelek ve sayaç</div></a>
+ <a class="card" href="#write"><div class="stat">${W.length}</div><b>Writing prompts</b><div class="muted">A2, B1, B2</div></a>
+ <a class="card" href="#progress"><div class="stat">${done}/${total}</div><b>Topics practised</b><div class="muted">İlerlemen bu cihazda saklanır</div></a>
+ </div>`;
+}
+function heroArt(){
+ return `<svg viewBox="0 0 360 260" role="img" aria-label="Speakopat the cat talking in a speech bubble">
+ <path d="M150 20h190a16 16 0 0 1 16 16v88a16 16 0 0 1-16 16H232l-30 28 6-28h-58a16 16 0 0 1-16-16V36a16 16 0 0 1 16-16z" fill="#fff" stroke="#1d1b4b" stroke-width="4"/>
+ <text x="245" y="66" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="26" fill="#1d1b4b">Have you ever</text>
+ <text x="245" y="98" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="26" fill="#ff5a5f">been abroad?</text>
+ <ellipse cx="96" cy="246" rx="80" ry="10" fill="#1d1b4b" opacity=".18"/>
+ <g transform="translate(20 92)"><path d="M28 70 18 10l40 30a70 70 0 0 1 44 0l40-30-10 60a64 64 0 1 1-104 0z" fill="#1d1b4b"/>
+ <path d="M30 70a62 62 0 0 0 100 0" fill="none" stroke="#2f2b6b" stroke-width="6"/>
+ <circle cx="58" cy="88" r="15" fill="#ffd23f"/><circle cx="104" cy="88" r="15" fill="#ffd23f"/><circle cx="61" cy="90" r="7" fill="#1d1b4b"/><circle cx="107" cy="90" r="7" fill="#1d1b4b"/><circle cx="64" cy="86" r="2.5" fill="#fff"/><circle cx="110" cy="86" r="2.5" fill="#fff"/>
+ <path d="M74 112h14l-7 8z" fill="#ff5a5f"/><path d="M64 126q17 16 34 0" fill="#ff5a5f" stroke="#ffd23f" stroke-width="3"/>
+ <path d="M20 112l-18-4M20 120l-18 4M142 112l18-4M142 120l18 4" stroke="#ffd23f" stroke-width="3" stroke-linecap="round"/></g></svg>`;
+}
+function learn(){
+ return `<h1>Grammar library</h1><p class="muted">Excellence Grade 11 kitabındaki 12 ünite. Bir üniteye dokun, konuyu oku, sonra alıştırma yap.</p>
+ <div class="grid">${U.map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">Unit ${u.n}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} konu</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div>`;
+}
+function unit(id){
+ const u=U.find(x=>x.id===id);if(!u)return learn();const s=scores();
+ return `<a class="crumb" href="#learn">‹ All units</a><h1 style="color:${u.color}">Unit ${u.n}: ${esc(u.title)}</h1><p class="muted">${esc(u.tr)}</p>
+ <div class="grid">${u.topics.map(t=>`<a class="card unit" style="--c:${u.color}" href="#t-${t.id}"><h3>${esc(t.title)}</h3><p>${esc(t.tr)}</p><div class="bar"><i style="width:${s[t.id]||0}%"></i></div></a>`).join('')}</div>
+ <div class="row sec"><a class="btn" href="#q-${u.id}">Practise the whole unit</a><a class="btn alt" href="#speak-${u.id}">Speaking wheel for this unit</a></div>`;
+}
+function topic(id){
+ const [u,t]=topicById(id);if(!t)return learn();store.set('last',id);if(onceToday('read',id))setTimeout(()=>{notify('Topic covered: '+t.title+' (+5 XP)');addXP(5)},300);
+ const i=u.topics.indexOf(t),nx=u.topics[i+1];
+ const sq=shuffle(S.filter(x=>x.u===u.id)).slice(0,4);
+ return `<a class="crumb" href="#u-${u.id}">‹ Unit ${u.n}: ${esc(u.title)}</a>
+ <h1>${esc(t.title)}</h1><p class="muted" style="font-size:18px">${esc(t.tr)}</p>
+ <div class="sec"><h2>Kurallar</h2><ul class="rules">${t.rules.map(r=>`<li>${r}</li>`).join('')}</ul></div>
+ <div class="sec"><h2>Yapı</h2><div class="scroll"><table><thead><tr><th>Yapı</th><th>Formül</th><th>Örnek</th></tr></thead><tbody>${t.form.map(f=>`<tr><td><b>${esc(f[0])}</b></td><td><code>${esc(f[1])}</code></td><td>${esc(f[2])}</td></tr>`).join('')}</tbody></table></div></div>
+ <div class="sec"><h2>Örnekler</h2><ul class="ex">${t.ex.map(e=>`<li>${sayBtn(e[0])}<span><b>${esc(e[0])}</b><span class="tr">${esc(e[1])}</span></span></li>`).join('')}</ul></div>
+ <div class="row sec"><a class="btn" href="#q-${t.id}">Practise this topic (${t.q.length})</a>${nx?`<a class="btn alt" href="#t-${nx.id}">Next: ${esc(nx.title)}</a>`:''}</div>
+ ${sq.length?`<div class="sec"><h2>Speaking: ${esc(u.title)}</h2><ul class="ex">${sq.map(q=>`<li>${sayBtn(q.q)}<span>${esc(q.q)}<span class="tr">${esc(q.t)}</span></span></li>`).join('')}</ul><p><a href="#speak-${u.id}">More questions on the wheel ›</a></p></div>`:''}`;
+}
+/* practice */
+let Q=null;
+function practiceMenu(){
+ return `<h1>Practice</h1><p class="muted">Bir ünite ya da konu seç. Her soruda neden doğru olduğunu Türkçe açıklıyoruz.</p>
+ <div class="row sec"><a class="btn" href="#q-mixed">Mixed test: 10 random questions</a></div>
+ ${U.map(u=>`<div class="sec"><h3 style="color:${u.color}">Unit ${u.n}: ${esc(u.title)}</h3><div class="row"><a class="btn sm" href="#q-${u.id}">Whole unit</a>${u.topics.map(t=>`<a class="btn sm alt" href="#q-${t.id}">${esc(t.title)}</a>`).join('')}</div></div>`).join('')}`;
+}
+function startQuiz(key){
+ let pool=[],title='';
+ const u=U.find(x=>x.id===key);const [tu,t]=topicById(key);
+ if(key==='mixed'){U.forEach(x=>x.topics.forEach(tp=>tp.q.forEach(q=>pool.push({q,tid:tp.id}))));pool=shuffle(pool).slice(0,10);title='Mixed test'}
+ else if(u){u.topics.forEach(tp=>tp.q.forEach(q=>pool.push({q,tid:tp.id})));pool=shuffle(pool).slice(0,12);title='Unit '+u.n+': '+u.title}
+ else if(t){pool=shuffle(t.q.map(q=>({q,tid:t.id})));title=t.title}
+ else return practiceMenu();
+ Q={key,title,pool,i:0,res:[],answered:false};return quizView();
+}
+function quizView(){
+ const {pool,i,res}=Q;
+ if(i>=pool.length)return quizEnd();
+ const it=pool[i].q;const qt=esc(it[1]).replace('___','<span style="border-bottom:3px solid var(--coral);padding:0 1.2em"></span>');
+ const prog=pool.map((_,k)=>`<i class="${k<res.length?(res[k]?'ok':'no'):k===i?'cur':''}"></i>`).join('');
+ const body=it[0]==='mc'?`<div class="opts">${it[2].map((o,k)=>`<button class="opt" data-k="${k}">${esc(o)}</button>`).join('')}</div>`
+ :`<form id="gapf" class="row"><input class="gapin" id="gapin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cevabını yaz"><button class="btn">Check</button></form>`;
+ return `<div class="quiz"><a class="crumb" href="#practice">‹ Practice</a><h2>${esc(Q.title)}</h2><div class="prog">${prog}</div>
+ <div class="qcard"><span class="chip">Question ${i+1} of ${pool.length}</span><div class="qtext">${qt}</div>${body}<div id="fb"></div></div></div>`;
+}
+const norm=s=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/[.,!?]/g,'').replace(/\s+/g,' ').trim();
+function answer(ok,why,right){
+ Q.answered=true;Q.res.push(ok);addXP(ok?10:2);
+ const fb=document.getElementById('fb');
+ fb.innerHTML=`<div class="fb ${ok?'ok':'no'}">${ok?'Correct!':'Not quite. Answer: <b>'+esc(right)+'</b>'}<br>${esc(why)}</div><div class="row" style="margin-top:12px"><button class="btn" id="nextq">${Q.i+1<Q.pool.length?'Next question':'See my score'}</button></div>`;
+ document.getElementById('nextq').focus();
+}
+function quizEnd(){
+ const ok=Q.res.filter(Boolean).length,pct=Math.round(ok/Q.res.length*100);
+ const s=scores();const by={};Q.pool.forEach((p,k)=>{(by[p.tid]=by[p.tid]||[]).push(Q.res[k])});
+ for(const tid in by){const r=by[tid];const p=Math.round(r.filter(Boolean).length/r.length*100);s[tid]=Math.max(s[tid]||0,p)}
+ const before=scores();const learned=Object.keys(by).filter(t=>s[t]>=80&&(before[t]||0)<80).map(t=>topicById(t)[1]?.title).filter(Boolean);
+ store.set('scores',s);setTimeout(()=>notify(learned.length?'Topic learned: '+learned.join(', '):'Task completed: '+pct+'%'),200);const h=store.get('hist',[]);h.unshift({k:Q.title,p:pct,d:new Date().toLocaleDateString('tr-TR')});store.set('hist',h.slice(0,30));
+ const wrong=Q.pool.filter((_,k)=>!Q.res[k]);
+ return `<div class="quiz"><a class="crumb" href="#practice">‹ Practice</a><h1>${pct>=80?'Great job!':pct>=50?'Good effort!':'Keep practising!'}</h1>
+ <div class="qcard"><div class="stat">${ok} / ${Q.res.length}</div><p>${esc(Q.title)}: ${pct}%</p>
+ ${wrong.length?`<h3>Tekrar et</h3><ul class="rules">${wrong.map(w=>{const q=w.q;const a=q[0]==='mc'?q[2][q[3]]:q[2][0];return `<li>${esc(q[1].replace('___','['+a+']'))}<br><span class="muted">${esc(q[q[0]==='mc'?4:3])}</span></li>`}).join('')}</ul>`:''}
+ <div class="row"><a class="btn" href="#q-${Q.key}" id="again">Try again</a><a class="btn alt" href="#practice">Choose another</a></div></div></div>`;
+}
+/* wheels */
+const PAL=['#ffd23f','#ff5a5f','#8aa2ff','#5ee39a','#ffa94d','#c792ea','#4fc1c6','#ff8fab','#b5e48c','#f9c74f','#90dbf4','#f4a261'];
+let wheel={rot:0};
+function wheelSvg(labels){
+ const n=labels.length,R=200,c=210;let p='';
+ labels.forEach((l,k)=>{const a0=(k/n)*2*Math.PI-Math.PI/2,a1=((k+1)/n)*2*Math.PI-Math.PI/2,lg=(a1-a0)>Math.PI?1:0;
+  p+=`<path d="M${c} ${c}L${c+R*Math.cos(a0)} ${c+R*Math.sin(a0)}A${R} ${R} 0 ${lg} 1 ${c+R*Math.cos(a1)} ${c+R*Math.sin(a1)}Z" fill="${PAL[k%PAL.length]}" stroke="#1d1b4b" stroke-width="2"/>`;
+  const am=(a0+a1)/2,deg=am*180/Math.PI+(Math.cos(am)<0?180:0),t=l.length>18?l.slice(0,17)+'…':l;
+  p+=`<text transform="translate(${c+R*.6*Math.cos(am)} ${c+R*.6*Math.sin(am)}) rotate(${deg})" text-anchor="middle" dominant-baseline="middle">${esc(t)}</text>`});
+ return `<div class="wheelbox"><svg class="w" id="wsvg" viewBox="0 0 420 420" style="transform:rotate(${wheel.rot}deg)"><circle cx="210" cy="210" r="206" fill="#1d1b4b"/>${p}</svg>
+ <svg class="ptr" viewBox="0 0 44 54"><path d="M22 52 4 14a18 18 0 1 1 36 0z" fill="#ff5a5f" stroke="#1d1b4b" stroke-width="3"/></svg><button class="hub" id="spinb">SPIN</button></div>`;
+}
+function spinTo(n,cb){
+ const k=Math.floor(Math.random()*n);const seg=360/n;const target=360-(k*seg+seg/2)+ (Math.random()-.5)*seg*.6;
+ wheel.rot=wheel.rot-(wheel.rot%360)+360*6+target;
+ const el=document.getElementById('wsvg');el.style.transform=`rotate(${wheel.rot}deg)`;
+ const done=()=>cb(k);const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;setTimeout(done,reduce?50:4300);
+}
+let SP={u:'all'};
+function speakView(uid){
+ if(uid)SP.u=uid;
+ const pool=SP.u==='all'?S:S.filter(x=>x.u===SP.u);
+ const segs=SP.u==='all'?U.filter(u=>S.some(x=>x.u===u.id)).map(u=>({l:'U'+u.n+' '+u.title,f:x=>x.u===u.id})):[...new Set(pool.map(x=>x.t))].map(t=>({l:t,f:x=>x.t===t}));
+ SP.segs=segs;
+ return `<h1>Speaking wheel</h1><p class="muted">Çarkı çevir, gelen soruyu sayaç bitene kadar cevapla. Sınıfta projeksiyonda kullanmak için "Big screen" moduna geç.</p>
+ <div class="row" style="margin-bottom:16px"><label for="spu"><b>Unit</b></label><select id="spu"><option value="all">All units (${S.length})</option>${U.filter(u=>S.some(x=>x.u===u.id)).map(u=>`<option value="${u.id}" ${SP.u===u.id?'selected':''}>Unit ${u.n}: ${esc(u.title)} (${S.filter(x=>x.u===u.id).length})</option>`).join('')}</select>
+ <label for="spt"><b>Timer</b></label><select id="spt">${[30,60,90,120].map(s=>`<option ${s===store.get('timer',60)?'selected':''} value="${s}">${s} sec</option>`).join('')}</select><button class="btn sm alt" id="bigb">Big screen</button></div>
+ <div class="spin">${wheelSvg(segs.map(s=>s.l))}<div class="prompt" id="pcard"><span class="chip">Ready</span><div class="big">Spin the wheel to get a speaking question.</div><p class="muted">Tip: answer in at least three sentences and give a reason (because, so, although).</p></div></div>`;
+}
+function showSpeak(k){
+ const seg=SP.segs[k];const pool=(SP.u==='all'?S:S.filter(x=>x.u===SP.u)).filter(seg.f);
+ const seen=store.get('seen',[]);let fresh=pool.filter(x=>!seen.includes(x.q));if(!fresh.length)fresh=pool;
+ const q=fresh[Math.floor(Math.random()*fresh.length)];seen.push(q.q);store.set('seen',seen.slice(-400));
+ const u=U.find(x=>x.id===q.u);const secs=+document.getElementById('spt').value;
+ document.getElementById('pcard').innerHTML=`<span class="chip" style="background:${u.color};color:#fff">Unit ${u.n} · ${esc(q.t)}</span><div class="big">${esc(q.q)}</div>
+ <div class="row"><span class="timer" id="tm">${secs}</span><button class="btn sm" id="tgo">Start timer</button>${sayBtn(q.q)}<button class="btn sm alt" id="again2">Same topic, new question</button></div><div class="row" style="margin-top:10px"><button class="btn sm" id="spdone">I answered it (+10 XP)</button></div>`;
+ SP.last=k;
+}
+function runTimer(secs){stopTimer();let s=secs;const el=document.getElementById('tm');timerId=setInterval(()=>{s--;if(el)el.textContent=s;if(s<=0){stopTimer();if(el)el.textContent="Time's up!";try{const a=new AudioContext(),o=a.createOscillator();o.frequency.value=660;o.connect(a.destination);o.start();o.stop(a.currentTime+.35)}catch(e){}}},1000)}
+let WR={lv:'all'};
+function writeView(){
+ const pool=WR.lv==='all'?W:W.filter(w=>w.lv===WR.lv);WR.pool=pool;
+ const draft=store.get('draft',{p:null,t:''});
+ return `<h1>Writing wheel</h1><p class="muted">Seviyeni seç, çarkı çevir, gelen konuyu yaz. Taslağın bu cihazda otomatik kaydedilir.</p>
+ <div class="row" style="margin-bottom:16px"><label for="wlv"><b>Level</b></label><select id="wlv">${['all','A2','B1','B2'].map(l=>`<option value="${l}" ${WR.lv===l?'selected':''}>${l==='all'?'All levels':l} (${l==='all'?W.length:W.filter(w=>w.lv===l).length})</option>`).join('')}</select></div>
+ <div class="spin">${wheelSvg(pool.map(w=>w.lv+' '+w.ty))}<div class="prompt" id="wcard">${draft.p!=null&&W[draft.p]?wCard(W[draft.p]):'<span class="chip">Ready</span><div class="big">Spin the wheel to get a writing task.</div>'}</div></div>
+ <div class="sec"><h2>Your writing</h2><textarea id="wta" placeholder="Start writing here…">${esc(draft.t)}</textarea><div class="row"><span id="wc" class="muted">0 words</span><button class="btn sm" id="wcopy">Copy text</button><button class="btn sm alt" id="wclear">Clear</button><button class="btn sm" id="wdone">I finished (+30 XP)</button><span id="wmsg" class="muted"></span></div>
+ <h3 style="margin-top:20px">Checklist</h3><ul class="check">${['Paragraflara böldüm (giriş, gelişme, sonuç).','Konunun dilbilgisi yapısını en az 3 kez kullandım.','Bağlaçlar kullandım (first, however, because, so...).','Kelime sayısına uydum.','Büyük harf, nokta ve yazımı kontrol ettim.'].map((c,k)=>`<li><label><input type="checkbox" data-ck="${k}"> ${c}</label></li>`).join('')}</ul></div>`;
+}
+function wCard(w){const u=U.find(x=>x.id===w.u);return `<span class="chip" style="background:${u.color};color:#fff">${w.lv} · ${esc(w.ty)} · ${w.w} words</span><div class="big">${esc(w.p)}</div><p><b>Grammar focus:</b> Unit ${u.n} ${esc(u.title)}<br><span class="muted">${esc(w.h)}</span></p><a href="#u-${u.id}">Review Unit ${u.n} ›</a>`}
+function progressView(){
+ const s=scores(),h=store.get('hist',[]);
+ const d=daily();
+ return `<h1>My progress</h1>${goalCard()}
+ <div class="sec qcard"><h2>Daily goal settings</h2><div class="row"><label for="goalsel"><b>Daily goal</b></label><select id="goalsel">${[[30,'Casual'],[50,'Regular'],[100,'Serious'],[200,'Intense']].map(g=>`<option value="${g[0]}" ${d.goal===g[0]?'selected':''}>${g[1]}: ${g[0]} XP</option>`).join('')}</select></div>
+ <p class="muted">XP: doğru cevap 10, yanlış cevap 2, konu okuma 5, speaking sorusu 10, yazma görevi 30.</p>
+ <h3>Celebration song</h3><p class="muted">Günlük hedef tamamlanınca çalar. Kendi şarkını seç (mp3); bu cihazda saklanır. Seçmezsen kısa bir melodi çalar.</p>
+ <div class="row"><label class="btn sm" for="songin">Choose a song file</label><input id="songin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="songtest">Play</button><button class="btn sm alt" id="songdel">Use default melody</button><span id="songst" class="muted">${songUrl?'Your song: '+esc(store.get('songname','custom file')):'Default melody'}</span></div>
+ <h3 style="margin-top:16px">Notification sound</h3><p class="muted">Görev tamamlanınca, konu öğrenilince ya da bir bildirim gelince çalar. Günlük hedef şarkısından ayrıdır.</p>
+ <div class="row"><label class="btn sm" for="notifin">Choose a sound file</label><input id="notifin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="notiftest">Play</button><button class="btn sm alt" id="notifdel">Use default sound</button><span id="notifst" class="muted">${notifUrl?'Your sound: '+esc(store.get('notifname','custom file')):'Default sound'}</span></div>
+ <p class="muted" style="margin-top:12px">Bu sayfadaki ayarlar ve şarkılar bu cihazda saklanır. XP'n sınıf hesabına (Class sekmesi) otomatik eklenir.</p></div><p class="muted">Her konudaki en iyi puanın. Veriler sadece bu cihazda ve tarayıcıda saklanır.</p>
+ <div class="grid">${U.map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">Unit ${u.n}</span><h3>${esc(u.title)}</h3><p>${unitPct(u)}% · ${u.topics.filter(t=>s[t.id]).length}/${u.topics.length} topics</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div>
+ <div class="sec"><h2>Recent tests</h2>${h.length?`<div class="scroll"><table><thead><tr><th>Test</th><th>Score</th><th>Date</th></tr></thead><tbody>${h.map(x=>`<tr><td>${esc(x.k)}</td><td>${x.p}%</td><td style="white-space:nowrap">${esc(x.d)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No tests yet. <a href="#practice">Do your first practice test.</a></p>'}</div>
+ <button class="btn alt sm" id="reset">Reset my progress</button><span id="rmsg" class="muted"></span>`;
+}
+/* ---------- daily goals, XP, streak ---------- */
+const dkey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>dkey(new Date());
+const daily=()=>{const d=store.get('daily',null)||{};d.goal=d.goal||50;d.days=d.days||{};return d};
+const xpToday=()=>daily().days[today()]||0;
+function streak(){const d=daily(),t=new Date();let n=0;for(let i=0;i<500;i++){const k=dkey(new Date(t.getFullYear(),t.getMonth(),t.getDate()-i));if((d.days[k]||0)>=d.goal)n++;else if(i>0)break}return n}
+function ringSvg(p,label,sub){const r=50,C=2*Math.PI*r,v=Math.min(1,p);return `<svg class="ring" viewBox="0 0 120 120" role="img" aria-label="${esc(label)}"><circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--line)" stroke-width="12"/>${v<=0?'':`<circle cx="60" cy="60" r="${r}" fill="none" stroke="${v>=1?'var(--ok)':'var(--coral)'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C*v} ${C}" transform="rotate(-90 60 60)"/>`}<text x="60" y="58" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="26" fill="currentColor">${esc(label)}</text><text x="60" y="80" text-anchor="middle" font-size="13" fill="currentColor">${esc(sub)}</text></svg>`}
+const flame=`<svg viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" fill="#ff5a5f"/><path d="M12 13c1 1.5 3 2.5 3 5a3 3 0 0 1-6 0c0-1.5 1-2.5 1.5-3 .2 1 .8 1.5 1.5 1.5 0-1.5-.5-2.5 0-3.5z" fill="#ffd23f"/></svg>`;
+function pill(){const el=document.getElementById('gpill');if(el)el.innerHTML=`${flame}${streak()} · ${xpToday()}/${daily().goal} XP`}
+function addXP(n){const d=daily(),k=today(),before=d.days[k]||0;d.days[k]=before+n;store.set('daily',d);pill();sync();try{window.CLOUD&&CLOUD.addXP(n,{today:d.days[k],streak:streak(),scores:scores()})}catch(e){}
+ if(before<d.goal&&d.days[k]>=d.goal&&d.celebrated!==k){d.celebrated=k;store.set('daily',d);celebrate('Daily goal complete!',`${streak()} day streak · ${d.days[k]} XP today`)}}
+function onceToday(kind,id){const l=store.get('once',{});const k=today();if(l.d!==k){l.d=k;l.ids=[]}const key=kind+':'+id;if(l.ids.includes(key))return false;l.ids.push(key);store.set('once',l);return true}
+/* celebration song: the person's own file, kept in this browser */
+let songUrl=null,audio=null;
+function idb(){return new Promise((res,rej)=>{try{const r=indexedDB.open('speakopat',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
+async function songGet(k='song'){try{const db=await idb();return await new Promise(r=>{const q=db.transaction('f').objectStore('f').get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch(e){return null}}
+async function songPut(b,k='song'){const db=await idb();await new Promise((r,j)=>{const t=db.transaction('f','readwrite');if(b)t.objectStore('f').put(b,k);else t.objectStore('f').delete(k);t.oncomplete=r;t.onerror=()=>j(t.error)})}
+async function loadSong(){const b=await songGet();if(songUrl)URL.revokeObjectURL(songUrl);songUrl=b?URL.createObjectURL(b):null}
+let notifUrl=null,nAudio=null;
+async function loadNotif(){const b=await songGet('notif');if(notifUrl)URL.revokeObjectURL(notifUrl);notifUrl=b?URL.createObjectURL(b):null}
+function ding(){try{const a=new AudioContext();[880,1320].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.12;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.35);o.start(t);o.stop(t+.36)})}catch(e){}}
+function playNotif(){if(document.querySelector('.celebrate'))return;if(nAudio)nAudio.pause();if(notifUrl){nAudio=new Audio(notifUrl);nAudio.play().catch(ding)}else ding()}
+function notify(msg){playNotif();let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t)}t.textContent=msg;t.className='show';clearTimeout(t._h);t._h=setTimeout(()=>{t.className=''},3200)}
+function jingle(){try{const a=new AudioContext();[523,659,784,1047,784,1047].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='triangle';o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.14;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.start(t);o.stop(t+.32)})}catch(e){}}
+function stopSong(){if(audio){audio.pause();audio=null}}
+function playSong(){stopSong();if(songUrl){audio=new Audio(songUrl);audio.play().catch(jingle)}else jingle()}
+function celebrate(title,sub){
+ const o=document.createElement('div');o.className='celebrate';o.setAttribute('role','dialog');o.setAttribute('aria-label',title);
+ const cols=['#ffd23f','#ff5a5f','#8aa2ff','#5ee39a','#ffffff','#c792ea'];let conf='';for(let i=0;i<70;i++)conf+=`<i class="conf" style="left:${Math.random()*100}%;background:${cols[i%cols.length]};animation-duration:${2.5+Math.random()*2.5}s;animation-delay:${Math.random()*1.2}s"></i>`;
+ o.innerHTML=conf+`<div class="box"><svg viewBox="0 0 64 64"><use href="#cat"/></svg><h2>${esc(title)}</h2><p style="font-weight:700">${esc(sub)}</p><div class="row" style="justify-content:center"><button class="btn" data-cel="close">Continue</button><button class="btn alt" style="color:#1d1b4b;border-color:#1d1b4b" data-cel="play">Play song again</button></div></div>`;
+ o.addEventListener('click',e=>{const b=e.target.closest('[data-cel]');if(!b)return;if(b.dataset.cel==='play')playSong();else{stopSong();o.remove()}});
+ document.body.appendChild(o);o.querySelector('[data-cel=close]').focus();if(nAudio)nAudio.pause();playSong();
+}
+/* ---------- sync with the signed-in Claude account (when the viewer can use it) ---------- */
+let SYNC=null,syncT=null,syncState='local';
+function merge(r){if(!r)return;const s=scores();for(const k in (r.scores||{}))s[k]=Math.max(s[k]||0,r.scores[k]);store.set('scores',s);
+ const h=store.get('hist',[]),seen=new Set(h.map(x=>JSON.stringify(x)));(r.hist||[]).forEach(x=>{if(!seen.has(JSON.stringify(x)))h.push(x)});store.set('hist',h.slice(0,30));
+ if(r.blog&&!store.get('blog',[]).length)store.set('blog',r.blog);const d=daily();const rd=r.daily||{};for(const k in (rd.days||{}))d.days[k]=Math.max(d.days[k]||0,rd.days[k]);if(rd.goal&&!store.get('goalset',false))d.goal=rd.goal;if(rd.celebrated&&(!d.celebrated||rd.celebrated>d.celebrated))d.celebrated=rd.celebrated;store.set('daily',d)}
+function sync(){if(!SYNC)return;clearTimeout(syncT);syncT=setTimeout(()=>{const d=daily();const days={};Object.keys(d.days).sort().slice(-90).forEach(k=>days[k]=d.days[k]);SYNC.set({scores:scores(),hist:store.get('hist',[]),blog:store.get('blog',[]),daily:{goal:d.goal,days,celebrated:d.celebrated||''},t:Date.now()}).then(()=>{syncState='synced'},()=>{syncState='error'})},1500)}
+(async()=>{try{const use=window.claude?.use;if(!use)return;const [db,u]=await Promise.all([use('db'),use('user')]);if(!db||!u)return;const id=await u.id();if(!id)return;
+ const ref=db.collection('data/users/'+id).doc('state');const snap=await Promise.race([ref.get(),new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),10000))]);
+ if(snap.exists)merge(snap.data());SYNC=ref;syncState='synced';sync();pill();const h=location.hash.slice(1)||'home';if(!h.startsWith('q-')&&!h.startsWith('battle'))route()}catch(e){syncState='local'}})();
+function goalCard(){const d=daily(),x=xpToday(),s=streak();return `<div class="card goalcard" style="margin-bottom:14px">${ringSvg(x/d.goal,x+' XP','of '+d.goal)}<div><h2 style="margin:0">${x>=d.goal?'Goal complete!':'Daily goal'}</h2><p style="margin:.2em 0">${x>=d.goal?'Harika! Yarın tekrar gel, serini koru.':`Bugünkü hedefe ${d.goal-x} XP kaldı.`}</p><div class="row" style="gap:6px;font-weight:800"><span style="width:28px;height:28px;display:inline-block">${flame}</span>${s} day streak</div></div><div class="row" style="margin-left:auto"><a class="btn sm" href="#q-mixed">Quick practice</a><a class="btn sm alt" href="#speak">Speak</a></div></div>`}
+/* ---------- Team Battle: class competition on one screen ---------- */
+const TC=[['Red','#e5383b'],['Blue','#1f6feb'],['Green','#1f9d55'],['Orange','#e8710a'],['Purple','#8e44ad'],['Teal','#0f8b8d']];
+const AC=['#e5383b','#1f6feb','#c98a00','#1f9d55'];
+let B=store.get('battle',null)||{phase:'setup',nteams:4,names:TC.map(t=>'Team '+t[0]),src:'p-psc',nq:10,secs:20,cls:'9/A'};
+let bTimer=null;const bStop=()=>{if(bTimer){clearInterval(bTimer);bTimer=null}};
+function battleSetup(){
+ const units=U.filter(u=>u.topics.some(t=>t.q.some(q=>q[0]==='mc')));
+ return `<h1>Team Battle</h1><p class="muted">Sınıfı seç (9/A, 10/A, 11/A, 11/B) ya da sınıfları birbirine karşı yarıştır. Konuyu seç (ör. Present Simple vs Present Continuous), soruyu projeksiyonda göster. Her takım cevabını (A/B/C) parmakla ya da kartla gösterir, sen takımın seçimine dokunursun. Doğru cevap 100 puan, süre dolmadan doğru bilen takıma hız bonusu.</p>
+ <div class="qcard" style="max-width:760px"><div class="row"><label for="bnt"><b>Teams</b></label><select id="bnt">${[2,3,4,5,6].map(n=>`<option ${n===B.nteams?'selected':''}>${n}</option>`).join('')}</select>
+ <label for="bsrc"><b>Questions from</b></label><select id="bsrc"><option value="mixed">All units (mixed)</option><optgroup label="Game packs (grammar, vocabulary, idioms)">${PK.map(p=>`<option value="${p.id}" ${B.src===p.id?'selected':''}>${esc(p.title)} (${p.lv})</option>`).join('')}</optgroup><optgroup label="Whole units">${units.map(u=>`<option value="${u.id}" ${B.src===u.id?'selected':''}>Unit ${u.n}: ${esc(u.title)}</option>`).join('')}</optgroup><optgroup label="Single topics">${units.map(u=>u.topics.filter(t=>t.q.some(q=>q[0]==='mc')).map(t=>`<option value="${t.id}" ${B.src===t.id?'selected':''}>U${u.n} · ${esc(t.title)}</option>`).join('')).join('')}</optgroup></select></div>
+ <div class="row" style="margin-top:10px"><label for="bcls"><b>Class</b></label><select id="bcls">${CLASSES.map(c=>`<option ${B.cls===c?'selected':''}>${c}</option>`).join('')}<option value="vs" ${B.cls==='vs'?'selected':''}>Class vs class (teams = classes)</option></select></div>
+ <div class="row" style="margin-top:10px"><label for="bnq"><b>Rounds</b></label><select id="bnq">${[5,10,15,20].map(n=>`<option ${n===B.nq?'selected':''}>${n}</option>`).join('')}</select><label for="bsec"><b>Seconds</b></label><select id="bsec">${[10,20,30,45].map(n=>`<option ${n===B.secs?'selected':''}>${n}</option>`).join('')}</select></div>
+ <div class="teams">${TC.slice(0,B.nteams).map((t,k)=>`<label class="team" style="border-left:8px solid ${t[1]}"><span class="muted" style="width:5em">Team ${k+1}</span><input class="namein" data-tn="${k}" value="${esc(B.names[k]||'Team '+t[0])}" maxlength="24"></label>`).join('')}</div>
+ <div class="row" style="margin-top:16px"><button class="btn" id="bstart">Start the battle</button></div></div>
+ ${store.get('blog',[]).length?`<div class="sec"><h2>Past battles</h2><div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Class</th><th>Game</th><th>Winner</th><th>Scores</th></tr></thead><tbody>${store.get('blog',[]).map(x=>`<tr><td style="white-space:nowrap">${esc(x.d)}</td><td>${esc(x.cls)}</td><td>${esc(x.src)}</td><td><b>${esc(x.win)}</b></td><td>${esc(x.sc)}</td></tr>`).join('')}</tbody></table></div></div>`:''}`;
+}
+function battleQ(){
+ const q=B.qs[B.i],rev=B.phase==='reveal';
+ const tiles=q[2].map((o,k)=>`<div class="tile ${rev?(k===q[3]?'win':'dim'):''}" style="background:${AC[k]}"><b>${'ABCD'[k]}</b>${esc(o)}</div>`).join('');
+ const qt=esc(q[1]).replace('___','<span style="border-bottom:3px solid var(--coral);padding:0 1.2em"></span>');
+ const teams=B.teams.map((t,ti)=>`<div class="team" style="border-left:8px solid ${t.c}"><span class="nm">${esc(t.n)}</span>${q[2].map((_,k)=>`<button class="pick ${t.pick===k?'sel':''}" style="background:${AC[k]}" data-tp="${ti}:${k}" ${rev?'disabled':''} aria-label="${esc(t.n)} chose ${'ABCD'[k]}">${'ABCD'[k]}</button>`).join('')}<span class="pts">${rev&&t.gain?'<span style="color:var(--ok);font-size:16px">+'+t.gain+'</span> ':''}${t.s}</span></div>`).join('');
+ return `<div class="row" style="justify-content:space-between"><span class="chip">Round ${B.i+1} of ${B.qs.length}</span><button class="btn sm alt" id="bquit">End battle</button></div>
+ <div class="qtext" style="font-size:clamp(24px,4vw,40px)">${qt}</div>
+ ${rev?`<div class="fb ok">${esc(q[4])}</div>`:`<div class="row" style="gap:14px"><span class="timer" id="btm">${B.left}</span><div class="tbar" style="flex:1"><i id="bbar" style="width:${B.left/B.secs*100}%"></i></div></div>`}
+ <div class="tiles" style="margin-top:12px">${tiles}</div><div class="teams">${teams}</div>
+ <div class="row" style="margin-top:16px">${rev?`<button class="btn" id="bnext">${B.i+1<B.qs.length?'Next round':'Final results'}</button>`:`<button class="btn" id="breveal">Reveal answer</button>`}</div>
+ ${rev?boardHtml():''}`;
+}
+function boardHtml(){const max=Math.max(100,...B.teams.map(t=>t.s));return `<div class="sec board"><h3>Scoreboard</h3>${B.teams.slice().sort((a,b)=>b.s-a.s).map(t=>`<div class="row1"><b>${esc(t.n)}</b><div class="bb" style="--c:${t.c};width:${Math.max(2,t.s/max*100)}%"></div><span class="pts" style="font:800 20px 'Baloo 2'">${t.s}</span></div>`).join('')}</div>`}
+function battleEnd(){const s=B.teams.slice().sort((a,b)=>b.s-a.s);return `<h1>${esc(s[0].n)} wins!</h1><p class="muted">${s.length>1&&s[0].s===s[1].s?'It\'s a tie at the top!':''}</p>${boardHtml()}<div class="row"><button class="btn" id="bagain">Play again</button><button class="btn alt" id="bnew">New setup</button></div>`}
+function logBattle(){const l=store.get('blog',[]);const s=B.teams.slice().sort((a,b)=>b.s-a.s);const src=(PK.find(p=>p.id===B.src)||topicById(B.src)[1]||U.find(u=>u.id===B.src)||{title:'Mixed'}).title;l.unshift({d:new Date().toLocaleDateString('tr-TR'),cls:B.cls==='vs'?'Class vs class':(B.cls||''),src,win:s[0].n,sc:s.map(t=>t.n+' '+t.s).join(', ')});store.set('blog',l.slice(0,50));sync()}
+function battleView(){if(B.phase==='q'||B.phase==='reveal')return battleQ();if(B.phase==='end')return battleEnd();return battleSetup()}
+function bRender(){app.innerHTML=battleView();store.set('battle',B)}
+function bTick(){bStop();bTimer=setInterval(()=>{B.left--;const t=document.getElementById('btm'),b=document.getElementById('bbar');if(t)t.textContent=B.left>0?B.left:"Time's up!";if(b)b.style.width=Math.max(0,B.left/B.secs*100)+'%';if(B.left<=0){bStop();if(B.phase==='q'){B.picksAt=B.picksAt||{}}}},1000)}
+function bStart(){let pool=[];const pk=PK.find(p=>p.id===B.src),[,tp]=topicById(B.src);
+ if(pk){pool=pk.q.slice();const [,lt]=topicById({'p-psc':'present','p-pspc':'past','p-fut':'future','p-comp':'comparison','p-modal':'obligation'}[pk.id]||'');if(lt)lt.q.forEach(q=>{if(q[0]==='mc')pool.push(q)})}
+ else if(tp){pool=tp.q.filter(q=>q[0]==='mc');PK.forEach(p=>{if({'present':'p-psc','past':'p-pspc','future':'p-fut','comparison':'p-comp','obligation':'p-modal'}[tp.id]===p.id)pool=pool.concat(p.q)})}
+ else (B.src==='mixed'?U:U.filter(u=>u.id===B.src)).forEach(u=>u.topics.forEach(t=>t.q.forEach(q=>{if(q[0]==='mc')pool.push(q)})));
+ B.qs=shuffle(pool).slice(0,B.nq);B.teams=TC.slice(0,B.nteams).map((t,k)=>({n:(B.names[k]||'Team '+t[0]).trim()||'Team '+t[0],c:t[1],s:0,pick:null,gain:0,at:0}));B.i=0;bRound()}
+function bRound(){B.phase='q';B.left=B.secs;B.teams.forEach(t=>{t.pick=null;t.gain=0;t.at=0});bRender();bTick()}
+function bReveal(){bStop();const q=B.qs[B.i];B.teams.forEach(t=>{t.gain=t.pick===q[3]?100+Math.round(50*Math.max(0,t.at)/B.secs):0;t.s+=t.gain});B.phase='reveal';bRender()}
+
+/* router */
+function route(){
+ stopTimer();bStop();stopSong();const h=location.hash.slice(1)||'home';let html,tab='';
+ if(h==='home')html=home();
+ else if(h==='learn'){html=learn();tab='learn'}
+ else if(h.startsWith('u-')){html=unit(h.slice(2));tab='learn'}
+ else if(h.startsWith('t-')){html=topic(h.slice(2));tab='learn'}
+ else if(h==='practice'){html=practiceMenu();tab='practice'}
+ else if(h.startsWith('q-')){html=startQuiz(h.slice(2));tab='practice'}
+ else if(h==='speak'){html=speakView('all');tab='speak'}
+ else if(h.startsWith('speak-')){html=speakView(h.slice(6));tab='speak'}
+ else if(h==='write'){html=writeView();tab='write'}
+ else if(h==='progress'){html=progressView();tab='progress'}
+ else if(h==='battle'){html=battleView();tab='class'}
+ else if(window.CLOUD&&CLOUD.has(h)){html=CLOUD.view(h);tab=CLOUD.tab(h)}
+ else html=home();
+ app.innerHTML=html;document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
+ window.scrollTo(0,0);bind();pill();try{window.CLOUD&&CLOUD.bind(h)}catch(e){console.error(e)}if(h==='battle'&&B.phase==='q'&&B.left>0)bTick();
+}
+function bind(){
+ const wta=document.getElementById('wta');
+ if(wta){const upd=()=>{const n=(wta.value.match(/\S+/g)||[]).length;document.getElementById('wc').textContent=n+' words';const d=store.get('draft',{p:null,t:''});d.t=wta.value;store.set('draft',d)};wta.addEventListener('input',upd);upd();
+  const ck=store.get('ck',[]);document.querySelectorAll('[data-ck]').forEach(c=>{c.checked=ck.includes(+c.dataset.ck);c.onchange=()=>{const v=[...document.querySelectorAll('[data-ck]')].filter(x=>x.checked).map(x=>+x.dataset.ck);store.set('ck',v)}})}
+ const gf=document.getElementById('gapf');
+ if(gf){const inp=document.getElementById('gapin');inp.focus();gf.onsubmit=e=>{e.preventDefault();if(Q.answered)return;const it=Q.pool[Q.i].q;const v=norm(inp.value);if(!v)return;const ok=it[2].some(a=>norm(a)===v);inp.disabled=true;answer(ok,it[3],it[2][0])}}
+}
+app.addEventListener('click',e=>{
+ const b=e.target.closest('button,a');if(!b)return;
+ if(b.dataset.say){speak(b.dataset.say);return}
+ if(b.classList.contains('opt')&&Q&&!Q.answered){const it=Q.pool[Q.i].q;const k=+b.dataset.k;const ok=k===it[3];document.querySelectorAll('.opt').forEach((o,j)=>{o.disabled=true;if(j===it[3])o.classList.add('ok');else if(j===k)o.classList.add('no')});answer(ok,it[4],it[2][it[3]]);return}
+
+ if(b.id==='spdone'){b.disabled=true;b.textContent='Nice! +10 XP';notify('Speaking task completed (+10 XP)');addXP(10);return}
+ if(b.id==='wdone'){const t=document.getElementById('wta').value,n=(t.match(/\S+/g)||[]).length,dr=store.get('draft',{p:null});const w=W[dr.p];const min=w?parseInt(w.w):40;const m=document.getElementById('wmsg');
+  if(n<min){m.textContent=`En az ${min} kelime yaz (şu an ${n}).`;return}if(!onceToday('write',dr.p)){m.textContent='Bu görev için bugün XP aldın.';return}m.textContent='Well done! +30 XP';notify('Writing task completed (+30 XP)');addXP(30);return}
+ if(b.id==='songtest'){playSong();return}
+ if(b.id==='notiftest'){playNotif();return}
+ if(b.id==='notifdel'){songPut(null,'notif').then(loadNotif).then(()=>{store.set('notifname','');const s=document.getElementById('notifst');if(s)s.textContent='Default sound'});return}
+ if(b.id==='songdel'){songPut(null).then(loadSong).then(()=>{store.set('songname','');const s=document.getElementById('songst');if(s)s.textContent='Default melody'});return}
+ if(b.dataset.tp){const [ti,k]=b.dataset.tp.split(':').map(Number);const t=B.teams[ti];t.pick=k;t.at=Math.max(0,B.left);bRender();return}
+ if(b.id==='bstart'){bStart();return}
+ if(b.id==='breveal'){bReveal();return}
+ if(b.id==='bnext'){if(B.i+1<B.qs.length){B.i++;bRound()}else{B.phase='end';logBattle();bRender();playSong()}return}
+ if(b.id==='bquit'){bStop();B.phase='end';logBattle();bRender();playSong();return}
+ if(b.id==='bagain'){stopSong();bStart();return}
+ if(b.id==='bnew'){stopSong();B.phase='setup';bRender();return}
+ if(b.id==='nextq'){Q.i++;Q.answered=false;app.innerHTML=quizView();bind();return}
+ if(b.id==='again'&&location.hash==='#q-'+Q.key){e.preventDefault();route();return}
+ if(b.id==='spinb'){b.disabled=true;const isW=!!document.getElementById('wcard');const n=isW?WR.pool.length:SP.segs.length;
+  spinTo(n,k=>{b.disabled=false;if(isW){const w=WR.pool[k];document.getElementById('wcard').innerHTML=wCard(w);const d=store.get('draft',{p:null,t:''});d.p=W.indexOf(w);store.set('draft',d)}else showSpeak(k)});return}
+ if(b.id==='tgo'){runTimer(+document.getElementById('spt').value);return}
+ if(b.id==='again2'){showSpeak(SP.last);return}
+ if(b.id==='bigb'){document.body.classList.toggle('big');b.textContent=document.body.classList.contains('big')?'Normal size':'Big screen';return}
+ if(b.id==='wcopy'){const t=document.getElementById('wta').value;navigator.clipboard?.writeText(t).then(()=>b.textContent='Copied',()=>b.textContent='Select and copy manually');return}
+ if(b.id==='wclear'){const t=document.getElementById('wta');if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Tap again to clear';return}t.value='';t.dispatchEvent(new Event('input'));b.dataset.c='';b.textContent='Clear';return}
+ if(b.id==='reset'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Tap again to reset everything';return}store.set('scores',{});store.set('hist',[]);route();return}
+});
+app.addEventListener('change',e=>{
+
+ if(e.target.id==='goalsel'){const d=daily();d.goal=+e.target.value;store.set('daily',d);store.set('goalset',true);sync();route()}
+ if(e.target.id==='songin'){const f=e.target.files&&e.target.files[0];if(!f)return;const s=document.getElementById('songst');if(f.size>30e6){s.textContent='File is too big (max 30 MB).';return}songPut(f).then(loadSong).then(()=>{store.set('songname',f.name);s.textContent='Your song: '+f.name},()=>{s.textContent='Could not save the file in this browser.'})}
+ if(e.target.id==='notifin'){const f=e.target.files&&e.target.files[0];if(!f)return;const s=document.getElementById('notifst');if(f.size>10e6){s.textContent='File is too big (max 10 MB).';return}songPut(f,'notif').then(loadNotif).then(()=>{store.set('notifname',f.name);s.textContent='Your sound: '+f.name;playNotif()},()=>{s.textContent='Could not save the file in this browser.'})}
+ if(e.target.id==='bnt'){B.nteams=+e.target.value;bRender()}
+ if(e.target.id==='bcls'){B.cls=e.target.value;if(B.cls==='vs'){B.nteams=4;B.names=CLASSES.slice().concat(['Team Purple','Team Teal'])}bRender()}
+ if(e.target.id==='bsrc'){B.src=e.target.value;store.set('battle',B)}
+ if(e.target.id==='bnq'){B.nq=+e.target.value;store.set('battle',B)}
+ if(e.target.id==='bsec'){B.secs=+e.target.value;store.set('battle',B)}
+ if(e.target.id==='spu'){location.hash=e.target.value==='all'?'speak':'speak-'+e.target.value}
+ if(e.target.id==='spt'){store.set('timer',+e.target.value)}
+ if(e.target.id==='wlv'){WR.lv=e.target.value;route()}
+});
+app.addEventListener('input',e=>{if(e.target.dataset.tn!=null){B.names[+e.target.dataset.tn]=e.target.value;store.set('battle',B)}});
+Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
+window.addEventListener('hashchange',route);
+loadSong();loadNotif();
+route();
+if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+}

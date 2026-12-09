@@ -1,0 +1,82 @@
+rules_version = '2';
+// Speakopat English security rules. Paste into Firebase console → Firestore Database → Rules → Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isTeacher() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isStudent() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function approved() { return isStudent() && me().approved == true; }
+    function inClass(c) { return approved() && me().cls == c; }
+
+    // Teachers are added by hand in the console: collection "admins", document id = teacher's user id.
+    match /admins/{uid} { allow read: if signedIn() && request.auth.uid == uid; allow write: if false; }
+
+    match /users/{uid} {
+      allow read: if isTeacher() || approved() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == 'student' && request.resource.data.approved == false && request.resource.data.muted == false
+        && request.resource.data.xpTotal == 0 && request.resource.data.cls in ['9A','10A','11A','11B']
+        && request.resource.data.name is string && request.resource.data.name.size() <= 24
+        && request.resource.data.joinCode == get(/databases/$(database)/documents/classes/$(request.resource.data.cls)).data.code;
+      allow update: if isTeacher() || (signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['xpTotal','weekXP','weekId','streak','todayXP','updatedAt'])
+        && request.resource.data.weekXP <= 20000);
+      allow delete: if isTeacher();
+    }
+
+    match /classes/{cls} {
+      allow read: if isTeacher() || inClass(cls);
+      allow write: if isTeacher();
+      match /messages/{id} {
+        allow read: if isTeacher() || inClass(cls);
+        allow create: if (isTeacher() || (inClass(cls) && me().muted != true
+            && get(/databases/$(database)/documents/classes/$(cls)).data.chatOpen != false))
+          && request.resource.data.uid == request.auth.uid && request.resource.data.hidden == false
+          && request.resource.data.text is string && request.resource.data.text.size() <= 300;
+        allow update, delete: if isTeacher();
+      }
+    }
+
+    // Direct messages: only between one student and the teacher.
+    match /dms/{sid} {
+      allow read, write: if isTeacher() || (approved() && request.auth.uid == sid);
+      match /messages/{id} {
+        allow read: if isTeacher() || (approved() && request.auth.uid == sid);
+        allow create: if (isTeacher() || (approved() && request.auth.uid == sid && me().muted != true))
+          && request.resource.data.uid == request.auth.uid && request.resource.data.text is string && request.resource.data.text.size() <= 500;
+        allow update, delete: if isTeacher();
+      }
+    }
+
+    // Video & song activities: teacher adds, approved students read.
+    match /media/{id} { allow read: if isTeacher() || approved(); allow write: if isTeacher(); }
+
+    // Teacher-imported content (book-based speaking questions), visible to approved students only.
+    match /content/{id} { allow read: if isTeacher() || approved(); allow write: if isTeacher(); }
+
+    match /reports/{id} {
+      allow create: if approved() && request.resource.data.by == request.auth.uid;
+      allow read, delete: if isTeacher();
+    }
+
+    // Live games: the teacher hosts, approved students join and answer once per question.
+    match /games/{pin} {
+      allow read: if isTeacher() || approved();
+      allow write: if isTeacher();
+      match /players/{uid} {
+        allow read: if isTeacher() || approved();
+        allow create: if approved() && request.auth.uid == uid && request.resource.data.score == 0
+          && me().cls in get(/databases/$(database)/documents/games/$(pin)).data.classes;
+        allow update, delete: if isTeacher();
+      }
+      match /answers/{aid} {
+        allow read: if isTeacher();
+        allow create: if approved() && request.resource.data.uid == request.auth.uid
+          && aid == request.auth.uid + '_' + string(request.resource.data.qi)
+          && request.resource.data.qi == get(/databases/$(database)/documents/games/$(pin)).data.qi
+          && get(/databases/$(database)/documents/games/$(pin)).data.phase == 'q';
+      }
+    }
+  }
+}
