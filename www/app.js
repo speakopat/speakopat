@@ -85,7 +85,7 @@ const SU=()=>U.concat([{id:'gen',n:'★',title:'Cambridge-style speaking',color:
 const suName=u=>u.id==='gen'?u.title:`Unit ${u.n}: ${u.title}`;
 V.forEach(L=>PK.push({id:'pv-'+L.lv,title:'Vocabulary '+L.lv+': '+L.exam,lv:L.lv,cefr:L.lv,q:[].concat(...L.sets.map(s=>vQs(s).filter(q=>q[0]==='mc')))}));
 function topic(id){
- const [u,t]=topicById(id);if(!t)return learn();store.set('last',id);if(onceToday('read',id))setTimeout(()=>{notify('Topic covered: '+t.title+' (+5 XP)');addXP(5)},300);
+ const [u,t]=topicById(id);if(!t)return learn();if(t.test)return `<a class="crumb" href="#u-${u.id}">‹ Unit ${u.n}: ${esc(u.title)}</a><h1>${esc(t.title)} ${lvB(t.lv)}</h1><p class="muted" style="font-size:18px">${esc(t.tr)}</p><ul class="rules">${t.rules.map(r=>`<li>${r}</li>`).join('')}</ul><div class="row sec"><a class="btn" href="#q-${t.id}">Start the test (${t.q.length} questions)</a></div>`;store.set('last',id);if(onceToday('read',id))setTimeout(()=>{notify('Topic covered: '+t.title+' (+5 XP)');addXP(5)},300);
  const i=u.topics.indexOf(t),nx=u.topics[i+1];
  const sq=shuffle(S.filter(x=>x.u===u.id)).slice(0,4);
  return `<a class="crumb" href="#u-${u.id}">‹ Unit ${u.n}: ${esc(u.title)}</a>
@@ -99,7 +99,7 @@ function topic(id){
 /* practice */
 let Q=null;
 function practiceMenu(){
- return `<h1>Practice</h1><p class="muted">Bir ünite ya da konu seç. Her soruda neden doğru olduğunu Türkçe açıklıyoruz.</p>
+ return `<div class="row" style="justify-content:space-between"><h1>Practice</h1>${qsetBar()}</div><p class="muted">Bir ünite ya da konu seç. Her soruda neden doğru olduğunu Türkçe açıklıyoruz.</p>
  <div class="row sec"><a class="btn" href="#q-mixed">Mixed test: 10 random questions</a></div>
  ${U.map(u=>`<div class="sec"><h3 style="color:${u.color}">Unit ${u.n}: ${esc(u.title)}</h3><div class="row"><a class="btn sm" href="#q-${u.id}">Whole unit</a>${u.topics.map(t=>`<a class="btn sm alt" href="#q-${t.id}">${esc(t.title)} ${lvB(t.lv)}</a>`).join('')}</div></div>`).join('')}`;
 }
@@ -112,16 +112,40 @@ function startQuiz(key){
  else if(u){u.topics.forEach(tp=>tp.q.forEach(q=>pool.push({q,tid:tp.id})));pool=shuffle(pool).slice(0,12);title='Unit '+u.n+': '+u.title}
  else if(t){pool=shuffle(t.q.map(q=>({q,tid:t.id})));title=t.title}
  else return practiceMenu();
- Q={key,title,pool,i:0,res:[],answered:false};return quizView();
+ pool=applyMode(pool);Q={key,title,pool,i:0,res:[],answered:false};return quizView();
 }
+/* answer type setting: both / multiple choice only / typing only (cog on practice screens) */
+const QM={both:'Both',mc:'Multiple choice only',type:'Typing only'};
+const qmode=()=>store.get('qmode','both');
+function qVariants(r){const out=new Set();const sw=[[/\bdidn't\b/,["doesn't","don't"]],[/\bdoesn't\b/,["didn't","don't"]],[/\bdon't\b/,["doesn't","didn't"]],[/\bwas\b/,['were','is']],[/\bwere\b/,['was','are']],[/\bis\b/,['are','was']],[/\bare\b/,['is','were']],[/\bam\b/,['is','was']],[/\bhave\b/,['has','had']],[/\bhas\b/,['have','had']],[/\bhad\b/,['have','has']],[/\bwill\b/,['would','is going']],[/\bwould\b/,['will','should']],[/\bbeen\b/,['being','be']],[/\bcan\b/,['could','must']],[/\bcould\b/,['can','might']],[/\bmust\b/,['should','can']],[/\bmore\b/,['most','much']],[/\bfewer\b/,['less','little']],[/\bless\b/,['fewer','few']],[/\bsince\b/,['for','ago']],[/\bfor\b/,['since','during']],[/\bwho\b/,['which','whose']],[/\bwhich\b/,['who','what']],[/\bwhose\b/,['who','whom']],[/\bin\b/,['on','at']],[/\bon\b/,['in','at']],[/\bat\b/,['in','on']],[/\bsome\b/,['any','no']],[/\bany\b/,['some','no']],[/\ba\b/,['an','the']],[/\ban\b/,['a','the']],[/\bthe\b/,['a','—']]];
+ for(const [re,rep] of sw)if(re.test(r))rep.forEach(x=>out.add(r.replace(re,x)));
+ const w=r.split(' '),last=w[w.length-1];
+ if(/ed$/.test(last)){out.add([...w.slice(0,-1),last.replace(/ied$/,'y').replace(/([^aeiou])\1ed$/,'$1').replace(/([^e])ed$/,'$1')].join(' '));out.add([...w.slice(0,-1),last.replace(/ed$/,'ing')].join(' '))}
+ else if(/ing$/.test(last)){out.add([...w.slice(0,-1),last.replace(/ing$/,'ed')].join(' '));out.add([...w.slice(0,-1),last.replace(/ing$/,'')].join(' '))}
+ else if(/s$/.test(last)&&last.length>3){out.add([...w.slice(0,-1),last.replace(/e?s$/,'')].join(' '));out.add([...w.slice(0,-1),last+'ed'].join(' '))}
+
+ out.delete(r);return [...out].filter(x=>x.trim()&&x!==r)}
+function hintForms(t){const m=t.match(/\(([a-z' /]+)\)/i);if(!m)return [];const neg=/\bnot\b/.test(m[1]);const v=m[1].split('/').pop().trim().split(' ').pop();if(!/^[a-z]+$/.test(v))return [];
+ const ing=v.replace(/e$/,'')+'ing',s3=/(s|sh|ch|x|o)$/.test(v)?v+'es':/[^aeiou]y$/.test(v)?v.slice(0,-1)+'ies':v+'s';
+ return neg?["don't "+v,"doesn't "+v,"didn't "+v,"won't "+v,"isn't "+ing,"wasn't "+ing]:[v,s3,'will '+v,'is '+ing,'was '+ing,'to '+v]}
+function applyMode(pool){const m=qmode();if(m==='both')return pool;
+ const ans=q=>q[0]==='mc'?q[2][q[3]]:String(q[2][0]);
+ return pool.map(p=>{const q=p.q;
+  if(m==='mc'&&q[0]==='gap'){const right=String(q[2][0]);const same=pool.filter(x=>x!==p&&x.tid===p.tid).map(x=>ans(x.q)),other=pool.filter(x=>x!==p).map(x=>ans(x.q));
+   const d=[...new Set(shuffle(hintForms(q[1])).concat(shuffle(qVariants(right))).concat(shuffle(same),shuffle(other)).filter(a=>a&&norm(a)!==norm(right)&&!q[2].some(r=>norm(r)===norm(a))))].slice(0,2);
+   if(d.length<2)return p;const o=shuffle([right,...d]);return {...p,q:['mc',q[1],o,o.indexOf(right),q[3]]}}
+  if(m==='type'&&q[0]==='mc'&&q[1].includes('___')&&!q[2][q[3]].includes('/'))return {...p,q:['gap',q[1],[q[2][q[3]]],q[4]]};
+  return p})}
+function qsetBar(){const m=qmode();return `<div class="qsetwrap"><button class="cog" id="qcog" aria-label="Answer type settings" title="Answer type"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>${esc(QM[m])}</span></button>
+ <div id="qset" class="qset" hidden><b>Answer type</b><p class="muted" style="margin:4px 0 8px">Akıllı tahtada yazmak zorsa "Multiple choice only" seç.</p>${Object.entries(QM).map(([k,l])=>`<button class="btn sm ${k===m?'':'alt'}" data-qmode="${k}">${l}</button>`).join(' ')}</div></div>`}
 function quizView(){
  const {pool,i,res}=Q;
  if(i>=pool.length)return quizEnd();
- const it=pool[i].q;const qt=esc(it[1]).replace('___','<span style="border-bottom:3px solid var(--coral);padding:0 1.2em"></span>');
+ const it=pool[i].q;const qt=esc(it[1]).replace(/___(?: ___)*/,'<span style="border-bottom:3px solid var(--coral);padding:0 1.2em"></span>');
  const prog=pool.map((_,k)=>`<i class="${k<res.length?(res[k]?'ok':'no'):k===i?'cur':''}"></i>`).join('');
  const body=it[0]==='mc'?`<div class="opts">${it[2].map((o,k)=>`<button class="opt" data-k="${k}">${esc(o)}</button>`).join('')}</div>`
  :`<form id="gapf" class="row"><input class="gapin" id="gapin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cevabını yaz"><button class="btn">Check</button></form>`;
- return `<div class="quiz"><a class="crumb" href="#practice">‹ Practice</a><h2>${esc(Q.title)}</h2><div class="prog">${prog}</div>
+ return `<div class="quiz"><div class="row" style="justify-content:space-between"><a class="crumb" href="#practice">‹ Practice</a>${qsetBar()}</div><h2>${esc(Q.title)}</h2><div class="prog">${prog}</div>
  <div class="qcard"><span class="chip">Question ${i+1} of ${pool.length}</span><div class="qtext">${qt}</div>${body}<div id="fb"></div></div></div>`;
 }
 const norm=s=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/[.,!?]/g,'').replace(/\s+/g,' ').trim();
@@ -140,7 +164,7 @@ function quizEnd(){
  const wrong=Q.pool.filter((_,k)=>!Q.res[k]);
  return `<div class="quiz"><a class="crumb" href="#practice">‹ Practice</a><h1>${pct>=80?'Great job!':pct>=50?'Good effort!':'Keep practising!'}</h1>
  <div class="qcard"><div class="stat">${ok} / ${Q.res.length}</div><p>${esc(Q.title)}: ${pct}%</p>
- ${wrong.length?`<h3>Tekrar et</h3><ul class="rules">${wrong.map(w=>{const q=w.q;const a=q[0]==='mc'?q[2][q[3]]:q[2][0];return `<li>${esc(q[1].replace('___','['+a+']'))}<br><span class="muted">${esc(q[q[0]==='mc'?4:3])}</span></li>`}).join('')}</ul>`:''}
+ ${wrong.length?`<h3>Tekrar et</h3><ul class="rules">${wrong.map(w=>{const q=w.q;const a=q[0]==='mc'?q[2][q[3]]:q[2][0];return `<li>${esc(q[1].replace(/___(?: ___)*/,'['+a+']'))}<br><span class="muted">${esc(q[q[0]==='mc'?4:3])}</span></li>`}).join('')}</ul>`:''}
  <div class="row"><a class="btn" href="#q-${Q.key}" id="again">Try again</a><a class="btn alt" href="#practice">Choose another</a></div></div></div>`;
 }
 /* wheels */
@@ -280,7 +304,7 @@ function battleSetup(){
 function battleQ(){
  const q=B.qs[B.i],rev=B.phase==='reveal';
  const tiles=q[2].map((o,k)=>`<div class="tile ${rev?(k===q[3]?'win':'dim'):''}" style="background:${AC[k]}"><b>${'ABCD'[k]}</b>${esc(o)}</div>`).join('');
- const qt=esc(q[1]).replace('___','<span style="border-bottom:3px solid var(--coral);padding:0 1.2em"></span>');
+ const qt=esc(q[1]).replace(/___(?: ___)*/,'<span style="border-bottom:3px solid var(--coral);padding:0 1.2em"></span>');
  const teams=B.teams.map((t,ti)=>`<div class="team" style="border-left:8px solid ${t.c}"><span class="nm">${esc(t.n)}</span>${q[2].map((_,k)=>`<button class="pick ${t.pick===k?'sel':''}" style="background:${AC[k]}" data-tp="${ti}:${k}" ${rev?'disabled':''} aria-label="${esc(t.n)} chose ${'ABCD'[k]}">${'ABCD'[k]}</button>`).join('')}<span class="pts">${rev&&t.gain?'<span style="color:var(--ok);font-size:16px">+'+t.gain+'</span> ':''}${t.s}</span></div>`).join('');
  return `<div class="row" style="justify-content:space-between"><span class="chip">Round ${B.i+1} of ${B.qs.length}</span><button class="btn sm alt" id="bquit">End battle</button></div>
  <div class="qtext" style="font-size:clamp(24px,4vw,40px)">${qt}</div>
@@ -342,6 +366,8 @@ app.addEventListener('click',e=>{
  if(b.id==='wdone'){const t=document.getElementById('wta').value,n=(t.match(/\S+/g)||[]).length,dr=store.get('draft',{p:null});const w=W[dr.p];const min=w?parseInt(w.w):40;const m=document.getElementById('wmsg');
   if(n<min){m.textContent=`En az ${min} kelime yaz (şu an ${n}).`;return}if(!onceToday('write',dr.p)){m.textContent='Bu görev için bugün XP aldın.';return}m.textContent='Well done! +30 XP';notify('Writing task completed (+30 XP)');addXP(30);return}
  if(b.id==='songtest'){playSong();return}
+ if(b.id==='qcog'){const p=document.getElementById('qset');if(p)p.hidden=!p.hidden;return}
+ if(b.dataset.qmode){store.set('qmode',b.dataset.qmode);route();return}
  if(b.id==='notiftest'){playNotif();return}
  if(b.id==='failtest'){playFail();return}
  if(b.id==='faildel'){songPut(null,'fail').then(loadFail).then(()=>{store.set('failname','');const s=document.getElementById('failst');if(s)s.textContent='Default sound'});return}
