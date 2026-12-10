@@ -93,6 +93,9 @@ function topic(id){
  <div class="sec"><h2>Kurallar</h2><ul class="rules">${t.rules.map(r=>`<li>${r}</li>`).join('')}</ul></div>
  <div class="sec"><h2>Yapı</h2><div class="scroll"><table><thead><tr><th>Yapı</th><th>Formül</th><th>Örnek</th></tr></thead><tbody>${t.form.map(f=>`<tr><td><b>${esc(f[0])}</b></td><td><code>${esc(f[1])}</code></td><td>${esc(f[2])}</td></tr>`).join('')}</tbody></table></div></div>
  <div class="sec"><h2>Örnekler</h2><ul class="ex">${t.ex.map(e=>`<li>${sayBtn(e[0])}<span><b>${esc(e[0])}</b><span class="tr">${esc(e[1])}</span></span></li>`).join('')}</ul></div>
+ ${t.kw?`<div class="sec"><h2>Signal words & key forms</h2><div class="row" style="gap:6px">${t.kw.split(/,\s*/).map(k=>`<span class="chip">${esc(k)}</span>`).join('')}</div></div>`:''}
+ ${t.mist?`<div class="sec"><h2>Sık yapılan hatalar</h2><ul class="ex">${t.mist.map(m=>`<li><span><s style="color:var(--coral)">✗ ${esc(m[0])}</s><span class="tr" style="color:var(--ok);font-weight:700">✓ ${esc(m[1])}</span></span></li>`).join('')}</ul></div>`:''}
+ ${t.tip?`<div class="sec qcard"><b>Türkçe ipucu:</b> ${esc(t.tip)}</div>`:''}
  <div class="row sec"><a class="btn" href="#q-${t.id}">Practise this topic (${t.q.length})</a>${nx?`<a class="btn alt" href="#t-${nx.id}">Next: ${esc(nx.title)}</a>`:''}</div>
  ${sq.length?`<div class="sec"><h2>Speaking: ${esc(u.title)}</h2><ul class="ex">${sq.map(q=>`<li>${sayBtn(q.q)}<span>${esc(q.q)}<span class="tr">${esc(q.t)} ${lvB(q.lv)}</span></span></li>`).join('')}</ul><p><a href="#speak-${u.id}">More questions on the wheel ›</a></p></div>`:''}`;
 }
