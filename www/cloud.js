@@ -250,7 +250,7 @@ function renderGame(g, host) {
   const box = el(host ? 'host' : 'play'); if (!box) return;
   const left = Math.max(0, Math.round((g.endsAt - Date.now()) / 1000));
   if (g.phase === 'lobby') { box.innerHTML = host ? `<h1>PIN: <span style="letter-spacing:.15em">${esc(S.game.pin)}</span></h1><p>Öğrenciler <b>Class → Live game</b> sayfasından bu PIN ile katılır.</p><div class="stat" id="pcount">0 players</div><div id="plist" class="muted"></div><div class="row"><button class="btn" data-host="next">Start</button><button class="btn alt" data-host="end">Cancel</button></div>` : `<div class="qcard"><h2>You're in!</h2><p>Öğretmen başlatınca soru burada görünecek.</p></div>`; return }
-  if (g.phase === 'end') { box.innerHTML = `<h1>Final results</h1>${boardList(g.board, g.classBoard)}${host ? `<div class="row"><button class="btn" data-host="new">New game</button></div>` : ''}`; if (!S.endPlayed) { S.endPlayed = true; A.playSong() } return }
+  if (g.phase === 'end') { box.innerHTML = `<h1>Final results</h1>${boardList(g.board, g.classBoard)}${host ? `<div class="row"><button class="btn" data-host="new">New game</button></div>` : ''}`; if (!S.endPlayed) { S.endPlayed = true; (A.playDone || A.playSong)() } return }
   const q = g.q || { text: '', opts: [] };
   const qt = esc(q.text).replace('___', '<span style="border-bottom:3px solid var(--coral);padding:0 1.2em"></span>');
   const mine = S.myAns && S.myAns.qi === g.qi ? S.myAns.a : null;

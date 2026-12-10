@@ -160,7 +160,7 @@ function quizEnd(){
  const s=scores();const by={};Q.pool.forEach((p,k)=>{(by[p.tid]=by[p.tid]||[]).push(Q.res[k])});
  for(const tid in by){const r=by[tid];const p=Math.round(r.filter(Boolean).length/r.length*100);s[tid]=Math.max(s[tid]||0,p)}
  const before=scores();const learned=Object.keys(by).filter(t=>s[t]>=80&&(before[t]||0)<80).map(t=>topicById(t)[1]?.title).filter(Boolean);
- store.set('scores',s);setTimeout(()=>notify(learned.length?'Topic learned: '+learned.join(', '):'Task completed: '+pct+'%'),200);const h=store.get('hist',[]);h.unshift({k:Q.title,p:pct,d:new Date().toLocaleDateString('tr-TR')});store.set('hist',h.slice(0,30));
+ store.set('scores',s);setTimeout(()=>{playDone();notify(learned.length?'Topic learned: '+learned.join(', '):'Task completed: '+pct+'%',1)},200);const h=store.get('hist',[]);h.unshift({k:Q.title,p:pct,d:new Date().toLocaleDateString('tr-TR')});store.set('hist',h.slice(0,30));
  const wrong=Q.pool.filter((_,k)=>!Q.res[k]);
  return `<div class="quiz"><a class="crumb" href="#practice">‹ Practice</a><h1>${pct>=80?'Great job!':pct>=50?'Good effort!':'Keep practising!'}</h1>
  <div class="qcard"><div class="stat">${ok} / ${Q.res.length}</div><p>${esc(Q.title)}: ${pct}%</p>
@@ -263,8 +263,9 @@ async function loadFail(){const b=await songGet('fail')||await songGet('class_fa
 function buzz(){try{const a=new AudioContext();[330,220].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.18;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.12,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.start(t);o.stop(t+.31)})}catch(e){}}
 function playFail(){if(document.querySelector('.celebrate'))return;if(fAudio)fAudio.pause();if(failUrl){fAudio=new Audio(failUrl);fAudio.play().catch(buzz)}else buzz()}
 function answerSound(ok){ok?playNotif():playFail()}
+let dAudio=null;function playDone(){if(document.querySelector('.celebrate'))return;if(dAudio)dAudio.pause();dAudio=new Audio('sounds/complete.mp3');dAudio.play().catch(ding)}
 function playNotif(){if(document.querySelector('.celebrate'))return;if(nAudio)nAudio.pause();if(notifUrl){nAudio=new Audio(notifUrl);nAudio.play().catch(ding)}else ding()}
-function notify(msg){playNotif();let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t)}t.textContent=msg;t.className='show';clearTimeout(t._h);t._h=setTimeout(()=>{t.className=''},3200)}
+function notify(msg,quiet){if(!quiet)playNotif();let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t)}t.textContent=msg;t.className='show';clearTimeout(t._h);t._h=setTimeout(()=>{t.className=''},3200)}
 function jingle(){try{const a=new AudioContext();[523,659,784,1047,784,1047].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='triangle';o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.14;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.start(t);o.stop(t+.32)})}catch(e){}}
 function stopSong(){if(audio){audio.pause();audio=null}}
 function playSong(){stopSong();if(songUrl){audio=new Audio(songUrl);audio.play().catch(jingle)}else jingle()}
@@ -376,8 +377,8 @@ app.addEventListener('click',e=>{
  if(b.dataset.tp){const [ti,k]=b.dataset.tp.split(':').map(Number);const t=B.teams[ti];t.pick=k;t.at=Math.max(0,B.left);bRender();return}
  if(b.id==='bstart'){bStart();return}
  if(b.id==='breveal'){bReveal();return}
- if(b.id==='bnext'){if(B.i+1<B.qs.length){B.i++;bRound()}else{B.phase='end';logBattle();bRender();playSong()}return}
- if(b.id==='bquit'){bStop();B.phase='end';logBattle();bRender();playSong();return}
+ if(b.id==='bnext'){if(B.i+1<B.qs.length){B.i++;bRound()}else{B.phase='end';logBattle();bRender();playDone()}return}
+ if(b.id==='bquit'){bStop();B.phase='end';logBattle();bRender();playDone();return}
  if(b.id==='bagain'){stopSong();bStart();return}
  if(b.id==='bnew'){stopSong();B.phase='setup';bRender();return}
  if(b.id==='nextq'){Q.i++;Q.answered=false;app.innerHTML=quizView();bind();return}
@@ -408,7 +409,7 @@ app.addEventListener('change',e=>{
  if(e.target.id==='splv'){SP.lv=e.target.value;route()}
 });
 app.addEventListener('input',e=>{if(e.target.dataset.tn!=null){B.names[+e.target.dataset.tn]=e.target.value;store.set('battle',B)}});
-Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playFail,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
+Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playFail,playDone,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
 window.addEventListener('hashchange',route);
 loadSong();loadNotif();loadFail();
 route();
