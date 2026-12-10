@@ -70,6 +70,22 @@ function vQs(s){const L=V.find(x=>x.sets.includes(s))||{sets:[s]};const all=[].c
   else if(i%3===1){const o=shuffle([en,...others(0)]);out.push(['mc',`Which word means "${w[1]}"?`,o,o.indexOf(en),why])}
   else{const o=shuffle([w[1],...others(1)]);out.push(['mc',`What does "${en}" mean?`,o,o.indexOf(w[1]),why])}});return out}
 function vPct(s){return scores()['v:'+s.id]||0}
+const vk=L=>L.k||L.lv,vL=k=>V.find(x=>vk(x)===k),vT=w=>{const e=vClean(w[0]);return e.includes('→')?e.split('→')[1].trim():e};
+function vSpell(s){return s.w.filter(w=>!vT(w).includes('/')).map(w=>{const t=vT(w);return ['gap',`Type the English word: "${w[1]}" (${t[0]}${' _'.repeat(Math.max(t.length-1,1))})`,[t.toLowerCase()],`${t} = ${w[1]}. Örnek: ${w[2]}`]})}
+function vSent(s){return s.w.map(w=>{const t=vT(w);if(t.includes('/'))return null;const re=new RegExp('\\b'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[a-z]{0,3}\\b','i'),m=w[2].match(re);if(!m)return null;const o=shuffle([m[0],...shuffle(s.w.filter(x=>x!==w&&!vT(x).includes('/'))).slice(0,3).map(vT)]);return ['mc',w[2].replace(re,'___'),o,o.indexOf(m[0]),`${t} = ${w[1]}`]}).filter(Boolean)}
+let FC=null,MT=null;
+function flashView(id){const r=vSet(id);if(!r)return vocabHome();const [L,s]=r;if(!FC||FC.id!==id)FC={id,i:0,flip:false,ord:s.w.map((_,i)=>i),known:0};const w=s.w[FC.ord[FC.i]];
+ return `<a class="crumb" href="#vs-${s.id}">‹ ${esc(s.title)}</a><h1>Flashcards ${lvB(L.lv)}</h1><p class="muted">Karta dokun: çevir. ${FC.i+1} / ${s.w.length}</p>
+ <div class="fcard ${FC.flip?'flip':''}" data-fc="flip" role="button" tabindex="0">${FC.flip?`<div><div style="font-size:30px;font-weight:800">${esc(w[1])}</div><div class="muted" style="margin-top:10px">${esc(w[2])}</div></div>`:`<div style="font-size:40px;font-weight:800">${esc(vT(w))}</div>`}</div>
+ <div class="row sec" style="justify-content:center">${sayBtn(vT(w))}<button class="btn alt" data-fc="prev">‹ Back</button><button class="btn alt" data-fc="again">Again ↺</button><button class="btn" data-fc="next">I know it ›</button><button class="btn alt" data-fc="shuf">Shuffle</button></div>`}
+function matchView(id){const r=vSet(id);if(!r)return vocabHome();const [L,s]=r;if(!MT||MT.id!==id||MT.new){const p=shuffle(s.w.filter(w=>!vT(w).includes('/'))).slice(0,6);MT={id,p,en:shuffle(p.map((_,i)=>i)),tr:shuffle(p.map((_,i)=>i)),sel:null,ok:[],miss:0,t0:Date.now()}}
+ const end=MT.ok.length===MT.p.length;
+ return `<a class="crumb" href="#vs-${s.id}">‹ ${esc(s.title)}</a><h1>Match the words ${lvB(L.lv)}</h1><p class="muted">İngilizce kelimeye, sonra Türkçe anlamına dokun. Mistakes: ${MT.miss}</p>
+ ${end?`<div class="qcard sec"><h2>Well done! ${Math.round((Date.now()-MT.t0)/1000)} s · ${MT.miss} mistakes</h2><div class="row"><button class="btn" data-mt="again">Play again</button><a class="btn alt" href="#vs-${s.id}">Back to the set</a></div></div>`:''}
+ <div class="mgrid"><div>${MT.en.map(i=>`<button class="mbtn ${MT.ok.includes(i)?'done':''} ${MT.sel===i?'sel':''}" data-me="${i}" ${MT.ok.includes(i)?'disabled':''}>${esc(vT(MT.p[i]))}</button>`).join('')}</div><div>${MT.tr.map(i=>`<button class="mbtn ${MT.ok.includes(i)?'done':''}" data-mtr="${i}" ${MT.ok.includes(i)?'disabled':''}>${esc(MT.p[i][1])}</button>`).join('')}</div></div>`}
+app.addEventListener('click',e=>{const f=e.target.closest('[data-fc]'),m=e.target.closest('[data-me],[data-mtr],[data-mt]');
+ if(f&&FC){const r=vSet(FC.id),n=r[1].w.length,a=f.dataset.fc;if(a==='flip')FC.flip=!FC.flip;else{if(a==='next'){FC.known++;if(FC.i+1>=n){FC.i=0;if(onceToday('fc',FC.id)){addXP(5);playDone();notify('Flashcards done: '+r[1].title+' (+5 XP)',1)}}else FC.i++}if(a==='prev')FC.i=Math.max(0,FC.i-1);if(a==='again'){const c=FC.ord.splice(FC.i,1)[0];FC.ord.push(c)}if(a==='shuf'){FC.ord=shuffle(FC.ord);FC.i=0}FC.flip=false}app.innerHTML=flashView(FC.id);bind();return}
+ if(m&&MT){if(m.dataset.mt){MT.new=1;app.innerHTML=matchView(MT.id);bind();return}if(m.dataset.me!==undefined){MT.sel=+m.dataset.me}else if(MT.sel!==null){const t=+m.dataset.mtr;if(t===MT.sel){MT.ok.push(t);answerSound(true);if(MT.ok.length===MT.p.length){if(onceToday('vm',MT.id))addXP(10);setTimeout(playDone,300)}}else{MT.miss++;answerSound(false)}MT.sel=null}app.innerHTML=matchView(MT.id);bind()}});
 let WF={lv:'all',ty:'all'};
 function watchHome(){const list=WT.filter(w=>(WF.lv==='all'||w.lv===WF.lv)&&(WF.ty==='all'||w.type===WF.ty));
  return `<a class="crumb" href="#vocab">‹ Vocabulary</a><h1>Watch & Listen</h1><p class="muted">Çizgi film, dizi, film sahneleri ve şarkılarla dinleme, kelime, speaking ve karaoke etkinlikleri. Her etkinlikte YouTube'da aranacak ifade var: öğretmen sınıfa uygun bir video seçer.</p>
@@ -85,19 +101,21 @@ function watchItem(id){const w=WT.find(x=>x.id===id);if(!w)return watchHome();co
  <div class="sec"><h2>4. Speak</h2><ul class="ex">${w.speak.map(s=>`<li>${sayBtn(s)}<span>${esc(s)}</span></li>`).join('')}</ul><p><button class="btn sm" id="wspk" data-w="${w.id}">I talked about it (+10 XP)</button></p></div>
  ${w.karaoke?`<div class="sec qcard"><h2>Karaoke</h2><ol class="rules"><li>YouTube'da “${esc(w.q)}” (lyrics) videosunu aç, tam ekran yap.</li><li>Sınıfı 2–4 gruba ayır; her grup bir kıta söylesin.</li><li>Öğretmen her grubu 1–5 yıldızla puanlasın: doğru kelimeler, ritim, enerji.</li><li>Sonra şarkıdan öğrendiğin 3 kelimeyle cümle kur.</li></ol></div>`:''}`}
 function vocabHome(){const n=V.reduce((a,L)=>a+L.sets.reduce((b,s)=>b+s.w.length,0),0);
- return `<div class="row" style="justify-content:space-between"><h1>Vocabulary</h1><a class="btn" href="#watch">▶ Watch & Listen (${WT.length})</a></div><p class="muted">Pre-A1'den C2'ye ${n} kelime, Cambridge sınav seviyelerine göre: Starters, Movers, Flyers, Key (KET), Preliminary (PET), First (FCE), Advanced (CAE), Proficiency (CPE). Bir seviye seç, kelimeleri dinle, sonra test ol.</p>
- <div class="grid">${V.map(L=>{const p=Math.round(L.sets.reduce((a,s)=>a+vPct(s),0)/L.sets.length);return `<a class="card unit" style="--c:var(--blue)" href="#vl-${L.lv}"><span class="n">${lvB(L.lv)}</span><h3>${esc(L.exam)}</h3><p>${esc(L.tr)} · ${L.sets.length} sets · ${L.sets.reduce((a,s)=>a+s.w.length,0)} words</p><div class="bar"><i style="width:${p}%"></i></div></a>`}).join('')}</div>`}
-function vocabLevel(lv){const L=V.find(x=>x.lv===lv);if(!L)return vocabHome();
+ const card=L=>{const p=Math.round(L.sets.reduce((a,s)=>a+vPct(s),0)/L.sets.length);return `<a class="card unit" style="--c:${L.grp?'var(--coral)':'var(--blue)'}" href="#vl-${vk(L)}"><span class="n">${lvB(L.lv)}</span><h3>${esc(L.exam)}</h3><p>${esc(L.tr)} · ${L.sets.length} sets · ${L.sets.reduce((a,s)=>a+s.w.length,0)} words</p><div class="bar"><i style="width:${p}%"></i></div></a>`};
+ return `<div class="row" style="justify-content:space-between"><h1>Vocabulary</h1><a class="btn" href="#watch">▶ Watch & Listen (${WT.length})</a></div><p class="muted">Pre-A1'den C2'ye ${n} kelime, Cambridge sınav seviyelerine göre: Starters, Movers, Flyers, Key (KET), Preliminary (PET), First (FCE), Advanced (CAE), Proficiency (CPE). Bir seviye seç, kelimeleri dinle, sonra pratik yap: quiz, cümle, yazım, flashcards, eşleştirme.</p>
+ <div class="sec"><h2>Cambridge vocabulary</h2><div class="grid">${V.filter(L=>!L.grp).map(card).join('')}</div></div>
+ ${V.some(L=>L.grp)?`<div class="sec"><h2>500 Essential Words (by level)</h2><p class="muted">Ozan hocanın 500 kelime listesi, seviyelere ayrıldı.</p><div class="grid">${V.filter(L=>L.grp).map(card).join('')}</div></div>`:''}`}
+function vocabLevel(lv){const L=vL(lv);if(!L)return vocabHome();
  return `<a class="crumb" href="#vocab">‹ All levels</a><h1>${lvB(L.lv)} ${esc(L.exam)}</h1><p class="muted">${esc(L.tr)}</p>
- <div class="row sec"><a class="btn" href="#q-vl:${L.lv}">Mixed word test (15)</a></div>
+ <div class="row sec"><a class="btn" href="#q-vl:${vk(L)}">Mixed word test (15)</a><a class="btn alt" href="#q-vlsp:${vk(L)}">Spelling test (15)</a></div>
  <div class="grid">${L.sets.map(s=>`<a class="card unit" style="--c:var(--coral)" href="#vs-${s.id}"><h3>${esc(s.title)}</h3><p>${esc(s.tr)} · ${s.w.length} words</p><div class="bar"><i style="width:${vPct(s)}%"></i></div></a>`).join('')}</div>`}
 function vocabSetView(id){const r=vSet(id);if(!r)return vocabHome();const [L,s]=r;const i=L.sets.indexOf(s),nx=L.sets[i+1];if(onceToday('vread',id))setTimeout(()=>{notify('Word set opened: '+s.title+' (+5 XP)');addXP(5)},300);
- return `<a class="crumb" href="#vl-${L.lv}">‹ ${esc(L.lv)} ${esc(L.exam)}</a><h1>${esc(s.title)} ${lvB(L.lv)}</h1><p class="muted" style="font-size:18px">${esc(s.tr)}</p>
+ return `<a class="crumb" href="#vl-${vk(L)}">‹ ${esc(L.lv)} ${esc(L.exam)}</a><h1>${esc(s.title)} ${lvB(L.lv)}</h1><p class="muted" style="font-size:18px">${esc(s.tr)}</p>
  <ul class="ex wlist">${s.w.map(w=>`<li>${sayBtn(vClean(w[0]))}<span><b>${esc(vClean(w[0]))}</b> · ${esc(w[1])}<span class="ex2">${esc(w[2])}</span></span>${sayBtn(w[2])}<span></span></li>`).join('')}</ul>
- <div class="row sec"><a class="btn" href="#q-vs:${s.id}">Practise these words (${s.w.length})</a>${nx?`<a class="btn alt" href="#vs-${nx.id}">Next: ${esc(nx.title)}</a>`:''}</div>`}
+ <div class="row sec"><a class="btn" href="#q-vs:${s.id}">Quiz (${s.w.length})</a><a class="btn alt" href="#q-vsc:${s.id}">Sentences</a><a class="btn alt" href="#q-vsp:${s.id}">Spelling</a><a class="btn alt" href="#fc-${s.id}">Flashcards</a><a class="btn alt" href="#vm-${s.id}">Match game</a>${nx?`<a class="btn alt" href="#vs-${nx.id}">Next: ${esc(nx.title)}</a>`:''}</div>`}
 const SU=()=>U.concat([{id:'gen',n:'★',title:'Cambridge-style speaking',color:'#e07a00'}]);
 const suName=u=>u.id==='gen'?u.title:`Unit ${u.n}: ${u.title}`;
-V.forEach(L=>PK.push({id:'pv-'+L.lv,title:'Vocabulary '+L.lv+': '+L.exam,lv:L.lv,cefr:L.lv,q:[].concat(...L.sets.map(s=>vQs(s).filter(q=>q[0]==='mc')))}));
+V.forEach(L=>PK.push({id:'pv-'+vk(L),title:'Vocabulary '+L.lv+': '+L.exam,lv:L.lv,cefr:L.lv,q:[].concat(...L.sets.map(s=>vQs(s).filter(q=>q[0]==='mc')))}));
 function topic(id){
  const [u,t]=topicById(id);if(!t)return learn();if(t.test)return `<a class="crumb" href="#u-${u.id}">‹ Unit ${u.n}: ${esc(u.title)}</a><h1>${esc(t.title)} ${lvB(t.lv)}</h1><p class="muted" style="font-size:18px">${esc(t.tr)}</p><ul class="rules">${t.rules.map(r=>`<li>${r}</li>`).join('')}</ul><div class="row sec"><a class="btn" href="#q-${t.id}">Start the test (${t.q.length} questions)</a></div>`;store.set('last',id);if(onceToday('read',id))setTimeout(()=>{notify('Topic covered: '+t.title+' (+5 XP)');addXP(5)},300);
  const i=u.topics.indexOf(t),nx=u.topics[i+1];
@@ -118,6 +136,8 @@ let Q=null;
 function practiceMenu(){
  return `<div class="row" style="justify-content:space-between"><h1>Practice</h1>${qsetBar()}</div><p class="muted">Bir ünite ya da konu seç. Her soruda neden doğru olduğunu Türkçe açıklıyoruz.</p>
  <div class="row sec"><a class="btn" href="#q-mixed">Mixed test: 10 random questions</a></div>
+ <div class="sec"><h3 style="color:var(--blue)">Vocabulary practice: Cambridge</h3><div class="row">${V.filter(L=>!L.grp).map(L=>`<a class="btn sm alt" href="#q-vl:${vk(L)}">${lvB(L.lv)} ${esc(L.exam.replace('Cambridge ',''))}</a>`).join('')}<a class="btn sm" href="#vocab">All word sets ›</a></div></div>
+ ${V.some(L=>L.grp)?`<div class="sec"><h3 style="color:var(--coral)">Vocabulary practice: 500 Essential Words</h3><div class="row">${V.filter(L=>L.grp).map(L=>`<a class="btn sm alt" href="#q-vl:${vk(L)}">${lvB(L.lv)} quiz</a><a class="btn sm alt" href="#q-vlsp:${vk(L)}">${esc(L.lv)} spelling</a>`).join('')}</div></div>`:''}
  ${U.map(u=>`<div class="sec"><h3 style="color:${u.color}">Unit ${u.n}: ${esc(u.title)}</h3><div class="row"><a class="btn sm" href="#q-${u.id}">Whole unit</a>${u.topics.map(t=>`<a class="btn sm alt" href="#q-${t.id}">${esc(t.title)} ${lvB(t.lv)}</a>`).join('')}</div></div>`).join('')}`;
 }
 function startQuiz(key){
@@ -125,7 +145,9 @@ function startQuiz(key){
  const u=U.find(x=>x.id===key);const [tu,t]=topicById(key);
  if(key.startsWith('wq:')){const w=WT.find(x=>x.id===key.slice(3));if(!w)return watchHome();pool=w.mc.map(m=>({q:['mc',m[0],m[1],m[2],w.title+' · '+w.from],tid:'w:'+w.id}));pool=pool.concat(w.vocab.map((v,i)=>{const o=shuffle([v[1],...shuffle(w.vocab.filter(x=>x!==v)).slice(0,2).map(x=>x[1])]);return {q:['mc',`What does "${v[0]}" mean?`,o,o.indexOf(v[1]),v[0]+' = '+v[1]],tid:'w:'+w.id}}));pool=shuffle(pool);title=w.title}
  else if(key.startsWith('vs:')){const vs=vSet(key.slice(3));if(!vs)return vocabHome();pool=shuffle(vQs(vs[1]).map(q=>({q,tid:'v:'+vs[1].id})));title='Words: '+vs[1].title+' ('+vs[0].lv+')'}
- else if(key.startsWith('vl:')){const L=V.find(x=>x.lv===key.slice(3));if(!L)return vocabHome();L.sets.forEach(st=>vQs(st).forEach(q=>pool.push({q,tid:'v:'+st.id})));pool=shuffle(pool).slice(0,15);title='Words: level '+L.lv}
+ else if(key.startsWith('vsp:')||key.startsWith('vsc:')){const sp=key[2]==='p',vs=vSet(key.slice(4));if(!vs)return vocabHome();pool=shuffle((sp?vSpell(vs[1]):vSent(vs[1])).map(q=>({q,tid:'v:'+vs[1].id})));title=(sp?'Spelling: ':'Sentences: ')+vs[1].title}
+ else if(key.startsWith('vlsp:')){const L=vL(key.slice(5));if(!L)return vocabHome();L.sets.forEach(st=>vSpell(st).forEach(q=>pool.push({q,tid:'v:'+st.id})));pool=shuffle(pool).slice(0,15);title='Spelling: '+L.lv+' '+L.exam}
+ else if(key.startsWith('vl:')){const L=vL(key.slice(3));if(!L)return vocabHome();L.sets.forEach(st=>vQs(st).forEach(q=>pool.push({q,tid:'v:'+st.id})));pool=shuffle(pool).slice(0,15);title='Words: '+L.lv+' '+L.exam}
  else if(key==='mixed'){U.forEach(x=>x.topics.forEach(tp=>tp.q.forEach(q=>pool.push({q,tid:tp.id}))));pool=shuffle(pool).slice(0,10);title='Mixed test'}
  else if(u){u.topics.forEach(tp=>tp.q.forEach(q=>pool.push({q,tid:tp.id})));pool=shuffle(pool).slice(0,12);title='Unit '+u.n+': '+u.title}
  else if(t){pool=shuffle(t.q.map(q=>({q,tid:t.id})));title=t.title}
@@ -359,6 +381,8 @@ function route(){
  else if(h.startsWith('w-')){html=watchItem(h);tab='vocab'}
  else if(h.startsWith('vl-')){html=vocabLevel(h.slice(3));tab='vocab'}
  else if(h.startsWith('vs-')){html=vocabSetView(h.slice(3));tab='vocab'}
+ else if(h.startsWith('fc-')){FC=null;html=flashView(h.slice(3));tab='vocab'}
+ else if(h.startsWith('vm-')){MT=null;html=matchView(h.slice(3));tab='vocab'}
  else if(h==='practice'){html=practiceMenu();tab='practice'}
  else if(h.startsWith('q-')){html=startQuiz(h.slice(2));tab='practice'}
  else if(h==='speak'){html=speakView('all');tab='speak'}
