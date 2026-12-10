@@ -1,6 +1,7 @@
 
 {
-window.SPKAPP={};const LVS=['A1','A2','B1','B2','C1'],lvB=l=>l?`<span class="lv lv-${esc(l.slice(0,2))}" title="CEFR level">${esc(l)}</span>`:'',lvRange=a=>{const s=[...new Set(a.filter(Boolean))].sort();return s.length?(s.length>1?s[0]+'–'+s[s.length-1]:s[0]):''};
+window.SPKAPP={};const LVS=['Pre-A1','A1','A2','B1','B2','C1','C2'],lvB=l=>l?`<span class="lv lv-${esc(l.replace(/[^A-Za-z0-9]/g,''))}" title="CEFR level">${esc(l)}</span>`:'',lvRange=a=>{const s=[...new Set(a.filter(Boolean))].sort((x,y)=>LVS.indexOf(x)-LVS.indexOf(y));return s.length?(s.length>1?s[0]+'–'+s[s.length-1]:s[0]):''};
+const V=SPK.vocab||[];
 const U=SPK.units,S=SPK.speaking,W=SPK.writing,PK=SPK.packs||[],CLASSES=['9/A','10/A','11/A','11/B'],app=document.getElementById('app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('spk.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('spk.'+k,JSON.stringify(v))}catch(e){}}};
@@ -44,6 +45,7 @@ function heroArt(){
 function learn(){
  return `<h1>Grammar library</h1><p class="muted">Excellence Grade 11 kitabındaki 12 ünite. Bir üniteye dokun, konuyu oku, sonra alıştırma yap.</p>
  <div class="grid">${U.map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">Unit ${u.n}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} konu ${lvB(lvRange(u.topics.map(t=>t.lv)))}</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div>
+ <div class="row sec"><a class="btn" href="#vocab">Vocabulary: Pre-A1 to C2 (Cambridge)</a></div>
  <div class="sec"><h2>Browse by level</h2><p class="muted">Seviyene göre konuları listele (CEFR: A1 başlangıç → C1 ileri).</p><div class="lvbar">${LVS.map(l=>{const n=U.reduce((a,u)=>a+u.topics.filter(t=>t.lv===l).length,0);return n?`<a class="btn sm alt" href="#lvl-${l}">${lvB(l)} ${n} topics</a>`:''}).join('')}</div></div>`;
 }
 function levelView(l){
@@ -58,6 +60,30 @@ function unit(id){
  <div class="grid">${u.topics.map(t=>`<a class="card unit" style="--c:${u.color}" href="#t-${t.id}"><h3>${esc(t.title)} ${lvB(t.lv)}</h3><p>${esc(t.tr)}</p><div class="bar"><i style="width:${s[t.id]||0}%"></i></div></a>`).join('')}</div>
  <div class="row sec"><a class="btn" href="#q-${u.id}">Practise the whole unit</a><a class="btn alt" href="#speak-${u.id}">Speaking wheel for this unit</a></div>`;
 }
+/* ---------- vocabulary (Pre-A1 to C2, Cambridge exams) ---------- */
+function vSet(id){for(const L of V)for(const s of L.sets)if(s.id===id)return [L,s];return null}
+const vClean=w=>w.replace(/\s*\(v\)$/,'');
+function vQs(s){const L=V.find(x=>x.sets.includes(s))||{sets:[s]};const all=[].concat(...L.sets.map(x=>x.w));const out=[];
+ s.w.forEach((w,i)=>{const en=vClean(w[0]),others=k=>shuffle(s.w.filter(x=>x!==w)).concat(shuffle(all.filter(x=>x!==w))).slice(0,2).map(x=>k===0?vClean(x[0]):x[1]);const why=`${en} = ${w[1]}. Örnek: ${w[2]}`;
+  const tgt=en.includes('→')?en.split('→')[1].trim():en;const re=new RegExp('\\b'+tgt.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i');
+  if(i%3===2&&!tgt.includes('/')&&re.test(w[2]))out.push(['gap',w[2].replace(re,'___')+(en.includes('→')?' ('+en.split('→')[0].trim()+')':' ('+w[1]+')'),[tgt.toLowerCase()],why]);
+  else if(i%3===1){const o=shuffle([en,...others(0)]);out.push(['mc',`Which word means "${w[1]}"?`,o,o.indexOf(en),why])}
+  else{const o=shuffle([w[1],...others(1)]);out.push(['mc',`What does "${en}" mean?`,o,o.indexOf(w[1]),why])}});return out}
+function vPct(s){return scores()['v:'+s.id]||0}
+function vocabHome(){const n=V.reduce((a,L)=>a+L.sets.reduce((b,s)=>b+s.w.length,0),0);
+ return `<h1>Vocabulary</h1><p class="muted">Pre-A1'den C2'ye ${n} kelime, Cambridge sınav seviyelerine göre: Starters, Movers, Flyers, Key (KET), Preliminary (PET), First (FCE), Advanced (CAE), Proficiency (CPE). Bir seviye seç, kelimeleri dinle, sonra test ol.</p>
+ <div class="grid">${V.map(L=>{const p=Math.round(L.sets.reduce((a,s)=>a+vPct(s),0)/L.sets.length);return `<a class="card unit" style="--c:var(--blue)" href="#vl-${L.lv}"><span class="n">${lvB(L.lv)}</span><h3>${esc(L.exam)}</h3><p>${esc(L.tr)} · ${L.sets.length} sets · ${L.sets.reduce((a,s)=>a+s.w.length,0)} words</p><div class="bar"><i style="width:${p}%"></i></div></a>`}).join('')}</div>`}
+function vocabLevel(lv){const L=V.find(x=>x.lv===lv);if(!L)return vocabHome();
+ return `<a class="crumb" href="#vocab">‹ All levels</a><h1>${lvB(L.lv)} ${esc(L.exam)}</h1><p class="muted">${esc(L.tr)}</p>
+ <div class="row sec"><a class="btn" href="#q-vl:${L.lv}">Mixed word test (15)</a></div>
+ <div class="grid">${L.sets.map(s=>`<a class="card unit" style="--c:var(--coral)" href="#vs-${s.id}"><h3>${esc(s.title)}</h3><p>${esc(s.tr)} · ${s.w.length} words</p><div class="bar"><i style="width:${vPct(s)}%"></i></div></a>`).join('')}</div>`}
+function vocabSetView(id){const r=vSet(id);if(!r)return vocabHome();const [L,s]=r;const i=L.sets.indexOf(s),nx=L.sets[i+1];if(onceToday('vread',id))setTimeout(()=>{notify('Word set opened: '+s.title+' (+5 XP)');addXP(5)},300);
+ return `<a class="crumb" href="#vl-${L.lv}">‹ ${esc(L.lv)} ${esc(L.exam)}</a><h1>${esc(s.title)} ${lvB(L.lv)}</h1><p class="muted" style="font-size:18px">${esc(s.tr)}</p>
+ <ul class="ex wlist">${s.w.map(w=>`<li>${sayBtn(vClean(w[0]))}<span><b>${esc(vClean(w[0]))}</b> · ${esc(w[1])}<span class="ex2">${esc(w[2])}</span></span>${sayBtn(w[2])}<span></span></li>`).join('')}</ul>
+ <div class="row sec"><a class="btn" href="#q-vs:${s.id}">Practise these words (${s.w.length})</a>${nx?`<a class="btn alt" href="#vs-${nx.id}">Next: ${esc(nx.title)}</a>`:''}</div>`}
+const SU=()=>U.concat([{id:'gen',n:'★',title:'Cambridge-style speaking',color:'#e07a00'}]);
+const suName=u=>u.id==='gen'?u.title:`Unit ${u.n}: ${u.title}`;
+V.forEach(L=>PK.push({id:'pv-'+L.lv,title:'Vocabulary '+L.lv+': '+L.exam,lv:L.lv,cefr:L.lv,q:[].concat(...L.sets.map(s=>vQs(s).filter(q=>q[0]==='mc')))}));
 function topic(id){
  const [u,t]=topicById(id);if(!t)return learn();store.set('last',id);if(onceToday('read',id))setTimeout(()=>{notify('Topic covered: '+t.title+' (+5 XP)');addXP(5)},300);
  const i=u.topics.indexOf(t),nx=u.topics[i+1];
@@ -80,7 +106,9 @@ function practiceMenu(){
 function startQuiz(key){
  let pool=[],title='';
  const u=U.find(x=>x.id===key);const [tu,t]=topicById(key);
- if(key==='mixed'){U.forEach(x=>x.topics.forEach(tp=>tp.q.forEach(q=>pool.push({q,tid:tp.id}))));pool=shuffle(pool).slice(0,10);title='Mixed test'}
+ if(key.startsWith('vs:')){const vs=vSet(key.slice(3));if(!vs)return vocabHome();pool=shuffle(vQs(vs[1]).map(q=>({q,tid:'v:'+vs[1].id})));title='Words: '+vs[1].title+' ('+vs[0].lv+')'}
+ else if(key.startsWith('vl:')){const L=V.find(x=>x.lv===key.slice(3));if(!L)return vocabHome();L.sets.forEach(st=>vQs(st).forEach(q=>pool.push({q,tid:'v:'+st.id})));pool=shuffle(pool).slice(0,15);title='Words: level '+L.lv}
+ else if(key==='mixed'){U.forEach(x=>x.topics.forEach(tp=>tp.q.forEach(q=>pool.push({q,tid:tp.id}))));pool=shuffle(pool).slice(0,10);title='Mixed test'}
  else if(u){u.topics.forEach(tp=>tp.q.forEach(q=>pool.push({q,tid:tp.id})));pool=shuffle(pool).slice(0,12);title='Unit '+u.n+': '+u.title}
  else if(t){pool=shuffle(t.q.map(q=>({q,tid:t.id})));title=t.title}
  else return practiceMenu();
@@ -138,10 +166,10 @@ const spPool=()=>S.filter(x=>(SP.u==='all'||x.u===SP.u)&&(SP.lv==='all'||x.lv===
 function speakView(uid){
  if(uid)SP.u=uid;
  let pool=spPool();if(!pool.length){SP.lv='all';pool=spPool()}
- const segs=SP.u==='all'?U.filter(u=>pool.some(x=>x.u===u.id)).map(u=>({l:'U'+u.n+' '+u.title,f:x=>x.u===u.id})):[...new Set(pool.map(x=>x.t))].map(t=>({l:t,f:x=>x.t===t}));
+ const segs=SP.u==='all'?SU().filter(u=>pool.some(x=>x.u===u.id)).map(u=>({l:(u.id==='gen'?'★ ':'U'+u.n+' ')+u.title,f:x=>x.u===u.id})):[...new Set(pool.map(x=>x.t))].map(t=>({l:t,f:x=>x.t===t}));
  SP.segs=segs;
  return `<h1>Speaking wheel</h1><p class="muted">Çarkı çevir, gelen soruyu sayaç bitene kadar cevapla. Sınıfta projeksiyonda kullanmak için "Big screen" moduna geç.</p>
- <div class="row" style="margin-bottom:16px"><label for="spu"><b>Unit</b></label><select id="spu"><option value="all">All units (${S.length})</option>${U.filter(u=>S.some(x=>x.u===u.id)).map(u=>`<option value="${u.id}" ${SP.u===u.id?'selected':''}>Unit ${u.n}: ${esc(u.title)} (${S.filter(x=>x.u===u.id).length})</option>`).join('')}</select>
+ <div class="row" style="margin-bottom:16px"><label for="spu"><b>Unit</b></label><select id="spu"><option value="all">All units (${S.length})</option>${SU().filter(u=>S.some(x=>x.u===u.id)).map(u=>`<option value="${u.id}" ${SP.u===u.id?'selected':''}>${esc(suName(u))} (${S.filter(x=>x.u===u.id).length})</option>`).join('')}</select>
  <label for="splv"><b>Level</b></label><select id="splv"><option value="all">All levels</option>${LVS.map(l=>{const n=S.filter(x=>x.lv===l&&(SP.u==='all'||x.u===SP.u)).length;return n?`<option value="${l}" ${SP.lv===l?'selected':''}>${l} (${n})</option>`:''}).join('')}</select>
  <label for="spt"><b>Timer</b></label><select id="spt">${[30,60,90,120].map(s=>`<option ${s===store.get('timer',60)?'selected':''} value="${s}">${s} sec</option>`).join('')}</select><button class="btn sm alt" id="bigb">Big screen</button></div>
  <div class="spin">${wheelSvg(segs.map(s=>s.l))}<div class="prompt" id="pcard"><span class="chip">Ready</span><div class="big">Spin the wheel to get a speaking question.</div><p class="muted">Tip: answer in at least three sentences and give a reason (because, so, although).</p></div></div>`;
@@ -150,8 +178,8 @@ function showSpeak(k){
  const seg=SP.segs[k];const pool=spPool().filter(seg.f);
  const seen=store.get('seen',[]);let fresh=pool.filter(x=>!seen.includes(x.q));if(!fresh.length)fresh=pool;
  const q=fresh[Math.floor(Math.random()*fresh.length)];seen.push(q.q);store.set('seen',seen.slice(-400));
- const u=U.find(x=>x.id===q.u);const secs=+document.getElementById('spt').value;
- document.getElementById('pcard').innerHTML=`<span class="chip" style="background:${u.color};color:#fff">Unit ${u.n} · ${esc(q.t)}</span> ${lvB(q.lv)}<div class="big">${esc(q.q)}</div>
+ const u=SU().find(x=>x.id===q.u)||SU()[SU().length-1];const secs=+document.getElementById('spt').value;
+ document.getElementById('pcard').innerHTML=`<span class="chip" style="background:${u.color};color:#fff">${u.id==='gen'?'Cambridge-style':'Unit '+u.n} · ${esc(q.t)}</span> ${lvB(q.lv)}<div class="big">${esc(q.q)}</div>
  <div class="row"><span class="timer" id="tm">${secs}</span><button class="btn sm" id="tgo">Start timer</button>${sayBtn(q.q)}<button class="btn sm alt" id="again2">Same topic, new question</button></div><div class="row" style="margin-top:10px"><button class="btn sm" id="spdone">I answered it (+10 XP)</button></div>`;
  SP.last=k;
 }
@@ -283,6 +311,9 @@ function route(){
  else if(h.startsWith('u-')){html=unit(h.slice(2));tab='learn'}
  else if(h.startsWith('t-')){html=topic(h.slice(2));tab='learn'}
  else if(h.startsWith('lvl-')){html=levelView(h.slice(4));tab='learn'}
+ else if(h==='vocab'){html=vocabHome();tab='vocab'}
+ else if(h.startsWith('vl-')){html=vocabLevel(h.slice(3));tab='vocab'}
+ else if(h.startsWith('vs-')){html=vocabSetView(h.slice(3));tab='vocab'}
  else if(h==='practice'){html=practiceMenu();tab='practice'}
  else if(h.startsWith('q-')){html=startQuiz(h.slice(2));tab='practice'}
  else if(h==='speak'){html=speakView('all');tab='speak'}
