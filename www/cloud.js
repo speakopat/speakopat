@@ -40,10 +40,25 @@ async function boot() {
       try { const s = await fb.getDoc(fb.doc(fb.db, 'users', u.uid)); profile = s.exists() ? s.data() : null } catch (e) { }
       if (profile) unsub.push(fb.onSnapshot(fb.doc(fb.db, 'users', u.uid), s => { profile = s.data() || profile }));
     }
-    badge(); loadExtra(); A.route();
+    badge(); loadExtra(); loadSounds(); A.route();
   });
 }
 
+/* class sounds: the teacher uploads them once (content/sound_*), every signed-in student's device gets them as its default */
+let soundsLoaded = false; const classSnd = {};
+async function loadSounds() {
+  if (soundsLoaded || !me || !(isAdmin || profile?.approved)) return; soundsLoaded = true;
+  const seen = A.store.get('classSnd', {});
+  for (const k of ['song', 'notif', 'fail']) {
+    try { const s = await fb.getDoc(fb.doc(fb.db, 'content', 'sound_' + k));
+      if (!s.exists()) { classSnd[k] = ''; if (seen[k]) { await A.songPut(null, 'class_' + k); delete seen[k] } continue }
+      const d = s.data(); classSnd[k] = d.name || 'sound';
+      if (seen[k] !== d.v) { const bin = atob(d.data || ''), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        await A.songPut(new Blob([u8], { type: /^audio\//.test(d.type) ? d.type : 'audio/mpeg' }), 'class_' + k); seen[k] = d.v }
+    } catch (e) { soundsLoaded = false }
+  }
+  A.store.set('classSnd', seen); await A.loadSounds();
+}
 let extraLoaded = false;
 async function loadExtra() {
   if (extraLoaded || !me || !(isAdmin || profile?.approved)) return;
@@ -170,6 +185,8 @@ function teacherView() {
   <div class="sec"><h2>Students in ${clsName(c)}</h2><div id="tstud" class="muted">Loading…</div></div>
   <div class="sec"><h2>Reports</h2><div id="trep" class="muted">Loading…</div></div>
   <div class="sec qcard"><h2>Speaking question bank</h2><p class="muted">500 soruluk kitaptaki soruları sadece onaylı öğrencilerin görmesi için buradan bir kez yükle (speaking-questions-500.json).</p><div class="row"><label class="btn sm" for="qimp">Import question file</label><input id="qimp" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"><span id="qimpmsg" class="muted">${extraLoaded ? 'Question bank is loaded.' : ''}</span></div></div>
+  <div class="sec qcard"><h2>Class sounds</h2><p class="muted">Buraya bir kez yüklediğin sesler tüm öğrencilerin cihazında otomatik çalar (sadece giriş yapan onaylı öğrenciler). Öğrenci kendi Me sayfasında başka bir ses seçerse onunki çalar.</p>
+   ${[['song', 'Daily goal song (Mission Passed)'], ['notif', 'Correct answer & notification sound'], ['fail', 'Wrong answer sound']].map(([k, l]) => `<div class="row" style="margin:6px 0"><b style="min-width:260px">${l}</b><label class="btn sm" for="csnd-${k}">Upload file</label><input id="csnd-${k}" data-csnd="${k}" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" data-csdel="${k}">Remove</button><span id="csmsg-${k}" class="muted">${classSnd[k] ? 'Set: ' + esc(classSnd[k]) : 'Not set (built-in sound)'}</span></div>`).join('')}</div>
   <button class="btn sm alt" id="signout">Sign out</button>`;
 }
 
@@ -372,8 +389,13 @@ function bindTeacher() {
     if (b.dataset.rdel) await fb.deleteDoc(fb.doc(fb.db, 'reports', b.dataset.rdel)) };
   unsub.push(() => { main.onclick = null });
   const qi = el('qimp'); if (qi) qi.onchange = async () => { const f = qi.files[0]; if (!f) return; const m = el('qimpmsg');
-    try { const j = JSON.parse(await f.text()); const items = (j.items || []).filter(x => x && x.q && x.u).map(x => ({ u: String(x.u), t: String(x.t || ''), q: String(x.q).slice(0, 300) })).slice(0, 2000);
+    try { const j = JSON.parse(await f.text()); const items = (j.items || []).filter(x => x && x.q && x.u).map(x => ({ u: String(x.u), t: String(x.t || ''), q: String(x.q).slice(0, 300), lv: /^[ABC][12]$/.test(x.lv) ? x.lv : '' })).slice(0, 2000);
       await fb.setDoc(fb.doc(fb.db, 'content', 'speaking500'), { items, updatedAt: fb.serverTimestamp() }); extraLoaded = false; await loadExtra(); m.textContent = items.length + ' questions imported.' } catch (err) { m.textContent = 'Import failed: ' + (err.code || err.message) } };
+  main.querySelectorAll('[data-csnd]').forEach(inp => inp.onchange = async () => { const k = inp.dataset.csnd, f = inp.files[0], m = el('csmsg-' + k); if (!f) return;
+    if (f.size > 700e3) { m.textContent = 'File is too big (max 700 KB).'; return } m.textContent = 'Uploading…';
+    try { const data = await new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.onerror = j; fr.readAsDataURL(f) });
+      await fb.setDoc(fb.doc(fb.db, 'content', 'sound_' + k), { name: f.name.slice(0, 120), type: f.type || 'audio/mpeg', data, v: Date.now() }); soundsLoaded = false; await loadSounds(); m.textContent = 'Set: ' + f.name } catch (err) { m.textContent = 'Upload failed: ' + (err.code || err.message) } });
+  main.querySelectorAll('[data-csdel]').forEach(b => b.onclick = async ev => { ev.stopPropagation(); const k = b.dataset.csdel; try { await fb.deleteDoc(fb.doc(fb.db, 'content', 'sound_' + k)); soundsLoaded = false; await loadSounds(); el('csmsg-' + k).textContent = 'Not set (built-in sound)' } catch (err) { el('csmsg-' + k).textContent = 'Failed: ' + (err.code || err.message) } });
   unsub.push(fb.onSnapshot(fb.query(fb.collection(fb.db, 'reports'), fb.orderBy('t', 'desc'), fb.limit(30)), snap => { const r = el('trep'); if (!r) return; r.classList.remove('muted'); r.innerHTML = snap.docs.map(d => { const x = d.data(); return `<div class="team"><span class="nm">${esc(clsName(x.cls))} chat · ${fmtT(x.t)}</span><a class="btn sm alt" href="#chat-${esc(x.cls)}">Open chat</a><button class="btn sm alt" data-rdel="${d.id}">Done</button></div>` }).join('') || '<p class="muted">No reports.</p>' }));
 }
 function bindLive() {

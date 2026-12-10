@@ -174,12 +174,12 @@ function progressView(){
  <div class="sec qcard"><h2>Daily goal settings</h2><div class="row"><label for="goalsel"><b>Daily goal</b></label><select id="goalsel">${[[30,'Casual'],[50,'Regular'],[100,'Serious'],[200,'Intense']].map(g=>`<option value="${g[0]}" ${d.goal===g[0]?'selected':''}>${g[1]}: ${g[0]} XP</option>`).join('')}</select></div>
  <p class="muted">XP: doğru cevap 10, yanlış cevap 2, konu okuma 5, speaking sorusu 10, yazma görevi 30.</p>
  <h3>Celebration song</h3><p class="muted">Günlük hedef tamamlanınca çalar. Kendi şarkını seç (mp3); bu cihazda saklanır. Seçmezsen kısa bir melodi çalar.</p>
- <div class="row"><label class="btn sm" for="songin">Choose a song file</label><input id="songin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="songtest">Play</button><button class="btn sm alt" id="songdel">Use default melody</button><span id="songst" class="muted">${songUrl?'Your song: '+esc(store.get('songname','custom file')):'Default melody'}</span></div>
+ <div class="row"><label class="btn sm" for="songin">Choose a song file</label><input id="songin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="songtest">Play</button><button class="btn sm alt" id="songdel">Use default melody</button><span id="songst" class="muted">${store.get('songname','')?'Your song: '+esc(store.get('songname','')):songUrl?"Teacher's class sound":'Default melody'}</span></div>
  <h3 style="margin-top:16px">Notification sound</h3><p class="muted">Görev tamamlanınca, konu öğrenilince ya da bir bildirim gelince çalar. Günlük hedef şarkısından ayrıdır.</p>
- <div class="row"><label class="btn sm" for="notifin">Choose a sound file</label><input id="notifin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="notiftest">Play</button><button class="btn sm alt" id="notifdel">Use default sound</button><span id="notifst" class="muted">${notifUrl?'Your sound: '+esc(store.get('notifname','custom file')):'Default sound'}</span></div>
+ <div class="row"><label class="btn sm" for="notifin">Choose a sound file</label><input id="notifin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="notiftest">Play</button><button class="btn sm alt" id="notifdel">Use default sound</button><span id="notifst" class="muted">${store.get('notifname','')?'Your sound: '+esc(store.get('notifname','')):notifUrl?"Teacher's class sound":'Default sound'}</span></div>
  <p class="muted">Bu ses her doğru cevapta da çalar.</p>
  <h3 style="margin-top:16px">Wrong-answer sound</h3><p class="muted">Yanlış cevapta çalar. Kendi dosyanı seçebilirsin; seçmezsen kısa bir uyarı sesi çalar.</p>
- <div class="row"><label class="btn sm" for="failin">Choose a sound file</label><input id="failin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="failtest">Play</button><button class="btn sm alt" id="faildel">Use default sound</button><span id="failst" class="muted">${failUrl?'Your sound: '+esc(store.get('failname','custom file')):'Default sound'}</span></div>
+ <div class="row"><label class="btn sm" for="failin">Choose a sound file</label><input id="failin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="failtest">Play</button><button class="btn sm alt" id="faildel">Use default sound</button><span id="failst" class="muted">${store.get('failname','')?'Your sound: '+esc(store.get('failname','')):failUrl?"Teacher's class sound":'Default sound'}</span></div>
  <p class="muted" style="margin-top:12px">Bu sayfadaki ayarlar ve şarkılar bu cihazda saklanır. XP'n sınıf hesabına (Class sekmesi) otomatik eklenir.</p></div><p class="muted">Her konudaki en iyi puanın. Veriler sadece bu cihazda ve tarayıcıda saklanır.</p>
  <div class="grid">${U.map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">Unit ${u.n}</span><h3>${esc(u.title)}</h3><p>${unitPct(u)}% · ${u.topics.filter(t=>s[t.id]).length}/${u.topics.length} topics</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div>
  <div class="sec"><h2>Recent tests</h2>${h.length?`<div class="scroll"><table><thead><tr><th>Test</th><th>Score</th><th>Date</th></tr></thead><tbody>${h.map(x=>`<tr><td>${esc(x.k)}</td><td>${x.p}%</td><td style="white-space:nowrap">${esc(x.d)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No tests yet. <a href="#practice">Do your first practice test.</a></p>'}</div>
@@ -202,12 +202,12 @@ let songUrl=null,audio=null;
 function idb(){return new Promise((res,rej)=>{try{const r=indexedDB.open('speakopat',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
 async function songGet(k='song'){try{const db=await idb();return await new Promise(r=>{const q=db.transaction('f').objectStore('f').get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch(e){return null}}
 async function songPut(b,k='song'){const db=await idb();await new Promise((r,j)=>{const t=db.transaction('f','readwrite');if(b)t.objectStore('f').put(b,k);else t.objectStore('f').delete(k);t.oncomplete=r;t.onerror=()=>j(t.error)})}
-async function loadSong(){const b=await songGet();if(songUrl)URL.revokeObjectURL(songUrl);songUrl=b?URL.createObjectURL(b):null}
+async function loadSong(){const b=await songGet()||await songGet('class_song');if(songUrl)URL.revokeObjectURL(songUrl);songUrl=b?URL.createObjectURL(b):null}
 let notifUrl=null,nAudio=null;
-async function loadNotif(){const b=await songGet('notif');if(notifUrl)URL.revokeObjectURL(notifUrl);notifUrl=b?URL.createObjectURL(b):null}
+async function loadNotif(){const b=await songGet('notif')||await songGet('class_notif');if(notifUrl)URL.revokeObjectURL(notifUrl);notifUrl=b?URL.createObjectURL(b):null}
 function ding(){try{const a=new AudioContext();[880,1320].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.12;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.35);o.start(t);o.stop(t+.36)})}catch(e){}}
 let failUrl=null,fAudio=null;
-async function loadFail(){const b=await songGet('fail');if(failUrl)URL.revokeObjectURL(failUrl);failUrl=b?URL.createObjectURL(b):null}
+async function loadFail(){const b=await songGet('fail')||await songGet('class_fail');if(failUrl)URL.revokeObjectURL(failUrl);failUrl=b?URL.createObjectURL(b):null}
 function buzz(){try{const a=new AudioContext();[330,220].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.18;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.12,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.start(t);o.stop(t+.31)})}catch(e){}}
 function playFail(){if(document.querySelector('.celebrate'))return;if(fAudio)fAudio.pause();if(failUrl){fAudio=new Audio(failUrl);fAudio.play().catch(buzz)}else buzz()}
 function answerSound(ok){ok?playNotif():playFail()}
@@ -351,7 +351,7 @@ app.addEventListener('change',e=>{
  if(e.target.id==='splv'){SP.lv=e.target.value;route()}
 });
 app.addEventListener('input',e=>{if(e.target.dataset.tn!=null){B.names[+e.target.dataset.tn]=e.target.value;store.set('battle',B)}});
-Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playFail,store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
+Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playFail,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
 window.addEventListener('hashchange',route);
 loadSong();loadNotif();loadFail();
 route();
