@@ -430,7 +430,7 @@ function mediaView(id) {
   if (id && id.startsWith('edit-') && isAdmin) return `<div id="medit">Loading…</div>`;
   if (id) return `<div id="mact">Loading…</div>`;
   return `<a class="crumb" href="${isAdmin ? '#teacher' : '#class'}">‹ Back</a><h1>Videos & songs</h1><p class="muted">Çizgi film, dizi ve film sahneleri ile şarkılardan dinleme, kelime, boşluk doldurma ve karaoke etkinlikleri.</p>
-  ${isAdmin ? '<a class="btn" href="#media-new">Add a video or song</a>' : ''}<div class="row" style="margin:12px 0">${['all', 'clip', 'song'].map(k => `<button class="btn sm ${(S.mf || 'all') === k ? '' : 'alt'}" data-mf="${k}">${{ all: 'All', clip: 'Clips', song: 'Songs' }[k]}</button>`).join('')}</div><div id="mlist" class="grid"><span class="muted">Loading…</span></div>`;
+  <a class="btn alt" href="#watch">Built-in library: Watch & Listen</a> ${isAdmin ? '<a class="btn" href="#media-new">Add a video or song</a>' : ''}<div class="row" style="margin:12px 0">${['all', 'clip', 'song'].map(k => `<button class="btn sm ${(S.mf || 'all') === k ? '' : 'alt'}" data-mf="${k}">${{ all: 'All', clip: 'Clips', song: 'Songs' }[k]}</button>`).join('')}</div><div id="mlist" class="grid"><span class="muted">Loading…</span></div>`;
 }
 function mediaEditor(m) {
   m = m || { type: 'clip', title: '', url: '', level: 'A2', classes: CLS.map(c => c.id), vocab: [], qs: [], gap: '', speak: [] };
