@@ -202,9 +202,9 @@ function progressView(){
  <div class="sec qcard"><h2>Daily goal settings</h2><div class="row"><label for="goalsel"><b>Daily goal</b></label><select id="goalsel">${[[30,'Casual'],[50,'Regular'],[100,'Serious'],[200,'Intense']].map(g=>`<option value="${g[0]}" ${d.goal===g[0]?'selected':''}>${g[1]}: ${g[0]} XP</option>`).join('')}</select></div>
  <p class="muted">XP: doğru cevap 10, yanlış cevap 2, konu okuma 5, speaking sorusu 10, yazma görevi 30.</p>
  <h3>Celebration song</h3><p class="muted">Günlük hedef tamamlanınca çalar. Kendi şarkını seç (mp3); bu cihazda saklanır. Seçmezsen kısa bir melodi çalar.</p>
- <div class="row"><label class="btn sm" for="songin">Choose a song file</label><input id="songin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="songtest">Play</button><button class="btn sm alt" id="songdel">Use default melody</button><span id="songst" class="muted">${store.get('songname','')?'Your song: '+esc(store.get('songname','')):songUrl?"Teacher's class sound":'Default melody'}</span></div>
+ <div class="row"><label class="btn sm" for="songin">Choose a song file</label><input id="songin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="songtest">Play</button><button class="btn sm alt" id="songdel">Use built-in song</button><span id="songst" class="muted">${store.get('songname','')?'Your song: '+esc(store.get('songname','')):songUrl.startsWith('blob:')?"Teacher's class sound":'Built-in: GTA IV Mission Passed'}</span></div>
  <h3 style="margin-top:16px">Notification sound</h3><p class="muted">Görev tamamlanınca, konu öğrenilince ya da bir bildirim gelince çalar. Günlük hedef şarkısından ayrıdır.</p>
- <div class="row"><label class="btn sm" for="notifin">Choose a sound file</label><input id="notifin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="notiftest">Play</button><button class="btn sm alt" id="notifdel">Use default sound</button><span id="notifst" class="muted">${store.get('notifname','')?'Your sound: '+esc(store.get('notifname','')):notifUrl?"Teacher's class sound":'Default sound'}</span></div>
+ <div class="row"><label class="btn sm" for="notifin">Choose a sound file</label><input id="notifin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="notiftest">Play</button><button class="btn sm alt" id="notifdel">Use default sound</button><span id="notifst" class="muted">${store.get('notifname','')?'Your sound: '+esc(store.get('notifname','')):notifUrl.startsWith('blob:')?"Teacher's class sound":'Built-in: GTA IV notification'}</span></div>
  <p class="muted">Bu ses her doğru cevapta da çalar.</p>
  <h3 style="margin-top:16px">Wrong-answer sound</h3><p class="muted">Yanlış cevapta çalar. Kendi dosyanı seçebilirsin; seçmezsen kısa bir uyarı sesi çalar.</p>
  <div class="row"><label class="btn sm" for="failin">Choose a sound file</label><input id="failin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="failtest">Play</button><button class="btn sm alt" id="faildel">Use default sound</button><span id="failst" class="muted">${store.get('failname','')?'Your sound: '+esc(store.get('failname','')):failUrl?"Teacher's class sound":'Default sound'}</span></div>
@@ -230,9 +230,9 @@ let songUrl=null,audio=null;
 function idb(){return new Promise((res,rej)=>{try{const r=indexedDB.open('speakopat',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
 async function songGet(k='song'){try{const db=await idb();return await new Promise(r=>{const q=db.transaction('f').objectStore('f').get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch(e){return null}}
 async function songPut(b,k='song'){const db=await idb();await new Promise((r,j)=>{const t=db.transaction('f','readwrite');if(b)t.objectStore('f').put(b,k);else t.objectStore('f').delete(k);t.oncomplete=r;t.onerror=()=>j(t.error)})}
-async function loadSong(){const b=await songGet()||await songGet('class_song');if(songUrl)URL.revokeObjectURL(songUrl);songUrl=b?URL.createObjectURL(b):null}
+async function loadSong(){const b=await songGet()||await songGet('class_song');if(songUrl)URL.revokeObjectURL(songUrl);songUrl=b?URL.createObjectURL(b):'sounds/goal.mp3'}
 let notifUrl=null,nAudio=null;
-async function loadNotif(){const b=await songGet('notif')||await songGet('class_notif');if(notifUrl)URL.revokeObjectURL(notifUrl);notifUrl=b?URL.createObjectURL(b):null}
+async function loadNotif(){const b=await songGet('notif')||await songGet('class_notif');if(notifUrl)URL.revokeObjectURL(notifUrl);notifUrl=b?URL.createObjectURL(b):'sounds/correct.mp3'}
 function ding(){try{const a=new AudioContext();[880,1320].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.12;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.35);o.start(t);o.stop(t+.36)})}catch(e){}}
 let failUrl=null,fAudio=null;
 async function loadFail(){const b=await songGet('fail')||await songGet('class_fail');if(failUrl)URL.revokeObjectURL(failUrl);failUrl=b?URL.createObjectURL(b):null}
@@ -345,8 +345,8 @@ app.addEventListener('click',e=>{
  if(b.id==='notiftest'){playNotif();return}
  if(b.id==='failtest'){playFail();return}
  if(b.id==='faildel'){songPut(null,'fail').then(loadFail).then(()=>{store.set('failname','');const s=document.getElementById('failst');if(s)s.textContent='Default sound'});return}
- if(b.id==='notifdel'){songPut(null,'notif').then(loadNotif).then(()=>{store.set('notifname','');const s=document.getElementById('notifst');if(s)s.textContent='Default sound'});return}
- if(b.id==='songdel'){songPut(null).then(loadSong).then(()=>{store.set('songname','');const s=document.getElementById('songst');if(s)s.textContent='Default melody'});return}
+ if(b.id==='notifdel'){songPut(null,'notif').then(loadNotif).then(()=>{store.set('notifname','');const s=document.getElementById('notifst');if(s)s.textContent='Built-in: GTA IV notification'});return}
+ if(b.id==='songdel'){songPut(null).then(loadSong).then(()=>{store.set('songname','');const s=document.getElementById('songst');if(s)s.textContent='Built-in: GTA IV Mission Passed'});return}
  if(b.dataset.tp){const [ti,k]=b.dataset.tp.split(':').map(Number);const t=B.teams[ti];t.pick=k;t.at=Math.max(0,B.left);bRender();return}
  if(b.id==='bstart'){bStart();return}
  if(b.id==='breveal'){bReveal();return}
