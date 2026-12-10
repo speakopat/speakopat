@@ -638,7 +638,7 @@ async function recordToggle(b){if(REC){REC.stop();return}try{const st=await navi
 function soundsHub(){const s=scores();
  return `<a class="crumb" href="#learn">‹ Learn</a><h1>Sounds, Pronunciation & Linguistics</h1><p class="muted">İngilizcenin 45 sesi (Ozan hocanın IPA tablosu), her sesin nasıl üretildiği, mikrofonla telaffuz puanı, IPA etkinlikleri ve dilbilim dersleri.</p>
  <div class="row sec" style="gap:8px"><a class="btn" href="#lab">🎤 Pronunciation Lab</a><a class="btn alt" href="#q-ipa">Find the correct IPA</a><a class="btn alt" href="#q-ipa2">Which word is this IPA?</a><a class="btn alt" href="#q-ipa3">Which sound is in the word?</a></div>
- <div class="sec"><h2>Lessons</h2><div class="grid">${LU.map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">${esc(u.n)}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} konu ${lvB(lvRange(u.topics.map(t=>t.lv)))}</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div></div>
+ <div class="sec"><h2>Lessons</h2><div class="grid">${LU.filter(u=>!u.lit).map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">${esc(u.n)}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} konu ${lvB(lvRange(u.topics.map(t=>t.lv)))}</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div></div>
  ${['c','v','d'].map(k=>`<div class="sec"><h2>${KIND[k]}</h2><div class="ipagrid">${SNDS.filter(x=>x.k===k).map(x=>`<a class="ipat ${k}" href="#snd-${x.n}"><span class="sym">/${esc(x.s)}/</span><span class="w">${esc(x.ex)}</span><span class="t">${esc(x.tr)}</span>${s['ph:'+x.n]!=null?`<span class="pp">${s['ph:'+x.n]}%</span>`:''}</a>`).join('')}</div></div>`).join('')}
  <p class="muted">Kaynak: Phonetic Symbols tablosu (Erol Kutlusoy) ve PHONETICS yazım tablosu. Transkripsiyonlar İngiliz İngilizcesi (RP).</p>`}
 function soundView(n){const x=snd(n);if(!x)return soundsHub();const i=SNDS.indexOf(x),pv=SNDS[i-1],nx=SNDS[i+1];const dw=DICT.filter(d=>hasS(d[1],x.s)).slice(0,6);
@@ -690,8 +690,129 @@ app.addEventListener('click',async e=>{const b=e.target.closest('[data-mic],[dat
  catch(err){row.querySelector('.mic-res').innerHTML=`<span class="mtip">${err==='not-allowed'?'Mikrofon izni verilmedi. Tarayıcı ayarlarından izin ver.':'Dinleme başlatılamadı ('+esc(String(err))+'). Tekrar dene.'}</span>`}
  b.disabled=false;b.textContent='🎤 Say it';row.classList.remove('listening')});
 })();
-
 /* LINGX END */
+/* FUNX START */
+/* Fun & culture: speaking modes (by level, Chaos, Fun, Trivia talk), English facts, Turkish<->English
+   expressions & idioms, Literature hub. Injected into the main app block after LINGX. */
+(function(){
+const FN=SPK.fun||{funny:[],twists:[],trivia:[],facts:[]},ID=SPK.idioms||[];
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const lvOK=(l,max)=>max==='all'||LVS.indexOf(l)<=LVS.indexOf(max);
+const lvSel=(id,val,label)=>`<label for="${id}"><b>${label||'Level'}</b></label><select id="${id}"><option value="all">All levels</option>${LVS.map(l=>`<option value="${l}" ${val===l?'selected':''}>${l}</option>`).join('')}</select>`;
+const funCat=q=>/^Would you rather/.test(q)?'wyr':/^(If |What would|You are stuck|You find|You can|You are a cat|Your )/.test(q)?'whatif':/^(Argue|Convince|Persuade|Sell|Defend|Pitch|Explain|Deliver|Debate|Make a speech|Write and perform|You are a lawyer|You are a news|You are the tour|Design|Plan)/.test(q)?'chal':'silly';
+const FCAT={all:'All',wyr:'Would you rather…',whatif:'What if…',chal:'Challenges & role-play',silly:'Silly questions'};
+const MODES=[['speak','🎡 Wheel'],['chaos','🌀 Chaos mode'],['funq','😂 Fun mode'],['trivia','🧠 Trivia talk']];
+const modeBar=cur=>`<div class="row modebar" style="margin-bottom:12px">${MODES.map(([h,l])=>`<a class="btn sm ${cur===h?'':'alt'}" href="#${h}">${l}</a>`).join('')}</div>`;
+const timerRow=(secs,extra)=>`<div class="row"><span class="timer" id="tm">${secs}</span><button class="btn sm" data-fx="timer" data-s="${secs}">Start timer</button>${extra||''}</div>`;
+
+/* ---------- speaking wheel: spin by unit or by level ---------- */
+SP.by=SP.by||'unit';
+const _sv=speakView;speakView=function(uid){let h=_sv(uid);
+ const by=`<label for="spby"><b>Spin by</b></label><select id="spby"><option value="unit" ${SP.by==='unit'?'selected':''}>Unit / topic</option><option value="lv" ${SP.by==='lv'?'selected':''}>Level (Pre-A1 → C2)</option></select>`;
+ h=h.replace('<label for="spu">',by+'<label for="spu">');
+ if(SP.by==='lv'){const pool=spPool();const lv=LVS.filter(l=>pool.some(x=>x.lv===l));if(lv.length>1){SP.segs=lv.map(l=>({l,f:x=>x.lv===l}));h=h.replace(/<div class="wheelbox">[\s\S]*?<\/button><\/div>/,wheelSvg(lv))}}
+ return modeBar('speak')+h.replace('Çarkı çevir,','Çarkı ünitelere ya da seviyelere göre çevir,')};
+
+/* ---------- Chaos mode ---------- */
+let CH={lv:'all',cur:null,n:0};
+function chaosPool(){const L=CH.lv;const out=[];
+ FN.funny.forEach(([lv,q])=>lvOK(lv,L)&&out.push({q,src:'Fun',lv}));
+ S.forEach(x=>lvOK(x.lv,L)&&out.push({q:x.q,src:'Speaking',lv:x.lv}));
+ FN.trivia.forEach(t=>lvOK(t[1],L)&&out.push({q:t[5],src:'Trivia talk',lv:t[1]}));
+ ID.forEach(x=>lvOK(x[1],L)&&out.push({q:`Tell a short story that ends with: “${x[3].split(' / ')[0]}”`,src:'Idiom',lv:x[1]}));
+ return out}
+function chaosNew(){const p=chaosPool();CH.cur={...pick(p),tw:pick(FN.twists),secs:pick([20,30,45,60])};CH.n++}
+function chaosView(){if(!CH.cur)chaosNew();const c=CH.cur;
+ return `${modeBar('chaos')}<h1>🌀 Chaos mode</h1><p class="muted">Her şey rastgele: soru, kural ve süre! Eğlenceli sorular, seviye soruları, trivia ve deyimler karışık gelir. Sınıfta projeksiyonda oynayın: herkes sırayla cevaplar.</p>
+ <div class="row" style="margin-bottom:12px">${lvSel('chlv',CH.lv,'Max level')}<button class="btn sm alt" id="bigb">Big screen</button></div>
+ <div class="prompt chaos"><span class="chip" style="background:#7b2d8e;color:#fff">Round ${CH.n} · ${esc(c.src)}</span> ${lvB(c.lv)}
+ <div class="big">${esc(c.q)}</div><p class="twist">⚡ <b>Twist:</b> ${esc(c.tw)}</p>
+ ${timerRow(c.secs,sayBtn(c.q))}
+ <div class="row" style="margin-top:10px"><button class="btn" data-fx="chnext">⚡ Next chaos</button><button class="btn sm alt" data-fx="chtw">New twist</button><button class="btn sm" data-fx="done" data-k="chaos">I answered (+5 XP)</button></div></div>`}
+
+/* ---------- Fun mode ---------- */
+let FQ={lv:'all',cat:'all',i:null};
+const funPool=()=>FN.funny.map((x,i)=>({i,lv:x[0],q:x[1],c:funCat(x[1])})).filter(x=>lvOK(x.lv,FQ.lv)&&(FQ.cat==='all'||x.c===FQ.cat));
+function funView(){const p=funPool();if(FQ.i==null||!p.some(x=>x.i===FQ.i))FQ.i=p.length?pick(p).i:null;const x=FQ.i!=null?FN.funny[FQ.i]:null;
+ return `${modeBar('funq')}<h1>😂 Fun mode</h1><p class="muted">Komik ve hayal gücü isteyen sorular: "Would you rather…", "What if…", rol yapma görevleri. En az 3 cümle ve bir sebep (because) ile cevapla.</p>
+ <div class="row" style="margin-bottom:12px">${lvSel('fqlv',FQ.lv,'Max level')}<label for="fqcat"><b>Type</b></label><select id="fqcat">${Object.entries(FCAT).map(([k,l])=>`<option value="${k}" ${FQ.cat===k?'selected':''}>${l}</option>`).join('')}</select><span class="muted">${p.length} questions</span></div>
+ ${x?`<div class="prompt funcard"><span class="chip">${esc(FCAT[funCat(x[1])])}</span> ${lvB(x[0])}<div class="big">${esc(x[1])}</div>${timerRow(60,sayBtn(x[1]))}
+ <div class="row" style="margin-top:10px"><button class="btn" data-fx="funnext">Next question 🎲</button><button class="btn sm" data-fx="done" data-k="fun">I answered (+5 XP)</button></div></div>`:'<p>No questions for this choice.</p>'}
+ <div class="sec"><a class="btn alt" href="#trivia">🧠 Trivia talk</a> <a class="btn alt" href="#chaos">🌀 Chaos mode</a></div>`}
+
+/* ---------- Trivia talk ---------- */
+let TV={cat:'all',lv:'all',i:null,ans:null};
+const tvPool=()=>FN.trivia.map((t,i)=>({t,i})).filter(x=>(TV.cat==='all'||x.t[0]===TV.cat)&&lvOK(x.t[1],TV.lv));
+function triviaView(){const p=tvPool();if(TV.i==null||!p.some(x=>x.i===TV.i)){TV.i=p.length?pick(p).i:null;TV.ans=null;TV.opts=null}
+ const t=TV.i!=null?FN.trivia[TV.i]:null;if(t&&!TV.opts)TV.opts=shuffle([t[3],...t[4]]);
+ const cats=[...new Set(FN.trivia.map(x=>x[0]))];
+ return `${modeBar('trivia')}<h1>🧠 Trivia talk</h1><p class="muted">Genel kültür sorusu: önce tahmin et ve nedenini İngilizce söyle ("I think it's… because…"), sonra cevabı gör ve konuşma sorusunu cevapla.</p>
+ <div class="row" style="margin-bottom:12px"><label for="tvcat"><b>Category</b></label><select id="tvcat"><option value="all">All (${FN.trivia.length})</option>${cats.map(c=>`<option value="${esc(c)}" ${TV.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>${lvSel('tvlv',TV.lv,'Max level')}<a class="btn sm alt" href="#q-trivia">Trivia quiz (10)</a></div>
+ ${t?`<div class="prompt"><span class="chip" style="background:#1f6f8b;color:#fff">${esc(t[0])}</span> ${lvB(t[1])}<div class="big">${esc(t[2])}</div>
+ <div class="opts">${TV.opts.map((o,k)=>`<button class="opt ${TV.ans!=null?(o===t[3]?'ok':k===TV.ans?'no':''):''}" data-fx="tvans" data-k="${k}" ${TV.ans!=null?'disabled':''}>${esc(o)}</button>`).join('')}</div>
+ ${TV.ans!=null?`<div class="qcard" style="margin-top:10px"><b>${TV.opts[TV.ans]===t[3]?'✅ Correct!':'❌ The answer is:'}</b> ${esc(t[3])}<h3 style="margin:.6em 0 .2em">🗣 Talk more</h3><div class="big" style="font-size:1.2em">${esc(t[5])}</div>${timerRow(60,sayBtn(t[5]))}</div>`:''}
+ <div class="row" style="margin-top:10px"><button class="btn" data-fx="tvnext">Next question</button>${TV.ans!=null?'<button class="btn sm" data-fx="done" data-k="trivia">I talked about it (+5 XP)</button>':''}</div></div>`:'<p>No questions for this choice.</p>'}`}
+
+/* ---------- English facts ---------- */
+function factsView(){return `<a class="crumb" href="#learn">‹ Learn</a><h1>💡 Amazing facts about English</h1><p class="muted">İngilizce hakkında ilginç bilgiler. Oku, dinle, sonra quiz ile kendini dene.</p>
+ <div class="row sec"><a class="btn" href="#q-facts">Quiz: 10 random facts</a><a class="btn alt" href="#q-facts-all">Quiz: all ${FN.facts.length} facts</a></div>
+ <ol class="facts">${FN.facts.map(f=>`<li>${sayBtn(f[0])}<span>${esc(f[0])}</span></li>`).join('')}</ol>`}
+
+/* ---------- Idioms & expressions ---------- */
+const ITY={all:'All',g:'Everyday expressions (günlük ifadeler)',d:'Idioms (deyimler)',a:'Proverbs (atasözleri)'};
+let IDF={t:'all'};
+function idiomsView(){const L=ID.filter(x=>IDF.t==='all'||x[0]===IDF.t);const t=IDF.t;
+ return `<a class="crumb" href="#learn">‹ Learn</a><h1>🇹🇷↔🇬🇧 Idioms & everyday expressions</h1><p class="muted">"Kolay gelsin", "Başınız sağ olsun", "Boş yapma"… İngilizcede ne denir? Kelimesi kelimesine çeviri (literal) çoğu zaman komik olur, doğal karşılığını öğren!</p>
+ <div class="row">${Object.entries(ITY).map(([k,l])=>`<button class="btn sm ${t===k?'':'alt'}" data-fx="idt" data-t="${k}">${l} (${k==='all'?ID.length:ID.filter(x=>x[0]===k).length})</button>`).join('')}</div>
+ <div class="sec qcard"><h2 style="margin-top:0">🎮 Games</h2><div class="row">
+ <a class="btn" href="#q-idm-${t}-tr">Turkish → English</a><a class="btn" href="#q-idm-${t}-en">English → Turkish</a><a class="btn alt" href="#q-idm-${t}-lit">😂 Literal translation game</a><a class="btn alt" href="#q-idm-${t}-sit">What do you say?</a><a class="btn alt" href="#q-idm-${t}-gap">Complete the expression</a></div></div>
+ <div class="idgrid">${L.map(x=>`<div class="card idc"><span class="chip">${x[0]==='g'?'Günlük':x[0]==='d'?'Deyim':'Atasözü'}</span> ${lvB(x[1])}<h3>${esc(x[2])}</h3><p class="en">${sayBtn(x[3].split(' / ')[0])}<b>${esc(x[3])}</b></p><p class="lit">Literal: <i>${esc(x[4])}</i> 😅</p><p class="muted">${esc(x[5])}</p><p class="exm">${sayBtn(x[6])}${esc(x[6])}</p></div>`).join('')}</div>`}
+function idmQ(t,mode){const L=ID.filter(x=>t==='all'||x[0]===t);const out=[];
+ L.forEach(x=>{const others=shuffle(L.filter(y=>y!==x&&y[0]===x[0])).slice(0,2);if(others.length<2)return;const en=s=>s[3].split(' / ')[0];
+  if(mode==='tr'){const o=shuffle([en(x),...others.map(en)]);out.push(['mc',`What is the English for “${x[2]}”?`,o,o.indexOf(en(x)),`${x[2]} = ${x[3]}. ${x[5]}`])}
+  else if(mode==='en'){const o=shuffle([x[2],...others.map(y=>y[2])]);out.push(['mc',`“${x[3]}” – Türkçesi hangisi?`,o,o.indexOf(x[2]),`${x[3]} = ${x[2]}.`])}
+  else if(mode==='lit'){const o=shuffle([x[2],...others.map(y=>y[2])]);out.push(['mc',`😂 A tourist translated a Turkish expression word for word: ${x[4]}. Which Turkish expression was it?`,o,o.indexOf(x[2]),`${x[2]} → natural English: ${x[3]}`])}
+  else if(mode==='sit'){const o=shuffle([en(x),...others.map(en)]);out.push(['mc',`Which fits? ${x[6].replace(new RegExp(en(x).replace(/[.*+?^${}()|[\]\\!]/g,'\\$&'),'i'),'_____')}`,o,o.indexOf(en(x)),`${x[2]} → ${x[3]}`])}
+  else if(mode==='gap'){const w=en(x).replace(/[!.?]/g,'').split(/\s+/).filter(z=>z.length>3);if(!w.length)return;const k=pick(w);out.push(['gap',`${x[2]} → ${en(x).replace(k,'_____')}`,[k],`${x[3]}`])}});
+ return shuffle(out)}
+
+/* ---------- Literature hub ---------- */
+const LIT=LU.filter(u=>u.lit);
+function litView(){const s=scores();return `<a class="crumb" href="#learn">‹ Learn</a><h1>📚 Literature</h1><p class="muted">İngiliz ve Amerikan edebiyatı, Türk edebiyatı (İngilizce anlatmayı öğren) ve aynı temayı iki edebiyatta karşılaştıran Comparative Literature dersleri. Her dersin sonunda quiz var.</p>
+ <div class="grid">${LIT.map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">${esc(u.n)}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} ders ${lvB(lvRange(u.topics.map(t=>t.lv)))}</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div>
+ <div class="sec"><h2>Quizzes</h2><div class="row">${LIT.map(u=>`<a class="btn sm" href="#q-${u.id}">${esc(u.title)}</a>`).join('')}<a class="btn sm alt" href="#q-litmix">Mixed literature quiz</a></div></div>
+ ${LIT.map(u=>`<div class="sec"><h3 style="color:${u.color}">${esc(u.title)}</h3><div class="row">${u.topics.map(t=>`<a class="btn sm alt" href="#t-${t.id}">${esc(t.title)} ${s[t.id]?'· '+s[t.id]+'%':''}</a>`).join('')}</div></div>`).join('')}`}
+const _unit=unit;unit=function(id){let h=_unit(id);const u=LU.find(x=>x.id===id);if(u&&u.lit)h=h.replace('href="#sounds">‹ Sounds & Linguistics','href="#lit">‹ Literature').replace('>Unit '+u.n+': ','>');return h};
+
+/* ---------- quizzes ---------- */
+const _sq2=startQuiz;startQuiz=function(key){let pool=null,title='';
+ if(key==='facts'||key==='facts-all'){const f=key==='facts'?shuffle(FN.facts).slice(0,10):shuffle(FN.facts);pool=f.map(x=>{const o=shuffle([x[2],...x[3]]);return ['mc',x[1],o,o.indexOf(x[2]),x[0]]});title='Amazing facts about English'}
+ else if(key==='trivia'){pool=shuffle(FN.trivia).slice(0,10).map(t=>{const o=shuffle([t[3],...t[4]]);return ['mc',`[${t[0]}] ${t[2]}`,o,o.indexOf(t[3]),'Talk more: '+t[5]]});title='Trivia quiz'}
+ else if(key.startsWith('idm-')){const [,t,m]=key.split('-');pool=idmQ(t,m).slice(0,12);title={tr:'Turkish → English',en:'English → Turkish',lit:'Literal translation game',sit:'What do you say?',gap:'Complete the expression'}[m]+(t!=='all'?' · '+ITY[t].split(' (')[0]:'')}
+ else if(key==='litmix'){pool=shuffle(LIT.flatMap(u=>u.topics.flatMap(t=>t.q))).slice(0,12);title='Mixed literature quiz'}
+ if(!pool)return _sq2(key);pool=applyMode(pool.map(q=>({q,tid:key})));Q={key,title,pool,i:0,res:[],answered:false};return quizView()};
+const _pm=practiceMenu;practiceMenu=function(){return _pm()+`<div class="sec"><h2>Fun & culture quizzes</h2><div class="row"><a class="btn sm" href="#q-facts">💡 Facts about English</a><a class="btn sm" href="#q-trivia">🧠 Trivia</a><a class="btn sm" href="#q-idm-all-tr">🇹🇷→🇬🇧 Expressions</a><a class="btn sm" href="#q-idm-all-lit">😂 Literal translation game</a><a class="btn sm" href="#q-idm-a-tr">Proverbs</a><a class="btn sm" href="#q-litmix">📚 Literature</a></div></div>`};
+
+/* ---------- routing & events ---------- */
+const _rt2=route;route=function(){const h=(location.hash||'').slice(1);let html=null,tab='learn';
+ if(h==='chaos'){html=chaosView();tab='speak'}else if(h==='funq'){html=funView();tab='speak'}else if(h==='trivia'){html=triviaView();tab='speak'}
+ else if(h==='facts')html=factsView();else if(h==='idioms')html=idiomsView();else if(h==='lit')html=litView();
+ if(html===null){const r=_rt2.apply(this,arguments);if(h==='learn'){const row=app.querySelector('a[href="#sounds"]');if(row&&!app.querySelector('a[href="#lit"]'))row.insertAdjacentHTML('afterend','<a class="btn alt" href="#lit">📚 Literature</a><a class="btn alt" href="#idioms">🇹🇷↔🇬🇧 Idioms & expressions</a><a class="btn alt" href="#facts">💡 Facts about English</a>')}return r}
+ stopTimer();app.innerHTML=html;document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));window.scrollTo(0,0);bind();pill()};
+app.addEventListener('change',e=>{const id=e.target.id,v=e.target.value;
+ if(id==='spby'){SP.by=v;route()}else if(id==='chlv'){CH.lv=v;chaosNew();route()}else if(id==='fqlv'){FQ.lv=v;route()}else if(id==='fqcat'){FQ.cat=v;route()}
+ else if(id==='tvcat'){TV.cat=v;TV.i=null;route()}else if(id==='tvlv'){TV.lv=v;TV.i=null;route()}});
+app.addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(!b)return;const f=b.dataset.fx;
+ if(f==='timer'){runTimer(+b.dataset.s);return}
+ if(f==='chnext'){chaosNew();route();return}
+ if(f==='chtw'){CH.cur.tw=pick(FN.twists);route();return}
+ if(f==='funnext'){const p=funPool().filter(x=>x.i!==FQ.i);if(p.length)FQ.i=pick(p).i;route();return}
+ if(f==='tvnext'){const p=tvPool().filter(x=>x.i!==TV.i);TV.i=p.length?pick(p).i:null;TV.ans=null;TV.opts=null;route();return}
+ if(f==='tvans'){if(TV.ans!=null)return;TV.ans=+b.dataset.k;const ok=TV.opts[TV.ans]===FN.trivia[TV.i][3];answerSound(ok);if(ok&&onceToday('trivia',TV.i))addXP(2);route();return}
+ if(f==='idt'){IDF.t=b.dataset.t;route();return}
+ if(f==='done'){b.disabled=true;b.textContent='Nice! +5 XP';addXP(5);notify('Speaking task completed (+5 XP)',1);return}});
+})();
+/* FUNX END */
 Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playFail,playDone,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
 window.addEventListener('hashchange',route);
 loadSong();loadNotif();loadFail();
