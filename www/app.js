@@ -456,6 +456,138 @@ app.addEventListener('change',e=>{
  if(e.target.id==='splv'){SP.lv=e.target.value;route()}
 });
 app.addEventListener('input',e=>{if(e.target.dataset.tn!=null){B.names[+e.target.dataset.tn]=e.target.value;store.set('battle',B)}});
+/* WATCHX START */
+/* Watch & Listen v2: videos play inside the app (YouTube embed with backup videos),
+   listening questions, gap-fills (summary, song lyrics fetched online, pasted transcript),
+   synced karaoke, and "Add a video" for the teacher. Loaded after the main app script. */
+(function(){
+const STOP=new Set('the a an and or but if of to in on at by for with from as is am are was were be been being it its this that these those i you he she we they me him her us them my your his our their not no so do does did have has had will would can could shall should may might must just than then there here what when where who why how all any some very too oh yeah la na ooh ah hey uh'.split(' '));
+const ytId=u=>{const s=String(u||'').trim();const m=s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/)||s.match(/^([\w-]{11})$/);return m?m[1]:null};
+const CL={items:[],trans:{},save:null,saveTrans:null,teacher:false};
+window.SPKW=CL;
+const myItems=()=>store.get('myWatch',[]);
+function allCustom(){return CL.items.concat(myItems())}
+function syncCustom(){for(let i=WT.length-1;i>=0;i--)if(WT[i].custom)WT.splice(i,1);allCustom().forEach(x=>{if(!WT.some(w=>w.id===x.id))WT.push(Object.assign({custom:1,vocab:[],tasks:[],mc:[],speak:[],focus:'Listening',from:''},x))})}
+CL.setClass=(items,trans)=>{CL.items=items||[];CL.trans=trans||{};syncCustom();if((location.hash||'').match(/^#(watch|w-)/))route()};
+syncCustom();
+const vids=w=>{const o=store.get('ytover',{})[w.id];return [...new Set([o,...(w.yt||[])].filter(Boolean))]};
+
+/* ---------- player ---------- */
+let YTP=null,P=null,PW=null,PI=0,KT=null;
+function ytApi(){if(YTP)return YTP;YTP=new Promise(res=>{if(window.YT&&YT.Player)return res(true);const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{prev&&prev();res(true)};const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>res(false);document.head.appendChild(s);setTimeout(()=>res(false),8000)});return YTP}
+function plainFrame(box,id){box.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Video"></iframe>`}
+function nextVideo(){const w=PW;if(!w)return;const L=vids(w);PI++;const st=document.getElementById('ytstate');if(PI>=L.length){PI=L.length;const box=document.getElementById('ytbox');if(box)box.innerHTML=`<div class="ytfail"><p>Bu video burada oynatılamadı.</p><a class="btn" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(w.q||w.title)}">YouTube'da aç</a></div>`;if(st)st.textContent='';return}
+ if(st)st.textContent=`Video ${PI+1} / ${L.length}`;if(P&&P.loadVideoById)P.loadVideoById(L[PI]);else{const box=document.getElementById('ytbox');if(box)plainFrame(box,L[PI])}}
+async function mount(w){PW=w;PI=0;P=null;clearInterval(KT);const box=document.getElementById('ytbox');if(!box)return;const L=vids(w);
+ if(!L.length){box.innerHTML=`<div class="ytfail"><p>Bu etkinlik için henüz video seçilmedi.</p><a class="btn" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(w.q||w.title)}">YouTube'da ara</a></div>`;return}
+ const ok=await ytApi();if(PW!==w||!document.getElementById('ytbox'))return;
+ if(!ok){plainFrame(box,L[0]);return}
+ box.innerHTML='<div id="ytp"></div>';
+ P=new YT.Player('ytp',{videoId:L[0],host:'https://www.youtube-nocookie.com',playerVars:{rel:0,playsinline:1,modestbranding:1},events:{onError:()=>nextVideo()}});
+ KT=setInterval(karaTick,300)}
+
+/* ---------- lyrics (fetched online when the song is opened) ---------- */
+const LY={};
+async function getLyrics(w){const k=w.id;if(LY[k])return LY[k];
+ const pasted=(store.get('wtrans',{})[k])||CL.trans[k];if(pasted)return LY[k]={plain:pasted,src:'pasted'};
+ const artist=w.artist||String(w.from||'').replace(/\s*\(.*\)$/,''),track=w.song||w.title;
+ const tries=[async()=>{const r=await fetch(`https://lrclib.net/api/get?artist_name=${encodeURIComponent(artist)}&track_name=${encodeURIComponent(track)}`);if(!r.ok)throw 0;return r.json()},
+  async()=>{const r=await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(artist+' '+track)}`);const a=await r.json();if(!a||!a[0])throw 0;return a.find(x=>x.syncedLyrics)||a[0]},
+  async()=>{const r=await fetch(`https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(track)}`);const j=await r.json();if(!j.lyrics)throw 0;return {plainLyrics:j.lyrics}}];
+ for(const t of tries){try{const j=await t();if(j&&(j.plainLyrics||j.syncedLyrics)){const sync=parseLRC(j.syncedLyrics||'');return LY[k]={plain:j.plainLyrics||sync.map(x=>x.t).join('\n'),sync,src:'online'}}}catch(e){}}
+ return LY[k]={plain:'',src:'none'}}
+function parseLRC(s){return String(s).split('\n').map(l=>{const m=l.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/);return m?{s:+m[1]*60+ +m[2],t:m[3]}:null}).filter(x=>x&&x.t.trim())}
+
+/* ---------- gap-fill builder ---------- */
+const GAPN={'Pre-A1':9,'A1':8,'A2':7,'B1':6,'B2':5,'C1':4,'C2':4};
+function buildGaps(text,lv){const lines=String(text).split('\n').map(l=>l.trim()).filter(Boolean).slice(0,80);let n=0;const every=GAPN[lv]||6;const ans=[];
+ const html=lines.map(l=>{const parts=l.split(/(\s+)/);let done=false;return parts.map(p=>{const m=p.match(/^([("'¿¡]*)([A-Za-z][A-Za-z'’-]{2,})([^A-Za-z]*)$/);if(!m||done){return esc(p)}const word=m[2],lw=word.toLowerCase().replace(/’/g,"'");if(STOP.has(lw)||lw.length<4){return esc(p)}n++;if(n%every!==0)return esc(p);done=true;ans.push(word);return `${esc(m[1])}<input class="gapw" data-a="${esc(word)}" size="${Math.max(4,word.length)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="missing word">${esc(m[3])}`}).join('')}).map(l=>`<div class="lyl">${l}</div>`).join('');return {html,ans}}
+function bracketGaps(text){const ans=[];const html=esc(text).replace(/\[([^\]]+)\]/g,(_,a)=>{ans.push(a);return `<input class="gapw" data-a="${a}" size="${Math.max(4,a.length)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="missing word">`});return {html,ans}}
+function gapBlock(id,g,title,note){if(!g.ans.length)return '';return `<div class="sec gapbox" data-gid="${id}"><h2>${title}</h2>${note?`<p class="muted">${note}</p>`:''}
+ <div class="row" style="gap:6px;margin-bottom:10px"><button class="btn sm alt" data-gbank>Word bank</button><button class="btn sm" data-gcheck>Check answers</button><button class="btn sm alt" data-gshow>Show answers</button><span class="gres"></span></div>
+ <div class="wbank" hidden>${shuffle(g.ans.slice()).map(a=>`<button class="chip wb" data-wb="${esc(a)}">${esc(a)}</button>`).join(' ')}</div><div class="lyr">${g.html}</div></div>`}
+
+/* ---------- karaoke ---------- */
+function karaTick(){const k=document.getElementById('kara');const ly=PW&&LY[PW.id];if(!k||!P||!P.getCurrentTime||!ly||!ly.sync||!ly.sync.length)return;let t=0;try{t=P.getCurrentTime()}catch(e){return}
+ let i=-1;ly.sync.forEach((x,j)=>{if(x.s<=t+0.2)i=j});const cur=k.dataset.i|0;if(i===cur-1+1&&k.dataset.done)return;k.dataset.i=i;
+ k.innerHTML=[-1,0,1,2].map(d=>{const x=ly.sync[i+d];return x?`<div class="kl ${d===0?'on':''}">${esc(x.t)}</div>`:'<div class="kl">&nbsp;</div>'}).join('')}
+
+/* ---------- views ---------- */
+watchHome=function(){syncCustom();const list=WT.filter(w=>(WF.lv==='all'||w.lv===WF.lv)&&(WF.ty==='all'||w.type===WF.ty));
+ return `<a class="crumb" href="#vocab">‹ Vocabulary</a><div class="row" style="justify-content:space-between"><h1>Watch & Listen</h1><a class="btn" href="#wadd">＋ Add a video</a></div><p class="muted">Videolar uygulamanın içinde oynar. Her videoda: kelimeler, izlerken dinleme soruları, boşluk doldurma, şarkılarda sözlerle boşluk doldurma ve karaoke, speaking.</p>
+ <div class="row" style="margin-bottom:14px"><label for="wflv"><b>Level</b></label><select id="wflv"><option value="all">All levels (${WT.length})</option>${LVS.map(l=>{const n=WT.filter(w=>w.lv===l).length;return n?`<option value="${l}" ${WF.lv===l?'selected':''}>${l} (${n})</option>`:''}).join('')}</select>
+ <label for="wfty"><b>Type</b></label><select id="wfty">${[['all','Videos & songs'],['clip','Videos (cartoons, series, films)'],['song','Songs & karaoke']].map(([k,l])=>`<option value="${k}" ${WF.ty===k?'selected':''}>${l}</option>`).join('')}</select></div>
+ <div class="grid">${list.map(w=>{const v=vids(w)[0];return `<a class="card unit wcard" style="--c:${w.type==='song'?'var(--coral)':'var(--blue)'}" href="#${w.id}">${v?`<img loading="lazy" alt="" src="https://i.ytimg.com/vi/${v}/mqdefault.jpg">`:''}<span class="n">${w.type==='song'?'♪ Song':'▶ Video'} ${lvB(w.lv)}${w.custom?' · ★ Added':''}</span><h3>${esc(w.title)}</h3><p>${esc(w.from)}${w.focus?' · '+esc(w.focus):''}</p><div class="bar"><i style="width:${scores()['w:'+w.id]||0}%"></i></div></a>`}).join('')}</div>`};
+
+watchItem=function(id){syncCustom();const w=WT.find(x=>x.id===id);if(!w)return watchHome();const song=w.type==='song',L=vids(w);
+ const mcs=(w.mc||[]).map((m,k)=>`<div class="lq" data-lq="${k}"><b>${k+1}. ${esc(m[0])}</b><div class="row" style="gap:6px;margin-top:6px">${m[1].map((o,j)=>`<button class="btn sm alt" data-lqo="${j}" data-ok="${j===m[2]?1:0}">${esc(o)}</button>`).join('')}</div></div>`).join('');
+ const sum=w.sum?gapBlock('sum',bracketGaps(w.sum),'Listen and complete','İzlerken boşlukları doldur. Kelime bankasını açabilirsin.'):'';
+ const tr=(!song&&((store.get('wtrans',{})[w.id])||CL.trans[w.id]))?gapBlock('tr',buildGaps((store.get('wtrans',{})[w.id])||CL.trans[w.id],w.lv),'Transcript gap-fill','Videonun metninden otomatik boşluk doldurma.'):'';
+ return `<a class="crumb" href="#watch">‹ Watch & Listen</a><h1>${esc(w.title)} ${lvB(w.lv)}</h1><p class="muted" style="font-size:18px">${song?'♪ Song':'▶ Video'} · ${esc(w.from)}${w.focus?' · Focus: '+esc(w.focus):''}</p>
+ <div class="ytwrap"><div id="ytbox" class="ytbox"></div></div>
+ <div class="row" style="gap:8px;margin:8px 0 4px"><button class="btn sm alt" id="ytnext">Video not playing? Try another ›</button><span id="ytstate" class="muted">${L.length>1?`Video 1 / ${L.length}`:''}</span><button class="btn sm alt" id="ytown">Use my own link</button></div>
+ <div id="ytownbox" hidden class="row" style="gap:6px"><input id="ytownin" placeholder="https://www.youtube.com/watch?v=..." style="flex:1;min-width:220px"><button class="btn sm" id="ytownsave">Save</button>${store.get('ytover',{})[w.id]?'<button class="btn sm alt" id="ytownclr">Reset</button>':''}</div>
+ ${w.vocab&&w.vocab.length?`<div class="sec"><h2>1. Before you ${song?'listen':'watch'}: vocabulary</h2><ul class="ex">${w.vocab.map(v=>`<li>${sayBtn(v[0])}<span><b>${esc(v[0])}</b><span class="tr">${esc(v[1])}</span></span></li>`).join('')}</ul></div>`:''}
+ <div class="sec"><h2>2. While you ${song?'listen':'watch'}</h2>
+  ${w.vocab&&w.vocab.length?`<p><b>Listen for these words.</b> Duyduğun kelimeye dokun:</p><div class="row" style="gap:6px;margin-bottom:10px">${w.vocab.map(v=>`<button class="chip hear" data-hear>${esc(v[0])}</button>`).join('')}</div>`:''}
+  ${mcs?`<p><b>Listening questions</b></p>${mcs}`:''}
+  ${w.tasks&&w.tasks.length?`<ul class="check" style="margin-top:10px">${w.tasks.map(t=>`<li><label><input type="checkbox"> ${esc(t)}</label></li>`).join('')}</ul>`:''}</div>
+ ${sum}${tr}
+ ${song?`<div class="sec" id="lyricsec"><h2>3. Lyrics gap-fill</h2><p class="muted" id="lymsg">Şarkı sözleri yükleniyor…</p><div id="lybox"></div></div>
+  <div class="sec qcard"><h2>Karaoke</h2><p class="muted">Videoyu başlat: sözler müzikle birlikte akar (senkron söz bulunursa). Sınıfı gruplara ayırın; her grup bir kıta söylesin, öğretmen 1–5 yıldızla puanlasın.</p><div id="kara" class="kara"><div class="kl muted">▶ Play the video</div></div></div>`:''}
+ <div class="sec"><details><summary><b>${song?'Paste lyrics yourself':'Paste a transcript'}</b> <span class="muted">(otomatik boşluk doldurma yapar)</span></summary><textarea id="wtra" rows="6" style="width:100%;margin-top:8px" placeholder="${song?'Şarkı sözlerini buraya yapıştır…':'Videonun metnini (altyazı) buraya yapıştır…'}"></textarea><div class="row" style="gap:6px"><button class="btn sm" id="wtrsave" data-w="${w.id}">Make the gap-fill</button>${CL.teacher?`<button class="btn sm alt" id="wtrclass" data-w="${w.id}">Save for my classes</button>`:''}</div></details></div>
+ ${(w.mc||[]).length+(w.vocab||[]).length?`<div class="sec"><h2>${song?'4':'3'}. Check: quiz</h2><a class="btn" href="#q-wq:${w.id}">Start the quiz (${(w.mc||[]).length+(w.vocab||[]).length} questions)</a></div>`:''}
+ <div class="sec"><h2>Speak</h2><ul class="ex">${(w.speak&&w.speak.length?w.speak:[song?'Did you like the song? Why or why not?':'Tell your partner what happened in the video.','What new words did you learn?']).map(s=>`<li>${sayBtn(s)}<span>${esc(s)}</span></li>`).join('')}</ul><p><button class="btn sm" id="wspk" data-w="${w.id}">I talked about it (+10 XP)</button></p></div>
+ ${w.custom&&(!CL.teacher?w._local:1)?`<p><button class="btn sm alt" id="wdel" data-w="${w.id}">Remove this video</button></p>`:''}`};
+
+function addView(){return `<a class="crumb" href="#watch">‹ Watch & Listen</a><h1>Add a video</h1><p class="muted">Herhangi bir YouTube linkini yapıştır; uygulama izleme, dinleme ve boşluk doldurma etkinliklerini hazırlar.${CL.teacher?' Öğretmen olarak eklediğin videoları tüm sınıfların görür.':' Eklediğin video bu cihazda kayıtlı kalır.'}</p>
+ <div class="qcard"><div class="form">
+ <label>YouTube link<input id="wa_url" placeholder="https://www.youtube.com/watch?v=..."></label>
+ <label>Title<input id="wa_title" placeholder="e.g. Friends: The Thanksgiving game"></label>
+ <div class="row" style="gap:10px"><label>Level<select id="wa_lv">${LVS.map(l=>`<option ${l==='B1'?'selected':''}>${l}</option>`).join('')}</select></label><label>Type<select id="wa_ty"><option value="clip">Video</option><option value="song">Song</option></select></label></div>
+ <label>Show / film / singer<input id="wa_from" placeholder="e.g. Friends (sitcom) · or · Adele"></label>
+ <label>Song title (songs only, for the lyrics)<input id="wa_song" placeholder="e.g. Hello"></label>
+ <label>Vocabulary (one per line: word - meaning)<textarea id="wa_voc" rows="4" placeholder="share - paylaşmak"></textarea></label>
+ <label>Summary with gaps (optional; put gap words in [brackets])<textarea id="wa_sum" rows="3" placeholder="Joey [never] shares his [food]."></textarea></label>
+ <label>Listening questions (optional; one per line: question | right answer | wrong | wrong)<textarea id="wa_q" rows="3" placeholder="Who is hungry? | Joey | Ross | Monica"></textarea></label>
+ <label>Transcript or lyrics (optional; for the automatic gap-fill)<textarea id="wa_tr" rows="4"></textarea></label>
+ <div class="row"><button class="btn" id="wa_save">Add the video</button><span id="wa_msg" class="muted"></span></div></div></div>`}
+
+function readForm(){const g=id=>(document.getElementById(id)||{}).value||'';const v=ytId(g('wa_url'));if(!v)return 'Geçerli bir YouTube linki yapıştır.';const title=g('wa_title').trim();if(!title)return 'Bir başlık yaz.';
+ const voc=g('wa_voc').split('\n').map(l=>l.split(/\s+[-–=:]\s+/)).filter(p=>p.length>=2&&p[0].trim()).map(p=>[p[0].trim(),p.slice(1).join(' - ').trim()]).slice(0,30);
+ const mc=g('wa_q').split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(p=>p.length>=3&&p[0]).map(p=>{const o=shuffle(p.slice(1));return [p[0],o,o.indexOf(p[1])]}).slice(0,15);
+ const ty=g('wa_ty');return {id:'w-my-'+Date.now().toString(36),type:ty,lv:g('wa_lv'),title,from:g('wa_from').trim()||(ty==='song'?'Song':'Video'),artist:ty==='song'?g('wa_from').trim():'',song:g('wa_song').trim()||title,yt:[v],vocab:voc,mc,sum:g('wa_sum').trim(),tasks:[],speak:[],focus:'Listening',karaoke:ty==='song',_tr:g('wa_tr').trim()}}
+
+/* ---------- events ---------- */
+async function afterRender(){const h=(location.hash||'').slice(1);
+ if(h==='wadd'){app.innerHTML=addView();return}
+ if(!h.startsWith('w-'))return;const w=WT.find(x=>x.id===h);if(!w)return;mount(w);
+ if(w.type==='song'){const ly=await getLyrics(w);if((location.hash||'').slice(1)!==w.id)return;const msg=document.getElementById('lymsg'),box=document.getElementById('lybox');if(!msg)return;
+  if(!ly.plain){msg.innerHTML='Bu şarkının sözleri otomatik bulunamadı. Aşağıdaki “Paste lyrics yourself” kutusuna sözleri yapıştırırsan boşluk doldurma hazırlanır.';return}
+  const g=buildGaps(ly.plain,w.lv);msg.textContent=ly.src==='pasted'?'Yapıştırılan sözlerden hazırlandı.':'Sözler internetten getirildi (lrclib.net / lyrics.ovh). Dinle ve boşlukları doldur.';box.innerHTML=gapBlock('ly',g,'','').replace('<h2></h2>','')}}
+const _route=route;route=function(){const h=(location.hash||'').slice(1);if(h==='wadd'){app.innerHTML=addView();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t==='vocab'));window.scrollTo(0,0);return}clearInterval(KT);_route.apply(this,arguments);afterRender()};
+app.addEventListener('click',async e=>{const t=e.target;
+ if(t.id==='ytnext'){nextVideo();return}
+ if(t.id==='ytown'){const b=document.getElementById('ytownbox');b.hidden=!b.hidden;return}
+ if(t.id==='ytownsave'){const v=ytId(document.getElementById('ytownin').value);if(!v){notify('Geçerli bir YouTube linki yapıştır.',1);return}const o=store.get('ytover',{});o[PW.id]=v;store.set('ytover',o);route();return}
+ if(t.id==='ytownclr'){const o=store.get('ytover',{});delete o[PW.id];store.set('ytover',o);route();return}
+ if(t.dataset.hear!==undefined){t.classList.toggle('on');return}
+ if(t.dataset.lqo!==undefined){const q=t.closest('.lq');if(q.dataset.done)return;q.dataset.done=1;const ok=t.dataset.ok==='1';answerSound(ok);t.classList.add(ok?'okb':'nob');if(!ok)q.querySelector('[data-ok="1"]').classList.add('okb');
+  const all=[...document.querySelectorAll('.lq')];if(all.every(x=>x.dataset.done)){const n=all.filter(x=>x.querySelector('.okb[data-ok="1"]')&&!x.querySelector('.nob')).length;if(onceToday('wlq',PW.id))addXP(5);notify(`Listening: ${n}/${all.length} (+5 XP)`,1)}return}
+ const gb=t.closest('.gapbox');
+ if(gb&&t.dataset.gbank!==undefined){const b=gb.querySelector('.wbank');b.hidden=!b.hidden;return}
+ if(gb&&t.dataset.wb!==undefined){const inp=gb._last&&gb.contains(gb._last)&&!gb._last.value?gb._last:[...gb.querySelectorAll('.gapw')].find(i=>!i.value);if(inp){inp.value=t.dataset.wb;t.disabled=true;inp.classList.remove('ok','no')}return}
+ if(gb&&(t.dataset.gcheck!==undefined||t.dataset.gshow!==undefined)){const ins=[...gb.querySelectorAll('.gapw')];const norm=s=>s.toLowerCase().replace(/[’']/g,"'").trim();let n=0;ins.forEach(i=>{if(t.dataset.gshow!==undefined&&norm(i.value)!==norm(i.dataset.a))i.value=i.dataset.a;const ok=norm(i.value)===norm(i.dataset.a);i.classList.toggle('ok',ok);i.classList.toggle('no',!ok);if(ok)n++});
+  if(t.dataset.gcheck!==undefined){const pct=Math.round(100*n/Math.max(1,ins.length));gb.querySelector('.gres').textContent=`${n} / ${ins.length} correct (${pct}%)`;answerSound(pct>=50);const s=scores(),k='w:'+PW.id;if(!(s[k]>=pct)){s[k]=pct;store.set('scores',s)}if(pct>=60&&onceToday('wgap',PW.id+gb.dataset.gid)){addXP(10);setTimeout(playDone,300);notify('Gap-fill done: '+pct+'% (+10 XP)',1)}}return}
+ if(t.id==='wtrsave'||t.id==='wtrclass'){const v=document.getElementById('wtra').value.trim();if(!v){notify('Önce metni yapıştır.',1);return}const id=t.dataset.w;if(t.id==='wtrclass'&&CL.saveTrans){try{await CL.saveTrans(id,v);notify('Saved for your classes',1)}catch(err){notify('Could not save: '+err.message,1)}}else{const o=store.get('wtrans',{});o[id]=v;store.set('wtrans',o)}delete LY[id];route();return}
+ if(t.id==='wdel'){const id=t.dataset.w;if(myItems().some(x=>x.id===id))store.set('myWatch',myItems().filter(x=>x.id!==id));else if(CL.save){CL.items=CL.items.filter(x=>x.id!==id);await CL.save(CL.items)}syncCustom();location.hash='#watch';return}
+ if(t.id==='wa_save'){const r=readForm(),m=document.getElementById('wa_msg');if(typeof r==='string'){m.textContent=r;return}const tr=r._tr;delete r._tr;
+  if(CL.teacher&&CL.save){try{CL.items=CL.items.concat([r]);await CL.save(CL.items);if(tr&&CL.saveTrans)await CL.saveTrans(r.id,tr)}catch(err){m.textContent='Could not save: '+err.message;return}}else{r._local=1;store.set('myWatch',myItems().concat([r]));if(tr){const o=store.get('wtrans',{});o[r.id]=tr;store.set('wtrans',o)}}
+  syncCustom();notify('Video added: '+r.title,1);location.hash='#'+r.id;return}});
+app.addEventListener('focusin',e=>{const i=e.target.closest&&e.target.closest('.gapw');if(i){const gb=i.closest('.gapbox');if(gb)gb._last=i}});
+})();
+
+/* WATCHX END */
 Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playFail,playDone,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
 window.addEventListener('hashchange',route);
 loadSong();loadNotif();loadFail();

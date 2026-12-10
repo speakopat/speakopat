@@ -40,7 +40,7 @@ async function boot() {
       try { const s = await fb.getDoc(fb.doc(fb.db, 'users', u.uid)); profile = s.exists() ? s.data() : null } catch (e) { }
       if (profile) unsub.push(fb.onSnapshot(fb.doc(fb.db, 'users', u.uid), s => { profile = s.data() || profile }));
     }
-    badge(); loadExtra(); loadSounds(); A.route();
+    badge(); loadExtra(); loadSounds(); loadWatch(); A.route();
   });
 }
 
@@ -58,6 +58,21 @@ async function loadSounds() {
     } catch (e) { soundsLoaded = false }
   }
   A.store.set('classSnd', seen); await A.loadSounds();
+}
+/* Watch & Listen: videos and transcripts/lyrics the teacher adds for all classes (content/watch_custom, content/watch_trans) */
+let watchLoaded = false;
+async function loadWatch() {
+  const W = window.SPKW; if (!W || watchLoaded || !me || !(isAdmin || profile?.approved)) return; watchLoaded = true;
+  W.teacher = !!isAdmin; let trans = {};
+  if (isAdmin) {
+    W.save = items => fb.setDoc(fb.doc(fb.db, 'content', 'watch_custom'), { items: JSON.parse(JSON.stringify(items)), updatedAt: fb.serverTimestamp() });
+    W.saveTrans = async (id, text) => { trans[id] = String(text).slice(0, 20000); await fb.setDoc(fb.doc(fb.db, 'content', 'watch_trans'), { map: trans, updatedAt: fb.serverTimestamp() }); W.trans = trans };
+  }
+  try {
+    const [a, b] = await Promise.all([fb.getDoc(fb.doc(fb.db, 'content', 'watch_custom')), fb.getDoc(fb.doc(fb.db, 'content', 'watch_trans'))]);
+    trans = b.exists() ? (b.data().map || {}) : {};
+    W.setClass(a.exists() ? (a.data().items || []).filter(x => x && x.id && x.title) : [], trans);
+  } catch (e) { watchLoaded = false }
 }
 let extraLoaded = false;
 async function loadExtra() {
