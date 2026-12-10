@@ -213,24 +213,78 @@ function liveView() {
 }
 function hostView() {
   if (!S.game) {
-    const units = U.filter(u => u.topics.some(t => t.q.some(q => q[0] === 'mc')));
-    return `<a class="crumb" href="#teacher">‹ Teacher</a><h1>Live game</h1><p class="muted">Öğrenciler kendi telefonlarından PIN ile katılır. Birden fazla sınıf seçersen sınıflar birbirine karşı yarışır.</p>
-    <form id="hostf" class="qcard" style="max-width:760px">
-     <label>Questions<br><select id="hsrc"><optgroup label="Game packs">${PK.map(p => `<option value="${p.id}">${esc(p.title)} (${esc(p.cefr || p.lv)})</option>`).join('')}</optgroup><optgroup label="Units">${units.map(u => `<option value="${u.id}">Unit ${u.n}: ${esc(u.title)}</option>`).join('')}</optgroup><optgroup label="Single topics">${units.map(u => u.topics.filter(t => t.q.some(q => q[0] === 'mc')).map(t => `<option value="${t.id}">U${u.n} · ${esc(t.title)} · ${esc(t.lv || '')}</option>`).join('')).join('')}</optgroup></select></label>
-     <div class="row" style="margin-top:10px"><b>Classes</b>${CLS.map(c => `<label><input type="checkbox" name="hc" value="${c.id}" ${c.id === S.tclass ? 'checked' : ''}> ${c.name}</label>`).join('')}</div>
-     <div class="row" style="margin-top:10px"><label>Rounds <select id="hn">${[5, 10, 15].map(n => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label>Seconds <select id="hs">${[15, 20, 30].map(n => `<option ${n === 20 ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
-     <div class="row" style="margin-top:14px"><button class="btn">Create game</button></div></form>`;
+    const K = window.SPK || {}, LU = K.ling || [], V = K.vocab || [], W = K.watch || [], LV = ['Pre-A1', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+    const cb = (v, label, extra) => `<label class="lsrc"><input type="checkbox" name="hsrc" value="${esc(v)}"> ${label}${extra ? ` <span class="muted">${extra}</span>` : ''}</label>`;
+    const grp = (title, inner, open) => `<details class="lgrp" ${open ? 'open' : ''}><summary><b>${title}</b> <button type="button" class="btn sm alt" data-all>all</button></summary><div class="lgrid">${inner}</div></details>`;
+    const unitBlock = u => `<div class="lunit"><b>${esc((u.ling ? '' : 'Unit ') + u.n + ': ' + u.title)}</b>${cb('u:' + u.id, 'Whole unit')}${u.topics.map(t => cb('t:' + t.id, esc(t.title), t.lv || '')).join('')}</div>`;
+    const lit = LU.filter(u => u.lit), exam = LU.filter(u => u.exam), other = LU.filter(u => !u.lit && !u.exam);
+    return `<a class="crumb" href="#teacher">‹ Teacher</a><h1>Live game</h1><p class="muted">Kahoot gibi: konuları, becerileri ve soru tiplerini seç, oyunu kur. Öğrenciler kendi telefonlarından <b>Class → Live game</b> sayfasına PIN girerek katılır. Birden fazla sınıf seçersen sınıflar birbirine karşı yarışır.</p>
+    <form id="hostf" class="qcard" style="max-width:980px">
+     <h2 style="margin-top:0">1. Topics & skills</h2><p class="muted">İstediğin kadar seç; sorular hepsinden karışık gelir.</p>
+     ${grp('🎮 Game packs', PK.map(p => cb('p:' + p.id, esc(p.title), p.cefr || p.lv || '')).join(''), true)}
+     ${grp('📘 Grammar (Excellence units)', U.filter(u => u.topics.some(t => t.q.length)).map(unitBlock).join(''))}
+     ${grp('🔤 Vocabulary', V.map(L => cb('v:' + (L.k || 'c-' + L.lv), esc(L.exam || '') + ' · ' + esc(L.lv || ''), L.sets.reduce((a, s) => a + s.w.length, 0) + ' words')).join(''))}
+     ${grp('🎧 Listening: videos & songs', LV.filter(l => W.some(w => w.lv === l)).map(l => cb('w:' + l, 'Watch & Listen ' + l, W.filter(w => w.lv === l).length + ' videos')).join(''))}
+     ${other.length ? grp('🗣 Sounds, pronunciation & linguistics', other.map(unitBlock).join('')) : ''}
+     ${lit.length ? grp('📚 Literature', lit.map(unitBlock).join('')) : ''}
+     ${exam.length ? grp('🎓 Exams (YDS, YDT, Cambridge, IELTS)', exam.map(unitBlock).join('')) : ''}
+     ${grp('🌍 Culture & fun', cb('x:facts', 'Facts about English') + cb('x:trivia', 'Trivia (general knowledge)') + cb('x:idioms', 'Idioms & expressions TR ↔ EN') + cb('x:literal', '😂 Literal translation game'))}
+     <h2>2. Level</h2><div class="row">${LV.map(l => `<label><input type="checkbox" name="hlv" value="${l}" checked> ${l}</label>`).join('')}</div>
+     <h2>3. Question types</h2><div class="row"><label><input type="checkbox" name="hty" value="mc" checked> Quiz (4 answers)</label><label><input type="checkbox" name="hty" value="tf"> True or false</label><label><input type="checkbox" name="hty" value="type"> Type the answer</label></div>
+     <h2>4. Classes & timing</h2><div class="row"><b>Classes</b>${CLS.map(c => `<label><input type="checkbox" name="hc" value="${c.id}" ${c.id === S.tclass ? 'checked' : ''}> ${c.name}</label>`).join('')}</div>
+     <div class="row" style="margin-top:10px"><label>Rounds <select id="hn">${[5, 10, 15, 20, 30].map(n => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label>Seconds <select id="hs">${[10, 15, 20, 30, 45, 60].map(n => `<option ${n === 20 ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+     <div class="row" style="margin-top:14px"><button class="btn">Create game</button><span id="hmsg" class="muted"></span></div></form>`;
   }
   return `<div id="host"><p class="muted">Loading…</p></div>`;
 }
-const pickPool = src => { const p = PK.find(x => x.id === src); if (p) return p.q.slice(); const tp = A.topicById(src)[1]; if (tp) return tp.q.filter(q => q[0] === 'mc'); const u = U.find(x => x.id === src); const out = []; (u ? [u] : U).forEach(x => x.topics.forEach(t => t.q.forEach(q => { if (q[0] === 'mc') out.push(q) }))); return out };
-
-async function createGame(src, classes, n, secs) {
+/* Build a question pool from the chosen sources. Raw items: ['mc',q,opts,idx,why] or ['gap',q,answers,why]. */
+function rawFrom(src, lvs) {
+  const K = window.SPK || {}, LU = K.ling || [], F = K.fun || {}, out = [], okLv = l => !l || lvs.includes(l);
+  const [k, id] = [src.slice(0, src.indexOf(':')), src.slice(src.indexOf(':') + 1)];
+  const allU = U.concat(LU);
+  if (k === 'p') { const p = PK.find(x => x.id === id); if (p) out.push(...p.q) }
+  else if (k === 'u') { const u = allU.find(x => x.id === id); if (u) u.topics.forEach(t => okLv(t.lv) && out.push(...t.q)) }
+  else if (k === 't') { for (const u of allU) for (const t of u.topics) if (t.id === id) out.push(...t.q) }
+  else if (k === 'v') { const L = (K.vocab || []).find(x => (x.k || 'c-' + x.lv) === id); if (L) { const ws = L.sets.flatMap(s => s.w); ws.forEach(w => { const o = shuffle(ws.filter(x => x[1] !== w[1])).slice(0, 3).map(x => x[1]); const opts = shuffle([w[1], ...o]); out.push(['mc', `What does “${w[0]}” mean?`, opts, opts.indexOf(w[1]), w[2] || '']); out.push(['gap', `${w[1]} = ___ (English)`, [w[0]], w[2] || '']) }) } }
+  else if (k === 'w') { (K.watch || []).filter(w => w.lv === id).forEach(w => { (w.mc || []).forEach(m => out.push(['mc', `[${w.title}] ${m[0]}`, m[1], m[2], ''])); const vs = w.vocab || []; vs.forEach(v => { const o = shuffle(vs.filter(x => x !== v)).slice(0, 3).map(x => x[1]); if (o.length < 2) return; const opts = shuffle([v[1], ...o]); out.push(['mc', `[${w.title}] “${v[0]}” means…`, opts, opts.indexOf(v[1]), '']) }) }) }
+  else if (k === 'x') {
+    if (id === 'facts') (F.facts || []).forEach(f => { const opts = shuffle([f[2], ...f[3]]); out.push(['mc', f[1], opts, opts.indexOf(f[2]), f[0]]) });
+    if (id === 'trivia') (F.trivia || []).filter(t => okLv(t[1])).forEach(t => { const opts = shuffle([t[3], ...t[4]]); out.push(['mc', t[2], opts, opts.indexOf(t[3]), t[5]]) });
+    if (id === 'idioms' || id === 'literal') { const I = (K.idioms || []).filter(x => okLv(x[1])); const en = x => x[3].split(' / ')[0]; I.forEach(x => { const o = shuffle(I.filter(y => y !== x && y[0] === x[0])).slice(0, 3);
+      if (id === 'idioms') { const opts = shuffle([en(x), ...o.map(en)]); out.push(['mc', `English for “${x[2]}”?`, opts, opts.indexOf(en(x)), x[5]]) }
+      else { const opts = shuffle([x[2], ...o.map(y => y[2])]); out.push(['mc', `😂 Word for word: ${x[4]}. Which Turkish expression?`, opts, opts.indexOf(x[2]), 'Natural English: ' + x[3]]) } }) }
+  }
+  return out;
+}
+/* Turn raw items into live questions of the chosen types. */
+function toLive(raw, types, pool) {
+  const gapAns = pool.filter(r => r[0] === 'gap').map(r => r[2][0]);
+  const ty = shuffle(types.slice());
+  for (const t of ty) {
+    if (raw[0] === 'mc') {
+      const right = raw[2][raw[3]];
+      if (t === 'mc') { const wrong = shuffle(raw[2].filter((_, i) => i !== raw[3])).slice(0, 3); const opts = shuffle([right, ...wrong]); return { kind: 'mc', text: raw[1], opts, correct: opts.indexOf(right), why: raw[4] || '' } }
+      if (t === 'tf') { const show = Math.random() < .5 ? right : shuffle(raw[2].filter((_, i) => i !== raw[3]))[0]; return { kind: 'tf', text: raw[1] + ' → ' + show, opts: ['True', 'False'], correct: show === right ? 0 : 1, why: 'Answer: ' + right + (raw[4] ? '. ' + raw[4] : '') } }
+      if (t === 'type' && String(right).split(/\s+/).length <= 3 && right.length <= 24) return { kind: 'type', text: raw[1], opts: [], answers: [right], why: raw[4] || '' };
+    } else if (raw[0] === 'gap') {
+      const right = raw[2][0];
+      if (t === 'type') return { kind: 'type', text: raw[1], opts: [], answers: raw[2], why: raw[3] || '' };
+      const wrong = shuffle([...new Set(gapAns.filter(a => a.toLowerCase() !== right.toLowerCase()))]).slice(0, 3);
+      if (t === 'mc' && wrong.length >= 2) { const opts = shuffle([right, ...wrong]); return { kind: 'mc', text: raw[1], opts, correct: opts.indexOf(right), why: raw[3] || '' } }
+      if (t === 'tf' && wrong.length) { const show = Math.random() < .5 ? right : wrong[0]; return { kind: 'tf', text: raw[1].replace(/_{3,}( _{3,})*/, show.toUpperCase()), opts: ['True', 'False'], correct: show === right ? 0 : 1, why: 'Answer: ' + right } }
+    }
+  }
+  return null;
+}
+const normA = s => String(s || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[.,!?]/g, '').replace(/\s+/g, ' ').trim();
+async function createGame(srcs, classes, n, secs, types, lvs) {
   const pin = String(Math.floor(100000 + Math.random() * 900000));
-  const qs = shuffle(pickPool(src)).slice(0, n);
+  const raw = [...new Map(srcs.flatMap(s => rawFrom(s, lvs)).map(r => [r[1], r])).values()];
+  const qs = []; for (const r of shuffle(raw)) { const q = toLive(r, types, raw); if (q) qs.push(q); if (qs.length >= n) break }
+  if (!qs.length) { notify('Bu seçimden soru çıkmadı. Başka konu ya da soru tipi seç.'); return }
   S.game = { pin, qs, secs, classes };
   await fb.setDoc(fb.doc(fb.db, 'games', pin), { host: me.uid, phase: 'lobby', qi: -1, total: qs.length, classes, secs, q: null, correct: null, endsAt: 0, board: [], classBoard: [], createdAt: fb.serverTimestamp() });
-  store.set('hostgame', { pin, src, n, secs, classes, qs });
+  store.set('hostgame', { pin, n, secs, classes, qs });
   A.route();
 }
 async function hostStep(action) {
@@ -239,18 +293,20 @@ async function hostStep(action) {
     g.qi = (g.qi ?? -1) + 1;
     if (g.qi >= g.qs.length) return hostStep('end');
     const q = g.qs[g.qi];
-    await fb.updateDoc(ref, { phase: 'q', qi: g.qi, q: { text: q[1], opts: q[2] }, correct: null, endsAt: Date.now() + g.secs * 1000 });
+    await fb.updateDoc(ref, { phase: 'q', qi: g.qi, q: { text: q.text, opts: q.opts, kind: q.kind }, correct: null, answers: null, endsAt: Date.now() + g.secs * 1000 });
   } else if (action === 'reveal') {
     const q = g.qs[g.qi];
     const ans = await fb.getDocs(fb.query(fb.collection(ref, 'answers'), fb.where('qi', '==', g.qi)));
     const pl = await fb.getDocs(fb.collection(ref, 'players'));
     const players = {}; pl.forEach(d => players[d.id] = { ...d.data() });
-    const batch = fb.writeBatch(fb.db);
-    ans.forEach(d => { const a = d.data(), p = players[a.uid]; if (!p) return; if (a.a === q[3]) { const pts = 500 + Math.round(500 * Math.max(0, Math.min(1, a.left / g.secs))); p.score = (p.score || 0) + pts; batch.update(fb.doc(ref, 'players', a.uid), { score: p.score }) } });
+    const batch = fb.writeBatch(fb.db); const tally = q.opts.map(() => 0); let nOk = 0, nAns = 0;
+    ans.forEach(d => { const a = d.data(), p = players[a.uid]; if (!p) return; nAns++;
+      const ok = q.kind === 'type' ? q.answers.some(x => normA(x) === normA(a.a)) : a.a === q.correct; if (typeof a.a === 'number' && tally[a.a] != null) tally[a.a]++;
+      if (ok) { nOk++; const pts = 500 + Math.round(500 * Math.max(0, Math.min(1, a.left / g.secs))); p.score = (p.score || 0) + pts; p.streak = (p.streak || 0) + 1; batch.update(fb.doc(ref, 'players', a.uid), { score: p.score, streak: p.streak }) } else if (p.streak) { p.streak = 0; batch.update(fb.doc(ref, 'players', a.uid), { streak: 0 }) } });
     const list = Object.values(players).sort((a, b) => (b.score || 0) - (a.score || 0));
     const byCls = {}; list.forEach(p => { (byCls[p.cls] = byCls[p.cls] || { cls: p.cls, sum: 0, n: 0 }); byCls[p.cls].sum += p.score || 0; byCls[p.cls].n++ });
     const classBoard = Object.values(byCls).map(c => ({ cls: c.cls, avg: Math.round(c.sum / c.n), n: c.n })).sort((a, b) => b.avg - a.avg);
-    batch.update(ref, { phase: 'reveal', correct: q[3], why: q[4], board: list.slice(0, 10).map(p => ({ name: p.name, cls: p.cls, score: p.score || 0 })), classBoard });
+    batch.update(ref, { phase: 'reveal', correct: q.kind === 'type' ? -1 : q.correct, answers: q.kind === 'type' ? q.answers : null, why: q.why || '', tally, nOk, nAns, board: list.slice(0, 10).map(p => ({ name: p.name, cls: p.cls, score: p.score || 0 })), classBoard });
     await batch.commit();
   } else if (action === 'end') {
     await fb.updateDoc(ref, { phase: 'end' }); store.set('hostgame', null);
@@ -260,25 +316,31 @@ function boardList(board, classBoard) {
   return `${classBoard && classBoard.length > 1 ? `<h3>Classes (average points)</h3>${classBoard.map((c, i) => `<div class="row1"><b>${i + 1}. ${esc(clsName(c.cls))}</b><div class="bb" style="--c:var(--coral);width:${Math.max(3, c.avg / Math.max(1, classBoard[0].avg) * 100)}%"></div><span>${c.avg}</span></div>`).join('')}` : ''}
   <h3>Top players</h3>${(board || []).map((p, i) => `<div class="row1"><b>${i + 1}. ${esc(p.name)} <span class="muted">${esc(clsName(p.cls))}</span></b><div class="bb" style="--c:var(--blue);width:${Math.max(3, p.score / Math.max(1, board[0].score) * 100)}%"></div><span>${p.score}</span></div>`).join('') || '<p class="muted">No points yet.</p>'}`;
 }
-const AC = ['#e5383b', '#1f6feb', '#c98a00', '#1f9d55'];
+const AC = ['#e5383b', '#1f6feb', '#c98a00', '#1f9d55'], SH = ['▲', '◆', '●', '■'];
 function renderGame(g, host) {
   const box = el(host ? 'host' : 'play'); if (!box) return;
   const left = Math.max(0, Math.round((g.endsAt - Date.now()) / 1000));
-  if (g.phase === 'lobby') { box.innerHTML = host ? `<h1>PIN: <span style="letter-spacing:.15em">${esc(S.game.pin)}</span></h1><p>Öğrenciler <b>Class → Live game</b> sayfasından bu PIN ile katılır.</p><div class="stat" id="pcount">0 players</div><div id="plist" class="muted"></div><div class="row"><button class="btn" data-host="next">Start</button><button class="btn alt" data-host="end">Cancel</button></div>` : `<div class="qcard"><h2>You're in!</h2><p>Öğretmen başlatınca soru burada görünecek.</p></div>`; return }
-  if (g.phase === 'end') { box.innerHTML = `<h1>Final results</h1>${boardList(g.board, g.classBoard)}${host ? `<div class="row"><button class="btn" data-host="new">New game</button></div>` : ''}`; if (!S.endPlayed) { S.endPlayed = true; (A.playDone || A.playSong)() } return }
-  const q = g.q || { text: '', opts: [] };
-  const qt = esc(q.text).replace('___', '<span style="border-bottom:3px solid var(--coral);padding:0 1.2em"></span>');
+  if (g.phase === 'lobby') { box.innerHTML = host ? `<h1>PIN: <span style="letter-spacing:.15em">${esc(S.game.pin)}</span></h1><p>Öğrenciler <b>Class → Live game</b> sayfasından bu PIN ile katılır. ${S.game.qs.length} soru · ${S.game.secs} saniye.</p><div class="stat" id="pcount">0 players</div><div id="plist" class="muted"></div><div class="row"><button class="btn" data-host="next">Start</button><button class="btn alt" data-host="end">Cancel</button></div>` : `<div class="qcard"><h2>You're in!</h2><p>Öğretmen başlatınca soru burada görünecek.</p></div>`; return }
+  if (g.phase === 'end') { box.innerHTML = `<h1>Final results</h1>${(g.board || []).length ? `<div class="podium">${g.board.slice(0, 3).map((p, i) => `<div class="pod p${i + 1}"><div class="pn">${esc(p.name)}</div><div class="pb">${['🥇', '🥈', '🥉'][i]}<br>${p.score}</div></div>`).join('')}</div>` : ''}${boardList(g.board, g.classBoard)}${host ? `<div class="row"><button class="btn" data-host="new">New game</button></div>` : ''}`; if (!S.endPlayed) { S.endPlayed = true; (A.playDone || A.playSong)() } return }
+  const q = g.q || { text: '', opts: [], kind: 'mc' }, kind = q.kind || 'mc';
+  const qt = esc(q.text).replace(/_{3,}( _{3,})*/, '<span style="border-bottom:3px solid var(--coral);padding:0 1.2em"></span>').replace(/\[\[say:([^\]]+)\]\]/g, (_, w) => A.sayBtn(w));
   const mine = S.myAns && S.myAns.qi === g.qi ? S.myAns.a : null;
-  const tiles = q.opts.map((o, k) => {
+  const tiles = kind === 'type' ? '' : q.opts.map((o, k) => {
     const cls = g.phase === 'reveal' ? (k === g.correct ? 'win' : 'dim') : (mine === k ? 'win' : '');
-    return host ? `<div class="tile ${cls}" style="background:${AC[k]}"><b>${'ABCD'[k]}</b>${esc(o)}</div>` : `<button class="tile ${cls}" style="background:${AC[k]};text-align:left" data-ans="${k}" ${g.phase !== 'q' || mine != null || left <= 0 ? 'disabled' : ''}><b>${'ABCD'[k]}</b>${esc(o)}</button>`
+    const col = kind === 'tf' ? (k ? '#e5383b' : '#1f6feb') : AC[k];
+    const cnt = host && g.phase === 'reveal' && g.tally ? ` <span class="tcount">${g.tally[k] || 0}</span>` : '';
+    return host ? `<div class="tile ${cls}" style="background:${col}"><b>${kind === 'tf' ? (k ? '✗' : '✓') : SH[k]}</b>${esc(o)}${cnt}</div>` : `<button class="tile ${cls}" style="background:${col};text-align:left" data-ans="${k}" ${g.phase !== 'q' || mine != null || left <= 0 ? 'disabled' : ''}><b>${kind === 'tf' ? (k ? '✗' : '✓') : SH[k]}</b>${esc(o)}</button>`
   }).join('');
-  box.innerHTML = `<span class="chip">Question ${g.qi + 1} of ${g.total}</span><div class="qtext" style="font-size:clamp(22px,4vw,40px)">${qt}</div>
+  const typeBox = kind !== 'type' ? '' : host ? (g.phase === 'reveal' ? `<div class="tile win" style="background:#1f9d55">✓ ${esc((g.answers || []).join(' / '))}</div>` : `<p class="muted">Öğrenciler cevabı telefonlarına yazıyor…</p>`)
+    : g.phase === 'q' && mine == null && left > 0 ? `<form id="typef" class="row"><input class="namein" id="typein" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer" style="font-size:22px"><button class="btn">Send</button></form>` : g.phase === 'reveal' ? `<div class="tile win" style="background:#1f9d55">✓ ${esc((g.answers || []).join(' / '))}</div>` : '';
+  const myOk = kind === 'type' ? (g.answers || []).some(x => normA(x) === normA(mine)) : mine === g.correct;
+  box.innerHTML = `<span class="chip">Question ${g.qi + 1} of ${g.total} · ${kind === 'tf' ? 'True or false' : kind === 'type' ? 'Type the answer' : 'Quiz'}</span><div class="qtext" style="font-size:clamp(22px,4vw,40px)">${qt}</div>
    ${g.phase === 'q' ? `<div class="row"><span class="timer" data-ends="${g.endsAt}">${left}</span>${host ? `<span class="muted" id="acount"></span>` : mine != null ? '<b>Answer sent!</b>' : ''}</div>` : ''}
-   <div class="tiles" style="margin-top:12px">${tiles}</div>
-   ${g.phase === 'reveal' ? `${!host ? `<div class="fb ${mine === g.correct ? 'ok' : 'no'}">${mine === g.correct ? 'Correct!' : 'Not this time.'} ${esc(g.why || '')}</div>` : `<div class="fb ok">${esc(g.why || '')}</div>`}<div class="sec board">${boardList(g.board, g.classBoard)}</div>` : ''}
+   <div class="tiles" style="margin-top:12px">${tiles}</div>${typeBox}
+   ${g.phase === 'reveal' ? `${!host ? `<div class="fb ${myOk ? 'ok' : 'no'}">${myOk ? 'Correct!' : mine == null ? 'No answer.' : 'Not this time.'} ${esc(g.why || '')}</div>` : `<div class="fb ok">${g.nAns != null ? `<b>${g.nOk}/${g.nAns} correct.</b> ` : ''}${esc(g.why || '')}</div>`}<div class="sec board">${boardList(g.board, g.classBoard)}</div>` : ''}
    ${host ? `<div class="row" style="margin-top:14px">${g.phase === 'q' ? `<button class="btn" data-host="reveal">Reveal answer</button>` : `<button class="btn" data-host="next">${g.qi + 1 < g.total ? 'Next question' : 'Final results'}</button>`}<button class="btn alt" data-host="end">End game</button></div>` : ''}`;
-  if (g.phase === 'reveal' && !host && S.notedQi !== g.qi) { S.notedQi = g.qi; if (mine === g.correct) A.playNotif(); else if (A.playFail) A.playFail() }
+  if (!host) { const tf = el('typef'); if (tf) { el('typein').focus(); tf.onsubmit = e => { e.preventDefault(); const v = el('typein').value.trim(); if (v) S.sendAns && S.sendAns(v) } } }
+  if (g.phase === 'reveal' && !host && S.notedQi !== g.qi) { S.notedQi = g.qi; if (myOk) A.playNotif(); else if (A.playFail) A.playFail() }
 }
 setInterval(() => { document.querySelectorAll('[data-ends]').forEach(t => { const l = Math.max(0, Math.round((+t.dataset.ends - Date.now()) / 1000)); t.textContent = l > 0 ? l : "Time's up!" }) }, 500);
 
@@ -416,7 +478,8 @@ function bindTeacher() {
 function bindLive() {
   if (isAdmin) {
     const saved = store.get('hostgame', null); if (!S.game && saved) S.game = { ...saved, qi: undefined };
-    const hf = el('hostf'); if (hf) hf.onsubmit = e => { e.preventDefault(); const classes = [...document.querySelectorAll('[name=hc]:checked')].map(x => x.value); if (!classes.length) return notify('Pick at least one class'); createGame(el('hsrc').value, classes, +el('hn').value, +el('hs').value) };
+    const hf = el('hostf'); if (hf) { hf.onclick = e => { const b = e.target.closest('[data-all]'); if (!b) return; e.preventDefault(); const boxes = [...b.closest('details').querySelectorAll('input[type=checkbox]')]; const on = boxes.some(x => !x.checked); boxes.forEach(x => x.checked = on); b.closest('details').open = true };
+      hf.onsubmit = e => { e.preventDefault(); const pick = n => [...document.querySelectorAll(`[name=${n}]:checked`)].map(x => x.value); const classes = pick('hc'), srcs = pick('hsrc'), types = pick('hty'), lvs = pick('hlv'); if (!srcs.length) return notify('En az bir konu seç'); if (!types.length) return notify('En az bir soru tipi seç'); if (!lvs.length) return notify('En az bir seviye seç'); if (!classes.length) return notify('Pick at least one class'); createGame(srcs, classes, +el('hn').value, +el('hs').value, types, lvs) } }
     if (!S.game) return;
     const ref = fb.doc(fb.db, 'games', S.game.pin);
     unsub.push(fb.onSnapshot(ref, s => { const g = s.data(); if (!g) return; S.game.qi = g.qi; renderGame(g, true) }));
@@ -431,8 +494,9 @@ function bindLive() {
   if (!S.pin) return;
   const ref = fb.doc(fb.db, 'games', S.pin);
   unsub.push(fb.onSnapshot(ref, s => { const g = s.data(); if (!g) return; if (g.phase === 'q' && (!S.myAns || S.myAns.qi !== g.qi)) S.myAns = { qi: g.qi, a: null }; renderGame(g, false); S.cur = g }));
-  el('play').onclick = async e => { const b = e.target.closest('[data-ans]'); if (!b || !S.cur || S.cur.phase !== 'q') return; const a = +b.dataset.ans; S.myAns = { qi: S.cur.qi, a }; renderGame(S.cur, false);
+  S.sendAns = async a => { if (!S.cur || S.cur.phase !== 'q' || (S.myAns && S.myAns.qi === S.cur.qi && S.myAns.a != null)) return; S.myAns = { qi: S.cur.qi, a }; renderGame(S.cur, false);
     try { await fb.setDoc(fb.doc(ref, 'answers', me.uid + '_' + S.cur.qi), { uid: me.uid, qi: S.cur.qi, a, left: Math.max(0, (S.cur.endsAt - Date.now()) / 1000) }) } catch (err) { notify('Answer not sent') } };
+  el('play').onclick = e => { const b = e.target.closest('[data-ans]'); if (!b) return; S.sendAns(+b.dataset.ans) };
 }
 
 
@@ -492,13 +556,13 @@ function bindMedia(id) {
 function renderActivity(m) {
   const box = el('mact'); if (!box) return;
   const qs = (m.qs || []).map(q => ({ q: q.q, right: q.o[0], opts: shuffle(q.o) }));
-  const gapHtml = esc(m.gap || '').replace(/\[([^\]]{1,30})\]/g, (_, w) => `<input class="gapin" data-gap="${esc(w.toLowerCase())}" style="display:inline-block;width:${Math.max(4, w.length + 2)}ch;padding:4px 6px;font-size:16px" autocomplete="off" aria-label="gap">`).replace(/\n/g, '<br>');
+  const gapHtml = esc(m.gap || '').replace(/\[([^\]]{1,30})\]/g, (_, w) => `<input class="gapin gapw" data-a="${esc(w)}" data-gap="${esc(w.toLowerCase())}" style="display:inline-block;width:${Math.max(4, w.length + 2)}ch;padding:4px 6px;font-size:16px" autocomplete="off" aria-label="gap">`).replace(/\n/g, '<br>');
   box.innerHTML = `<a class="crumb" href="#media">‹ Videos & songs</a><span class="chip">${m.type === 'song' ? 'Song' : 'Clip'} · ${esc(m.level)}</span><h1 style="margin-top:6px">${esc(m.title)}</h1>
    ${isAdmin ? `<p><a class="btn sm alt" href="#media-edit-${esc(m.id)}">Edit</a></p>` : ''}
    ${(m.vocab || []).length ? `<div class="sec"><h2>1. Before you ${m.type === 'song' ? 'listen' : 'watch'}: vocabulary</h2><ul class="ex">${m.vocab.map(v => `<li>${A.sayBtn(v[0])}<span><b>${esc(v[0])}</b><span class="tr">${esc(v[1])}</span></span></li>`).join('')}</ul></div>` : ''}
    <div class="sec"><h2>2. ${m.type === 'song' ? 'Listen' : 'Watch'}</h2>${embed(m.vid)}<p class="muted" style="margin-top:6px">Video YouTube'dan oynatılıyor. Açılmazsa <a href="https://www.youtube.com/watch?v=${encodeURIComponent(m.vid)}" target="_blank" rel="noopener">YouTube'da aç</a>.</p></div>
    ${qs.length ? `<div class="sec"><h2>3. Questions</h2><div id="mq" class="opts">${qs.map((q, i) => `<div class="qcard"><b>${i + 1}. ${esc(q.q)}</b><div class="opts" style="margin-top:8px">${q.opts.map(o => `<button class="opt" data-mq="${i}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`).join('')}</div></div>` : ''}
-   ${m.gap ? `<div class="sec"><h2>${qs.length ? '4' : '3'}. Fill the gaps</h2><div class="qcard" style="line-height:2.4;font-size:18px">${gapHtml}</div><div class="row" style="margin-top:10px"><button class="btn" id="gapcheck">Check</button><span id="gapres" class="muted"></span></div></div>` : ''}
+   ${m.gap ? `<div class="sec"><h2>${qs.length ? '4' : '3'}. Fill the gaps</h2><div class="gapbox"><div class="wbank"><span class="muted" style="font-size:.85em">Drag or tap ·</span> ${shuffle([...String(m.gap).matchAll(/\[([^\]]{1,30})\]/g)].map(x => x[1])).map(a => `<button class="chip wb" data-wb="${esc(a)}">${esc(a)}</button>`).join(' ')}</div><div class="qcard" style="line-height:2.4;font-size:18px">${gapHtml}</div></div><div class="row" style="margin-top:10px"><button class="btn" id="gapcheck">Check</button><span id="gapres" class="muted"></span></div></div>` : ''}
    ${m.type === 'song' ? `<div class="sec"><h2>Karaoke</h2><p class="muted">Videoyu tam ekran aç, sınıfça ya da gruplar halinde söyleyin. Öğretmen her grubu 1-5 yıldızla puanlar.</p><div class="row"><button class="btn" id="karaoke">Start karaoke (+10 XP)</button></div></div>` : ''}
    ${(m.speak || []).length ? `<div class="sec"><h2>Speak</h2><ul class="ex">${m.speak.map(s => `<li>${A.sayBtn(s)}<span>${esc(s)}</span></li>`).join('')}</ul></div>` : ''}`;
   let done = 0;

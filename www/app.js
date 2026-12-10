@@ -505,7 +505,7 @@ function buildGaps(text,lv){const lines=String(text).split('\n').map(l=>l.trim()
 function bracketGaps(text){const ans=[];const html=esc(text).replace(/\[([^\]]+)\]/g,(_,a)=>{ans.push(a);return `<input class="gapw" data-a="${a}" size="${Math.max(4,a.length)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="missing word">`});return {html,ans}}
 function gapBlock(id,g,title,note){if(!g.ans.length)return '';return `<div class="sec gapbox" data-gid="${id}"><h2>${title}</h2>${note?`<p class="muted">${note}</p>`:''}
  <div class="row" style="gap:6px;margin-bottom:10px"><button class="btn sm alt" data-gbank>Word bank</button><button class="btn sm" data-gcheck>Check answers</button><button class="btn sm alt" data-gshow>Show answers</button><span class="gres"></span></div>
- <div class="wbank" hidden>${shuffle(g.ans.slice()).map(a=>`<button class="chip wb" data-wb="${esc(a)}">${esc(a)}</button>`).join(' ')}</div><div class="lyr">${g.html}</div></div>`}
+ <div class="wbank" ${qmode()==='mc'?'':'hidden'}><span class="muted" style="font-size:.85em">Sürükle-bırak ya da dokun · Drag or tap ·</span> ${shuffle(g.ans.slice()).map(a=>`<button class="chip wb" data-wb="${esc(a)}">${esc(a)}</button>`).join(' ')}</div><div class="lyr">${g.html}</div></div>`}
 
 /* ---------- karaoke ---------- */
 function karaTick(){const k=document.getElementById('kara');const ly=PW&&LY[PW.id];if(!k||!P||!P.getCurrentTime||!ly||!ly.sync||!ly.sync.length)return;let t=0;try{t=P.getCurrentTime()}catch(e){return}
@@ -521,7 +521,7 @@ watchHome=function(){syncCustom();const list=WT.filter(w=>(WF.lv==='all'||w.lv==
 
 watchItem=function(id){syncCustom();const w=WT.find(x=>x.id===id);if(!w)return watchHome();const song=w.type==='song',L=vids(w);
  const mcs=(w.mc||[]).map((m,k)=>`<div class="lq" data-lq="${k}"><b>${k+1}. ${esc(m[0])}</b><div class="row" style="gap:6px;margin-top:6px">${m[1].map((o,j)=>`<button class="btn sm alt" data-lqo="${j}" data-ok="${j===m[2]?1:0}">${esc(o)}</button>`).join('')}</div></div>`).join('');
- const sum=w.sum?gapBlock('sum',bracketGaps(w.sum),'Listen and complete','İzlerken boşlukları doldur. Kelime bankasını açabilirsin.'):'';
+ const sum=w.sum?gapBlock('sum',bracketGaps(w.sum),'Listen and complete','İzlerken boşlukları doldur. Kelime bankasını aç: kelimeleri boşluğa sürükleyebilir ya da dokunabilirsin (akıllı tahta için ideal).'):'';
  const tr=(!song&&((store.get('wtrans',{})[w.id])||CL.trans[w.id]))?gapBlock('tr',buildGaps((store.get('wtrans',{})[w.id])||CL.trans[w.id],w.lv),'Transcript gap-fill','Videonun metninden otomatik boşluk doldurma.'):'';
  return `<a class="crumb" href="#watch">‹ Watch & Listen</a><h1>${esc(w.title)} ${lvB(w.lv)}</h1><p class="muted" style="font-size:18px">${song?'♪ Song':'▶ Video'} · ${esc(w.from)}${w.focus?' · Focus: '+esc(w.focus):''}</p>
  <div class="ytwrap"><div id="ytbox" class="ytbox"></div></div>
@@ -586,7 +586,6 @@ app.addEventListener('click',async e=>{const t=e.target;
   syncCustom();notify('Video added: '+r.title,1);location.hash='#'+r.id;return}});
 app.addEventListener('focusin',e=>{const i=e.target.closest&&e.target.closest('.gapw');if(i){const gb=i.closest('.gapbox');if(gb)gb._last=i}});
 })();
-
 /* WATCHX END */
 /* LINGX START */
 /* Sounds, Pronunciation & Linguistics: IPA chart (45 sounds), sound pages, microphone pronunciation lab
@@ -813,6 +812,37 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(!b)ret
  if(f==='done'){b.disabled=true;b.textContent='Nice! +5 XP';addXP(5);notify('Speaking task completed (+5 XP)',1);return}});
 })();
 /* FUNX END */
+/* DRAGX START */
+/* Drag & drop for smartboards and touch screens: drag word-bank chips into gaps, drag answer options onto the question.
+   Works with mouse, pen and finger (pointer events). Tap still works too. */
+(function(){
+let D=null,justDragged=0;
+const SRC='[data-wb],.quiz .opt:not([disabled]),.lq [data-lqo]:not([disabled]),.dz-opt';
+const css=document.createElement('style');css.textContent=`.drag-ghost{position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-50%) scale(1.08);box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:.95}
+.drop-hot{outline:3px dashed var(--coral,#ff5a5f)!important;outline-offset:3px;background:rgba(255,210,63,.25)!important}
+[data-wb],.quiz .opt,.lq [data-lqo]{touch-action:none;cursor:grab}.gapw.filled,.gapin.filled{background:#fff8dc}`;document.head.appendChild(css);
+const targetAt=(x,y,src)=>{const el=document.elementFromPoint(x,y);if(!el)return null;
+ if(src.matches('[data-wb]'))return el.closest('.gapw,.gapin,#gapin');
+ if(src.matches('.quiz .opt'))return el.closest('.qtext,.qcard');
+ if(src.matches('.lq [data-lqo]'))return el.closest('.lq')===src.closest('.lq')?el.closest('.lq'):null;
+ return null};
+document.addEventListener('pointerdown',e=>{const s=e.target.closest(SRC);if(!s||e.button>0)return;D={s,x:e.clientX,y:e.clientY,g:null,t:null,id:e.pointerId}},true);
+document.addEventListener('pointermove',e=>{if(!D||e.pointerId!==D.id)return;
+ if(!D.g){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<8)return;D.g=D.s.cloneNode(true);D.g.classList.add('drag-ghost');D.g.style.width=D.s.offsetWidth+'px';document.body.appendChild(D.g);try{D.s.setPointerCapture(e.pointerId)}catch(_){}}
+ e.preventDefault();D.g.style.left=e.clientX+'px';D.g.style.top=e.clientY+'px';
+ const t=targetAt(e.clientX,e.clientY,D.s);if(t!==D.t){if(D.t)D.t.classList.remove('drop-hot');D.t=t;if(t)t.classList.add('drop-hot')}},{passive:false});
+function end(e){if(!D||e.pointerId!==D.id)return;const d=D;D=null;if(!d.g)return;d.g.remove();if(d.t)d.t.classList.remove('drop-hot');justDragged=Date.now();
+ const t=d.t;if(!t)return;
+ if(d.s.matches('[data-wb]')){const box=d.s.closest('.gapbox,.qcard,.sec')||document;
+  if(t.dataset.from){const old=[...box.querySelectorAll('[data-wb]')].find(c=>c.dataset.wb===t.dataset.from&&c.disabled);if(old)old.disabled=false}
+  t.value=d.s.dataset.wb;t.dataset.from=d.s.dataset.wb;t.classList.add('filled');t.classList.remove('ok','no');t.style.borderColor='';d.s.disabled=true;t.dispatchEvent(new Event('input',{bubbles:true}));return}
+ d.s.click()}
+document.addEventListener('pointerup',end,true);document.addEventListener('pointercancel',e=>{if(D&&D.g){D.g.remove();if(D.t)D.t.classList.remove('drop-hot')}D=null},true);
+document.addEventListener('click',e=>{if(Date.now()-justDragged<350&&e.target.closest(SRC)&&e.isTrusted){e.stopPropagation();e.preventDefault()}},true);
+// double-tap a filled gap to empty it and give the word back to the bank
+document.addEventListener('dblclick',e=>{const i=e.target.closest('.gapw,.gapin');if(!i||!i.dataset.from)return;const box=i.closest('.gapbox,.qcard,.sec')||document;const c=[...box.querySelectorAll('[data-wb]')].find(c=>c.dataset.wb===i.dataset.from&&c.disabled);if(c)c.disabled=false;i.value='';delete i.dataset.from;i.classList.remove('filled','ok','no')});
+})();
+/* DRAGX END */
 Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playFail,playDone,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
 window.addEventListener('hashchange',route);
 loadSong();loadNotif();loadFail();
