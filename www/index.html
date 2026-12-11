@@ -132,6 +132,8 @@ body.big .prompt .big{font-size:clamp(28px,5vw,52px)}body.big .timer{font-size:6
 
 
 
+
+
 /* FUNX CSS */
 .modebar .btn{font-size:.95em}.prompt.chaos{border:3px dashed #7b2d8e}.twist{font-size:1.15em;background:#fff3c4;color:#1d1b4b;padding:8px 12px;border-radius:12px;display:inline-block}
 .idgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:14px}.idc h3{margin:.3em 0}.idc .en{display:flex;gap:6px;align-items:center;margin:.2em 0}.idc .lit{margin:.2em 0}.idc .exm{display:flex;gap:6px;align-items:flex-start;font-style:italic;margin:.3em 0 0}
@@ -139,6 +141,7 @@ body.big .prompt .big{font-size:clamp(28px,5vw,52px)}body.big .timer{font-size:6
 .tcount{float:right;background:rgba(0,0,0,.25);border-radius:999px;padding:0 10px}.podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:10px 0 20px}.pod{text-align:center;width:120px}.pod .pb{background:var(--coral);color:#fff;border-radius:12px 12px 0 0;font-weight:800;padding:8px}.pod.p1 .pb{height:150px;background:#e0a800}.pod.p2 .pb{height:110px;background:#9aa4b2}.pod.p3 .pb{height:80px;background:#c0763a}.pod .pn{font-weight:800}
 .psg{font-size:1.02rem;font-weight:400;line-height:1.6;background:var(--card,#fff);border-left:5px solid #c0392b;border-radius:10px;padding:12px 16px;margin:6px 0 12px;white-space:pre-line;max-height:46vh;overflow:auto}
 .quiz .qtext{white-space:pre-line}
+.langsw{margin-left:8px;border:2px solid #1d1b4b;background:#fff;border-radius:999px;padding:4px 10px;font-weight:800;cursor:pointer;font-size:.9rem}
 ol.facts li{display:flex;gap:8px;align-items:flex-start;margin:8px 0}.funcard .big,.chaos .big{font-size:1.6em}
 </style>
 </head>
@@ -161,8 +164,7 @@ ol.facts li{display:flex;gap:8px;align-items:flex-start;margin:8px 0}.funcard .b
 <symbol id="spk" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
 </defs></svg>
 <main id="app"><p>Speakopat English is loading…</p></main>
-<script src="data.js"></script>
-<script src="packs.js"></script>
+<script>window.SPKLANG=(function(){try{return localStorage.getItem("spk.lang")==="\"it\""?"it":"en"}catch(e){return "en"}})();document.write(SPKLANG==="it"?'<script src="data-it.js"><\/script>':'<script src="data.js"><\/script><script src="packs.js"><\/script>')</script>
 <script src="app.js"></script>
 <script type="module" src="cloud.js"></script>
 </body>

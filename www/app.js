@@ -9,7 +9,7 @@ const scores=()=>store.get('scores',{});
 const topicById=id=>{for(const u of U.concat(LU))for(const t of u.topics)if(t.id===id)return [u,t];return [];};
 const unitPct=u=>{const s=scores();const d=u.topics.map(t=>s[t.id]||0);return Math.round(d.reduce((a,b)=>a+b,0)/u.topics.length)};
 const sayBtn=t=>`<button class="say" data-say="${esc(t)}" aria-label="Listen"><svg><use href="#spk"/></svg></button>`;
-function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=.92;speechSynthesis.speak(u)}catch(e){}}
+function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=window.SPKLANG==='it'?'it-IT':'en-GB';u.rate=.92;speechSynthesis.speak(u)}catch(e){}}
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 let timerId=null;
 function stopTimer(){if(timerId){clearInterval(timerId);timerId=null}}
@@ -596,7 +596,7 @@ const SYM=['tʃ','dʒ','eɪ','aɪ','ɔɪ','aʊ','əʊ','ɪə','eə','ʊə','iː'
 const toks=ipa=>{const s=String(ipa).replace(/[\/ˈˌ]/g,'');const out=[];let i=0;while(i<s.length){const two=s.slice(i,i+2);if(SYM.includes(two)){out.push(two);i+=2}else{if(s[i]!=='ː')out.push(s[i]);i++}}return out};
 const hasS=(ipa,sym)=>toks(ipa).includes(sym);
 const snd=n=>SNDS.find(x=>x.n===+n);
-const KIND={c:'Consonants (24)',v:'Vowels (13)',d:'Diphthongs (8)'};
+const KIND=(()=>{const n=k=>(PH.sounds||[]).filter(x=>x.k===k).length;return window.SPKLANG==='it'?{c:`Consonanti (${n('c')})`,v:`Vocali (${n('v')})`,d:`Suoni speciali: gl, gn, sc, doppie (${n('d')})`}:{c:`Consonants (${n('c')})`,v:`Vowels (${n('v')})`,d:`Diphthongs (${n('d')})`}})();
 
 /* ---------- speech recognition & scoring ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -812,6 +812,20 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(!b)ret
  if(f==='done'){b.disabled=true;b.textContent='Nice! +5 XP';addXP(5);notify('Speaking task completed (+5 XP)',1);return}});
 })();
 /* FUNX END */
+/* LANGX START */
+/* Language switch: English / Italiano. Italian content lives in data-it.js (same SPK shape). */
+const LANG=window.SPKLANG||'en',IT=LANG==='it';
+function setLang(l){store.set('lang',l);location.hash='#home';location.reload()}
+{const hd=document.querySelector('header')||document.querySelector('.brand')&&document.querySelector('.brand').parentElement;const br=document.querySelector('.brand');
+ if(br){if(IT){const sp=br.querySelector('span');if(sp)sp.textContent='Italiano';br.setAttribute('aria-label','Speakopat Italiano home');document.title='Speakopat Italiano'}
+  br.insertAdjacentHTML('afterend',`<button id="langsw" class="langsw" title="${IT?'Switch to English':'Passa all\'italiano'}" aria-label="Change language">${IT?'🇬🇧 EN':'🇮🇹 IT'}</button>`);
+  document.getElementById('langsw').addEventListener('click',()=>setLang(IT?'en':'it'))}}
+const LXR=[[/Learn English with Speakopat/g,'Impara l\'italiano con Speakopat'],[/Grade 11 grammar in 12 units/g,'Italian grammar in 11 units (A1–C2)'],[/Excellence Grade 11 kitabındaki 12 ünite/g,'A1\'den C2\'ye 11 İtalyanca gramer ünitesi'],[/, Cambridge sınav seviyelerine göre: Starters, Movers, Flyers, Key \(KET\), Preliminary \(PET\), First \(FCE\), Advanced \(CAE\), Proficiency \(CPE\)\./g,', seviyelere göre (CILS / CELI A1–C2).'],[/\("I think it's… because…"\)/g,'("Secondo me è… perché…")'],[/İngilizcenin 45 sesi \(Ozan hocanın IPA tablosu\)/g,'İtalyancanın sesleri (ünlüler, ünsüzler, gl, gn, sc, çift ünsüzler)'],[/İngiliz ve Amerikan edebiyatı, Türk edebiyatı \(İngilizce anlatmayı öğren\)/g,'İtalyan edebiyatı (Dante\'den Calvino\'ya)'],[/🇹🇷↔🇬🇧/g,'🇹🇷↔🇮🇹'],[/YDS, YDT \(YKS Dil\), Cambridge ve IELTS/g,'CILS, CELI, PLIDA ve YDS İtalyanca'],[/Exams: YDS · YDT · Cambridge · IELTS/g,'Esami: CILS · CELI · PLIDA · YDS'],[/İngilizcede/g,'İtalyancada'],[/İngilizcenin/g,'İtalyancanın'],[/İngilizceyi/g,'İtalyancayı'],[/Speakopat English/g,'Speakopat Italiano'],[/Cambridge vocabulary/g,'Vocabulary by level'],[/Vocabulary practice: Cambridge/g,'Vocabulary practice'],[/Grammar \(Excellence units\)/g,'Grammar units'],[/Excellence Grade 11/g,'Speakopat Italiano'],[/English/g,'Italian'],[/İngilizce/g,'İtalyanca'],[/İngiliz/g,'İtalyan'],[/Pre-A1'den C2'ye/g,"A1'den C2'ye"]];
+function lx(root){if(!IT||!root)return;const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=tw.nextNode()){if(n.parentElement&&n.parentElement.closest('.nolx'))continue;let t=n.nodeValue,o=t;for(const [a,b] of LXR)t=t.replace(a,b);if(t!==o)n.nodeValue=t}
+ root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(e=>{for(const k of ['placeholder','title','aria-label']){const v=e.getAttribute(k);if(v){let t=v;for(const [a,b] of LXR)t=t.replace(a,b);if(t!==v)e.setAttribute(k,t)}}})}
+if(IT){let busy=false;new MutationObserver(()=>{if(busy)return;busy=true;try{lx(app)}finally{busy=false}}).observe(app,{childList:true,subtree:true,characterData:false});
+ const _lt=document.querySelector('#tabs');if(_lt)lx(_lt)}
+/* LANGX END */
 /* EXAMX START */
 /* Exams hub: YDS, YDT, Cambridge, IELTS + exam/academic vocabulary. Reading passages use "passage⁂question". */
 const EXU=LU.filter(u=>u.exam);
@@ -820,7 +834,7 @@ function examsView(){const s=scores();const xv=XV();
  const vc=L=>`<a class="card unit" style="--c:#8e44ad" href="#vl-${vk(L)}"><span class="n">${lvB(L.lv)}</span><h3>${esc(L.exam)}</h3><p>${esc(L.tr)} · ${L.sets.length} sets · ${L.sets.reduce((a,x)=>a+x.w.length,0)} words</p></a>`;
  return `<a class="crumb" href="#learn">‹ Learn</a><h1>🎓 Exams</h1><p class="muted">YDS, YDT (YKS Dil), Cambridge ve IELTS: sınav formatı, her soru tipi için strateji, özgün pratik soruları ve okuma parçaları. Her dersin sonunda quiz var; ünite quizi tüm soru tiplerini karıştırır.</p>
  <div class="grid">${EXU.map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">${esc(u.n)}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} ders · ${u.topics.reduce((a,t)=>a+t.q.length,0)} soru</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div>
- <div class="sec"><h2>Quick tests</h2><div class="row">${EXU.map(u=>`<a class="btn sm" style="background:${u.color}" href="#q-${u.id}">${esc(u.n)} mixed test</a>`).join('')}<a class="btn sm alt" href="#q-yds-reading1">YDS reading</a><a class="btn sm alt" href="#q-ydt-reading1">YDT reading</a><a class="btn sm alt" href="#q-ydt-situation">YDT situation</a><a class="btn sm alt" href="#q-ielts-reading">IELTS T/F/NG</a><a class="btn sm alt" href="#q-cam-fce">B2 First Use of English</a></div></div>
+ <div class="sec"><h2>Quick tests</h2><div class="row">${EXU.map(u=>`<a class="btn sm" style="background:${u.color}" href="#q-${u.id}">${esc(u.n)} mixed test</a>`).join('')}${[['yds-reading1','YDS reading'],['ydt-reading1','YDT reading'],['ydt-situation','YDT situation'],['ielts-reading','IELTS T/F/NG'],['cam-fce','B2 First Use of English'],['iex-cils','CILS B1'],['iex-yds','YDS İtalyanca']].filter(([id])=>topicById(id).length).map(([id,l])=>`<a class="btn sm alt" href="#q-${id}">${l}</a>`).join('')}</div></div>
  ${xv.length?`<div class="sec"><h2>Exam & academic vocabulary</h2><div class="grid">${xv.map(vc).join('')}</div></div>`:''}
  ${EXU.map(u=>`<div class="sec"><h3 style="color:${u.color}">${esc(u.title)}</h3><div class="row">${u.topics.map(t=>`<a class="btn sm alt" href="#t-${t.id}">${esc(t.title)} ${s[t.id]?'· '+s[t.id]+'%':''}</a>`).join('')}</div></div>`).join('')}`}
 const psgFix=h=>h.replace(/(<div class="qtext"[^>]*>)([\s\S]*?)⁂/,(m,a,p)=>`<div class="psg">${p}</div>${a}`).replace(/⁂/g,' ▶ ');
