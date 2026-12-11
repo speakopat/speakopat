@@ -258,6 +258,7 @@ function rawFrom(src, lvs) {
 }
 /* Turn raw items into live questions of the chosen types. */
 function toLive(raw, types, pool) {
+  if (typeof raw[1] === 'string' && raw[1].includes('⁂')) raw = [raw[0], raw[1].replace('⁂', '  ▶ '), ...raw.slice(2)];
   const gapAns = pool.filter(r => r[0] === 'gap').map(r => r[2][0]);
   const ty = shuffle(types.slice());
   for (const t of ty) {

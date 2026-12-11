@@ -637,7 +637,7 @@ async function recordToggle(b){if(REC){REC.stop();return}try{const st=await navi
 function soundsHub(){const s=scores();
  return `<a class="crumb" href="#learn">‹ Learn</a><h1>Sounds, Pronunciation & Linguistics</h1><p class="muted">İngilizcenin 45 sesi (Ozan hocanın IPA tablosu), her sesin nasıl üretildiği, mikrofonla telaffuz puanı, IPA etkinlikleri ve dilbilim dersleri.</p>
  <div class="row sec" style="gap:8px"><a class="btn" href="#lab">🎤 Pronunciation Lab</a><a class="btn alt" href="#q-ipa">Find the correct IPA</a><a class="btn alt" href="#q-ipa2">Which word is this IPA?</a><a class="btn alt" href="#q-ipa3">Which sound is in the word?</a></div>
- <div class="sec"><h2>Lessons</h2><div class="grid">${LU.filter(u=>!u.lit).map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">${esc(u.n)}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} konu ${lvB(lvRange(u.topics.map(t=>t.lv)))}</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div></div>
+ <div class="sec"><h2>Lessons</h2><div class="grid">${LU.filter(u=>!u.lit&&!u.exam).map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">${esc(u.n)}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} konu ${lvB(lvRange(u.topics.map(t=>t.lv)))}</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div></div>
  ${['c','v','d'].map(k=>`<div class="sec"><h2>${KIND[k]}</h2><div class="ipagrid">${SNDS.filter(x=>x.k===k).map(x=>`<a class="ipat ${k}" href="#snd-${x.n}"><span class="sym">/${esc(x.s)}/</span><span class="w">${esc(x.ex)}</span><span class="t">${esc(x.tr)}</span>${s['ph:'+x.n]!=null?`<span class="pp">${s['ph:'+x.n]}%</span>`:''}</a>`).join('')}</div></div>`).join('')}
  <p class="muted">Kaynak: Phonetic Symbols tablosu (Erol Kutlusoy) ve PHONETICS yazım tablosu. Transkripsiyonlar İngiliz İngilizcesi (RP).</p>`}
 function soundView(n){const x=snd(n);if(!x)return soundsHub();const i=SNDS.indexOf(x),pv=SNDS[i-1],nx=SNDS[i+1];const dw=DICT.filter(d=>hasS(d[1],x.s)).slice(0,6);
@@ -812,6 +812,28 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(!b)ret
  if(f==='done'){b.disabled=true;b.textContent='Nice! +5 XP';addXP(5);notify('Speaking task completed (+5 XP)',1);return}});
 })();
 /* FUNX END */
+/* EXAMX START */
+/* Exams hub: YDS, YDT, Cambridge, IELTS + exam/academic vocabulary. Reading passages use "passage⁂question". */
+const EXU=LU.filter(u=>u.exam);
+const XV=()=>V.filter(L=>L.grp&&L.grp!=='500');
+function examsView(){const s=scores();const xv=XV();
+ const vc=L=>`<a class="card unit" style="--c:#8e44ad" href="#vl-${vk(L)}"><span class="n">${lvB(L.lv)}</span><h3>${esc(L.exam)}</h3><p>${esc(L.tr)} · ${L.sets.length} sets · ${L.sets.reduce((a,x)=>a+x.w.length,0)} words</p></a>`;
+ return `<a class="crumb" href="#learn">‹ Learn</a><h1>🎓 Exams</h1><p class="muted">YDS, YDT (YKS Dil), Cambridge ve IELTS: sınav formatı, her soru tipi için strateji, özgün pratik soruları ve okuma parçaları. Her dersin sonunda quiz var; ünite quizi tüm soru tiplerini karıştırır.</p>
+ <div class="grid">${EXU.map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">${esc(u.n)}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} ders · ${u.topics.reduce((a,t)=>a+t.q.length,0)} soru</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div>
+ <div class="sec"><h2>Quick tests</h2><div class="row">${EXU.map(u=>`<a class="btn sm" style="background:${u.color}" href="#q-${u.id}">${esc(u.n)} mixed test</a>`).join('')}<a class="btn sm alt" href="#q-yds-reading1">YDS reading</a><a class="btn sm alt" href="#q-ydt-reading1">YDT reading</a><a class="btn sm alt" href="#q-ydt-situation">YDT situation</a><a class="btn sm alt" href="#q-ielts-reading">IELTS T/F/NG</a><a class="btn sm alt" href="#q-cam-fce">B2 First Use of English</a></div></div>
+ ${xv.length?`<div class="sec"><h2>Exam & academic vocabulary</h2><div class="grid">${xv.map(vc).join('')}</div></div>`:''}
+ ${EXU.map(u=>`<div class="sec"><h3 style="color:${u.color}">${esc(u.title)}</h3><div class="row">${u.topics.map(t=>`<a class="btn sm alt" href="#t-${t.id}">${esc(t.title)} ${s[t.id]?'· '+s[t.id]+'%':''}</a>`).join('')}</div></div>`).join('')}`}
+const psgFix=h=>h.replace(/(<div class="qtext"[^>]*>)([\s\S]*?)⁂/,(m,a,p)=>`<div class="psg">${p}</div>${a}`).replace(/⁂/g,' ▶ ');
+{const _qv=quizView;quizView=function(){return psgFix(_qv.apply(this,arguments))}}
+if(typeof battleQ==='function'){const _bq=battleQ;battleQ=function(){return psgFix(_bq.apply(this,arguments))}}
+{const _u3=unit;unit=function(id){let h=_u3(id);const u=LU.find(x=>x.id===id);if(u&&u.exam)h=h.replace('href="#sounds">‹ Sounds & Linguistics','href="#exams">‹ Exams').replace('>Unit '+u.n+': ','>');return h}}
+{const hideX=f=>function(){const x=XV();if(!x.length)return f.apply(this,arguments);const keep=V.slice();V.splice(0,V.length,...V.filter(L=>!x.includes(L)));try{return f.apply(this,arguments)}finally{V.splice(0,V.length,...keep)}};
+ const _vh=vocabHome;const _vh2=hideX(_vh);vocabHome=function(){const x=XV();return _vh2()+(x.length?`<div class="sec"><h2>Exam & academic vocabulary</h2><p class="muted">YDS ve YDT kelime listeleri, sınav phrasal verb\'leri, bağlaçlar ve "basit kelime → akademik karşılığı" setleri.</p><div class="grid">${x.map(L=>`<a class="card unit" style="--c:#8e44ad" href="#vl-${vk(L)}"><span class="n">${lvB(L.lv)}</span><h3>${esc(L.exam)}</h3><p>${esc(L.tr)} · ${L.sets.length} sets · ${L.sets.reduce((a,s)=>a+s.w.length,0)} words</p></a>`).join('')}</div></div>`:'')};
+ const _pm3=practiceMenu;const _pm4=hideX(_pm3);practiceMenu=function(){const x=XV();return _pm4()+`<div class="sec"><h2>Exam practice</h2><div class="row">${EXU.map(u=>`<a class="btn sm" style="background:${u.color}" href="#q-${u.id}">${esc(u.n)}</a>`).join('')}${x.map(L=>`<a class="btn sm alt" href="#q-vl:${vk(L)}">${esc(L.exam)}</a>`).join('')}<a class="btn sm alt" href="#exams">All exams ›</a></div></div>`}}
+{const _rt3=route;route=function(){const h=(location.hash||'').slice(1);
+ if(h==='exams'){stopTimer();app.innerHTML=examsView();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t==='learn'));window.scrollTo(0,0);bind();pill();return}
+ const r=_rt3.apply(this,arguments);if(h==='learn'&&!app.querySelector('a[href="#exams"]')){const row=app.querySelector('a[href="#lit"]')||app.querySelector('a[href="#sounds"]');if(row)row.insertAdjacentHTML('beforebegin','<a class="btn" style="background:#c0392b" href="#exams">🎓 Exams: YDS · YDT · Cambridge · IELTS</a>')}return r}}
+/* EXAMX END */
 /* DRAGX START */
 /* Drag & drop for smartboards and touch screens: drag word-bank chips into gaps, drag answer options onto the question.
    Works with mouse, pen and finger (pointer events). Tap still works too. */
