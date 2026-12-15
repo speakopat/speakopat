@@ -354,7 +354,7 @@ function bind(h) {
   document.querySelectorAll('#signout').forEach(b => b.onclick = () => { fb.signOut(fb.auth); location.hash = 'home' });
   if (!me || r === 'login') return bindLogin();
   if (isAdmin && (r === 'class' || r === 'teacher')) return bindTeacher();
-  if (!profile || (!profile.approved && !isAdmin)) return;
+  if (!isAdmin && (!profile || !profile.approved)) return;
   if (r === 'class') bindClass();
   if (r === 'rank') bindRank();
   if (r === 'chat') bindChat();
@@ -483,7 +483,7 @@ function bindLive() {
   if (isAdmin) {
     const saved = store.get('hostgame', null); if (!S.game && saved) S.game = { ...saved, qi: undefined };
     const hf = el('hostf'); if (hf) { hf.onclick = e => { const b = e.target.closest('[data-all]'); if (!b) return; e.preventDefault(); const boxes = [...b.closest('details').querySelectorAll('input[type=checkbox]')]; const on = boxes.some(x => !x.checked); boxes.forEach(x => x.checked = on); b.closest('details').open = true };
-      hf.onsubmit = e => { e.preventDefault(); const pick = n => [...document.querySelectorAll(`[name=${n}]:checked`)].map(x => x.value); const classes = pick('hc'), srcs = pick('hsrc'), types = pick('hty'), lvs = pick('hlv'); if (!srcs.length) return notify('En az bir konu seç'); if (!types.length) return notify('En az bir soru tipi seç'); if (!lvs.length) return notify('En az bir seviye seç'); if (!classes.length) return notify('Pick at least one class'); createGame(srcs, classes, +el('hn').value, +el('hs').value, types, lvs) } }
+      hf.onsubmit = e => { e.preventDefault(); const pick = n => [...document.querySelectorAll(`[name=${n}]:checked`)].map(x => x.value); const classes = pick('hc'), srcs = pick('hsrc'), types = pick('hty'), lvs = pick('hlv'); if (!srcs.length) return notify('En az bir konu seç'); if (!types.length) return notify('En az bir soru tipi seç'); if (!lvs.length) return notify('En az bir seviye seç'); if (!classes.length) return notify('Pick at least one class'); const btn = hf.querySelector('button.btn:not([type=button])'), hm = el('hmsg'); if (btn) btn.disabled = true; if (hm) hm.textContent = 'Oyun kuruluyor…'; createGame(srcs, classes, +el('hn').value, +el('hs').value, types, lvs).catch(err => { S.game = null; store.set('hostgame', null); notify('Oyun kurulamadı: ' + (err.code || err.message)); if (hm) hm.textContent = 'Hata: ' + (err.code || err.message) }).finally(() => { if (btn) btn.disabled = false }) } }
     if (!S.game) return;
     const ref = fb.doc(fb.db, 'games', S.game.pin);
     unsub.push(fb.onSnapshot(ref, s => { const g = s.data(); if (!g) return; S.game.qi = g.qi; renderGame(g, true) }));
