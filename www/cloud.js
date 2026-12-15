@@ -208,7 +208,7 @@ function teacherView() {
 /* ---------- live game (students on their phones) ---------- */
 function liveView() {
   if (isAdmin) return hostView();
-  if (!S.pin) return `<a class="crumb" href="#class">‹ My class</a><h1>Live game</h1><form id="pinf" class="qcard" style="max-width:420px"><label>Game PIN<br><input class="namein" id="pinin" inputmode="numeric" maxlength="6" autocomplete="off" style="font-size:28px;letter-spacing:.2em"></label><div class="row" style="margin-top:12px"><button class="btn">Join</button><span id="pmsg" class="muted"></span></div></form>`;
+  if (!S.pin) return `<a class="crumb" href="#class">‹ My class</a><h1>Live game</h1><form id="pinf" onsubmit="return false" class="qcard" style="max-width:420px"><label>Game PIN<br><input class="namein" id="pinin" inputmode="numeric" maxlength="6" autocomplete="off" style="font-size:28px;letter-spacing:.2em"></label><div class="row" style="margin-top:12px"><button class="btn">Join</button><span id="pmsg" class="muted"></span></div></form>`;
   return `<h1>Live game</h1><div id="play" class="quiz"><p class="muted">Waiting for the teacher to start…</p></div>`;
 }
 function hostView() {
@@ -219,7 +219,7 @@ function hostView() {
     const unitBlock = u => `<div class="lunit"><b>${esc((u.ling ? '' : 'Unit ') + u.n + ': ' + u.title)}</b>${cb('u:' + u.id, 'Whole unit')}${u.topics.map(t => cb('t:' + t.id, esc(t.title), t.lv || '')).join('')}</div>`;
     const lit = LU.filter(u => u.lit), exam = LU.filter(u => u.exam), other = LU.filter(u => !u.lit && !u.exam);
     return `<a class="crumb" href="#teacher">‹ Teacher</a><h1>Live game</h1><p class="muted">Kahoot gibi: konuları, becerileri ve soru tiplerini seç, oyunu kur. Öğrenciler kendi telefonlarından <b>Class → Live game</b> sayfasına PIN girerek katılır. Birden fazla sınıf seçersen sınıflar birbirine karşı yarışır.</p>
-    <form id="hostf" class="qcard" style="max-width:980px">
+    <form id="hostf" onsubmit="return false" class="qcard" style="max-width:980px">
      <h2 style="margin-top:0">1. Topics & skills</h2><p class="muted">İstediğin kadar seç; sorular hepsinden karışık gelir.</p>
      ${grp('🎮 Game packs', PK.map(p => cb('p:' + p.id, esc(p.title), p.cefr || p.lv || '')).join(''), true)}
      ${grp('📘 Grammar (Excellence units)', U.filter(u => u.topics.some(t => t.q.length)).map(unitBlock).join(''))}
@@ -286,9 +286,11 @@ async function createGame(srcs, classes, n, secs, types, lvs) {
   const qs = []; for (const r of shuffle(raw)) { const q = toLive(r, types, raw); if (q) qs.push(q); if (qs.length >= n) break }
   if (!qs.length) { notify('Bu seçimden soru çıkmadı. Başka konu ya da soru tipi seç.'); return }
   S.game = { pin, qs, secs, classes };
-  await fb.setDoc(fb.doc(fb.db, 'games', pin), { host: me.uid, phase: 'lobby', qi: -1, total: qs.length, classes, secs, q: null, correct: null, endsAt: 0, board: [], classBoard: [], createdAt: fb.serverTimestamp() });
+  const w = fb.setDoc(fb.doc(fb.db, 'games', pin), { host: me.uid, phase: 'lobby', qi: -1, total: qs.length, classes, secs, q: null, correct: null, endsAt: 0, board: [], classBoard: [], createdAt: fb.serverTimestamp() });
   store.set('hostgame', { pin, n, secs, classes, qs });
   A.route();
+  // the local write shows the lobby at once; a rules or network error comes back here
+  w.catch(err => { notify('Oyun sunucuya kaydedilemedi: ' + (err.code || err.message)); S.game = null; store.set('hostgame', null); A.route() });
 }
 async function hostStep(action) {
   const g = S.game, ref = fb.doc(fb.db, 'games', g.pin);
