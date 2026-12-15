@@ -228,6 +228,7 @@ function hostView() {
      ${other.length ? grp('🗣 Sounds, pronunciation & linguistics', other.map(unitBlock).join('')) : ''}
      ${lit.length ? grp('📚 Literature', lit.map(unitBlock).join('')) : ''}
      ${exam.length ? grp('🎓 Exams (YDS, YDT, Cambridge, IELTS)', exam.map(unitBlock).join('')) : ''}
+     ${window.GEN ? grp('♾ Endless (new questions every game)', GEN.cats.filter(c => !/^i?vs:(?!all)/.test(c.id)).map(c => cb('g:' + c.id, esc(c.title), esc(c.grp))).join(''), true) + grp('⚖️ Tense comparisons (every pair)', GEN.cats.filter(c => /^i?vs:(?!all)/.test(c.id)).map(c => cb('g:' + c.id, esc(c.title))).join('')) : ''}
      ${grp('🌍 Culture & fun', cb('x:facts', 'Facts about English') + cb('x:trivia', 'Trivia (general knowledge)') + cb('x:idioms', 'Idioms & expressions TR ↔ EN') + cb('x:literal', '😂 Literal translation game'))}
      <h2>2. Level</h2><div class="row">${LV.map(l => `<label><input type="checkbox" name="hlv" value="${l}" checked> ${l}</label>`).join('')}</div>
      <h2>3. Question types</h2><div class="row"><label><input type="checkbox" name="hty" value="mc" checked> Quiz (4 answers)</label><label><input type="checkbox" name="hty" value="tf"> True or false</label><label><input type="checkbox" name="hty" value="type"> Type the answer</label></div>
@@ -247,6 +248,7 @@ function rawFrom(src, lvs) {
   else if (k === 't') { for (const u of allU) for (const t of u.topics) if (t.id === id) out.push(...t.q) }
   else if (k === 'v') { const L = (K.vocab || []).find(x => (x.k || 'c-' + x.lv) === id); if (L) { const ws = L.sets.flatMap(s => s.w); ws.forEach(w => { const o = shuffle(ws.filter(x => x[1] !== w[1])).slice(0, 3).map(x => x[1]); const opts = shuffle([w[1], ...o]); out.push(['mc', `What does “${w[0]}” mean?`, opts, opts.indexOf(w[1]), w[2] || '']); out.push(['gap', `${w[1]} = ___ (English)`, [w[0]], w[2] || '']) }) } }
   else if (k === 'w') { (K.watch || []).filter(w => w.lv === id).forEach(w => { (w.mc || []).forEach(m => out.push(['mc', `[${w.title}] ${m[0]}`, m[1], m[2], ''])); const vs = w.vocab || []; vs.forEach(v => { const o = shuffle(vs.filter(x => x !== v)).slice(0, 3).map(x => x[1]); if (o.length < 2) return; const opts = shuffle([v[1], ...o]); out.push(['mc', `[${w.title}] “${v[0]}” means…`, opts, opts.indexOf(v[1]), '']) }) }) }
+  else if (k === 'g') { if (window.GEN) out.push(...GEN.make(id, 40)) }
   else if (k === 'x') {
     if (id === 'facts') (F.facts || []).forEach(f => { const opts = shuffle([f[2], ...f[3]]); out.push(['mc', f[1], opts, opts.indexOf(f[2]), f[0]]) });
     if (id === 'trivia') (F.trivia || []).filter(t => okLv(t[1])).forEach(t => { const opts = shuffle([t[3], ...t[4]]); out.push(['mc', t[2], opts, opts.indexOf(t[3]), t[5]]) });
@@ -321,7 +323,7 @@ const AC = ['#e5383b', '#1f6feb', '#c98a00', '#1f9d55'], SH = ['▲', '◆', '�
 function renderGame(g, host) {
   const box = el(host ? 'host' : 'play'); if (!box) return;
   const left = Math.max(0, Math.round((g.endsAt - Date.now()) / 1000));
-  if (g.phase === 'lobby') { box.innerHTML = host ? `<h1>PIN: <span style="letter-spacing:.15em">${esc(S.game.pin)}</span></h1><p>Öğrenciler <b>Class → Live game</b> sayfasından bu PIN ile katılır. ${S.game.qs.length} soru · ${S.game.secs} saniye.</p><div class="stat" id="pcount">0 players</div><div id="plist" class="muted"></div><div class="row"><button class="btn" data-host="next">Start</button><button class="btn alt" data-host="end">Cancel</button></div>` : `<div class="qcard"><h2>You're in!</h2><p>Öğretmen başlatınca soru burada görünecek.</p></div>`; return }
+  if (g.phase === 'lobby') { box.innerHTML = host ? `<h1>PIN: <span style="letter-spacing:.15em">${esc(S.game.pin)}</span></h1><p>Öğrenciler telefonlarında siteyi açıp <b>Class → Live game</b> (ya da 🎮 Play → Join with PIN) ile bu PIN'i girer. ${S.game.qs.length} soru · ${S.game.secs} saniye.</p><div class="stat" id="pcount">0 players</div><div id="plist" class="muted"></div><div class="row"><button class="btn" data-host="next">Start</button><button class="btn alt" data-host="end">Cancel</button></div>` : `<div class="qcard"><h2>You're in!</h2><p>Öğretmen başlatınca soru burada görünecek.</p></div>`; return }
   if (g.phase === 'end') { box.innerHTML = `<h1>Final results</h1>${(g.board || []).length ? `<div class="podium">${g.board.slice(0, 3).map((p, i) => `<div class="pod p${i + 1}"><div class="pn">${esc(p.name)}</div><div class="pb">${['🥇', '🥈', '🥉'][i]}<br>${p.score}</div></div>`).join('')}</div>` : ''}${boardList(g.board, g.classBoard)}${host ? `<div class="row"><button class="btn" data-host="new">New game</button></div>` : ''}`; if (!S.endPlayed) { S.endPlayed = true; (A.playDone || A.playSong)() } return }
   const q = g.q || { text: '', opts: [], kind: 'mc' }, kind = q.kind || 'mc';
   const qt = esc(q.text).replace(/_{3,}( _{3,})*/, '<span style="border-bottom:3px solid var(--coral);padding:0 1.2em"></span>').replace(/\[\[say:([^\]]+)\]\]/g, (_, w) => A.sayBtn(w));
@@ -341,7 +343,7 @@ function renderGame(g, host) {
    ${g.phase === 'reveal' ? `${!host ? `<div class="fb ${myOk ? 'ok' : 'no'}">${myOk ? 'Correct!' : mine == null ? 'No answer.' : 'Not this time.'} ${esc(g.why || '')}</div>` : `<div class="fb ok">${g.nAns != null ? `<b>${g.nOk}/${g.nAns} correct.</b> ` : ''}${esc(g.why || '')}</div>`}<div class="sec board">${boardList(g.board, g.classBoard)}</div>` : ''}
    ${host ? `<div class="row" style="margin-top:14px">${g.phase === 'q' ? `<button class="btn" data-host="reveal">Reveal answer</button>` : `<button class="btn" data-host="next">${g.qi + 1 < g.total ? 'Next question' : 'Final results'}</button>`}<button class="btn alt" data-host="end">End game</button></div>` : ''}`;
   if (!host) { const tf = el('typef'); if (tf) { el('typein').focus(); tf.onsubmit = e => { e.preventDefault(); const v = el('typein').value.trim(); if (v) S.sendAns && S.sendAns(v) } } }
-  if (g.phase === 'reveal' && !host && S.notedQi !== g.qi) { S.notedQi = g.qi; if (myOk) A.playNotif(); else if (A.playFail) A.playFail() }
+  if (g.phase === 'reveal' && !host && S.notedQi !== g.qi) { S.notedQi = g.qi; if (myOk) (A.playOk || A.playNotif)(); else if (A.playFail) A.playFail() }
 }
 setInterval(() => { document.querySelectorAll('[data-ends]').forEach(t => { const l = Math.max(0, Math.round((+t.dataset.ends - Date.now()) / 1000)); t.textContent = l > 0 ? l : "Time's up!" }) }, 500);
 
@@ -360,6 +362,7 @@ function bind(h) {
   if (r === 'live') bindLive();
   if (r === 'media') bindMedia(h.slice(6));
 }
+const authErr = err => ({ 'auth/configuration-not-found': 'Firebase Authentication açılmamış: Firebase Console → Authentication → Get started → Email/Password → Enable.', 'auth/operation-not-allowed': 'Email/Password girişi kapalı: Firebase Console → Authentication → Sign-in method → Email/Password → Enable.', 'auth/unauthorized-domain': 'Bu site adresi Firebase\'e eklenmemiş: Authentication → Settings → Authorized domains → speakopat.github.io ekle.', 'auth/weak-password': 'Şifre en az 6 karakter olmalı.', 'auth/invalid-email': 'E-posta adresi geçersiz.', 'auth/network-request-failed': 'İnternet bağlantısı yok.' })[err.code] || ('Olmadı: ' + (err.code || err.message));
 function bindLogin() {
   document.querySelectorAll('[data-lm]').forEach(b => b.onclick = () => { S.loginMode = b.dataset.lm; A.route() });
   const msg = t => { const m = el('lmsg'); if (m) m.textContent = t };
@@ -373,13 +376,13 @@ function bindLogin() {
       const cred = await fb.createUserWithEmailAndPassword(fb.auth, emailFor(user), pin);
       try {
         await fb.setDoc(fb.doc(fb.db, 'users', cred.user.uid), { name, username: user.toLowerCase(), cls, joinCode: code, role: 'student', approved: false, muted: false, xpTotal: 0, weekXP: 0, weekId: weekId(), streak: 0, todayXP: 0, createdAt: fb.serverTimestamp(), updatedAt: fb.serverTimestamp() });
-      } catch (err) { await cred.user.delete().catch(() => { }); return msg('Sınıf kodu yanlış. Öğretmenine sor.') }
+      } catch (err) { await cred.user.delete().catch(() => { }); return msg(err.code === 'permission-denied' ? 'Sınıf kodu yanlış. Öğretmenine sor.' : 'Firestore hazır değil (' + (err.code || err.message) + '). Firebase Console → Firestore Database → Create database ve kuralları yayınla.') }
       profile = (await fb.getDoc(fb.doc(fb.db, 'users', cred.user.uid))).data(); notify('Welcome to ' + clsName(cls) + '!'); location.hash = 'class'; A.route();
-    } catch (err) { msg(err.code === 'auth/email-already-in-use' ? 'Bu kullanıcı adı alınmış.' : 'Olmadı: ' + (err.code || err.message)) }
+    } catch (err) { msg(err.code === 'auth/email-already-in-use' ? 'Bu kullanıcı adı alınmış.' : authErr(err)) }
   };
-  const inf = el('inf'); if (inf) inf.onsubmit = async e => { e.preventDefault(); msg('Signing in…'); try { await fb.signInWithEmailAndPassword(fb.auth, emailFor(el('iuser').value.trim()), el('ipin').value.trim()); location.hash = 'class' } catch (err) { msg('Kullanıcı adı ya da PIN yanlış.') } };
+  const inf = el('inf'); if (inf) inf.onsubmit = async e => { e.preventDefault(); msg('Signing in…'); try { await fb.signInWithEmailAndPassword(fb.auth, emailFor(el('iuser').value.trim()), el('ipin').value.trim()); location.hash = 'class' } catch (err) { msg(/configuration-not-found|operation-not-allowed|unauthorized-domain|network/.test(err.code||'') ? authErr(err) : 'Kullanıcı adı ya da PIN yanlış.') } };
   const tf = el('tf'); if (tf) tf.onsubmit = e => e.preventDefault();
-  document.querySelectorAll('[data-tm]').forEach(b => b.onclick = async e => { e.preventDefault(); const em = el('temail').value.trim(), pw = el('tpass').value; msg('…'); try { if (b.dataset.tm === 'up') await fb.createUserWithEmailAndPassword(fb.auth, em, pw); else await fb.signInWithEmailAndPassword(fb.auth, em, pw); location.hash = 'class' } catch (err) { msg('Olmadı: ' + (err.code || err.message)) } });
+  document.querySelectorAll('[data-tm]').forEach(b => b.onclick = async e => { e.preventDefault(); const em = el('temail').value.trim(), pw = el('tpass').value; msg('…'); try { if (b.dataset.tm === 'up') await fb.createUserWithEmailAndPassword(fb.auth, em, pw); else await fb.signInWithEmailAndPassword(fb.auth, em, pw); location.hash = 'class' } catch (err) { msg(err.code === 'auth/email-already-in-use' ? 'Bu e-posta ile zaten hesap var: Sign in\'e bas.' : authErr(err)) } });
 }
 function rankRows(docs, box, mineUid) {
   const wk = weekId(); const list = docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.weekId === wk && u.approved);

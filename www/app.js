@@ -269,7 +269,8 @@ function progressView(){
  <div class="row"><label class="btn sm" for="songin">Choose a song file</label><input id="songin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="songtest">Play</button><button class="btn sm alt" id="songdel">Use built-in song</button><span id="songst" class="muted">${store.get('songname','')?'Your song: '+esc(store.get('songname','')):songUrl.startsWith('blob:')?"Teacher's class sound":'Built-in: GTA IV Mission Passed'}</span></div>
  <h3 style="margin-top:16px">Notification sound</h3><p class="muted">Görev tamamlanınca, konu öğrenilince ya da bir bildirim gelince çalar. Günlük hedef şarkısından ayrıdır.</p>
  <div class="row"><label class="btn sm" for="notifin">Choose a sound file</label><input id="notifin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="notiftest">Play</button><button class="btn sm alt" id="notifdel">Use default sound</button><span id="notifst" class="muted">${store.get('notifname','')?'Your sound: '+esc(store.get('notifname','')):notifUrl.startsWith('blob:')?"Teacher's class sound":'Built-in: GTA IV notification'}</span></div>
- <p class="muted">Bu ses her doğru cevapta da çalar.</p>
+ <h3 style="margin-top:16px">Correct-answer sound</h3><p class="muted">Her doğru cevapta çalar. İstediğin sesi seç.</p>
+ <div class="row">${[['tick','✔ Tick (yeni)'],['notif','🎮 Bildirim sesi (GTA IV)']].map(([k,l])=>`<button class="btn sm ${store.get('oksnd','tick')===k?'':'alt'}" data-oksnd="${k}">${l}</button>`).join('')}<button class="btn sm alt" id="oktest">Play</button></div>
  <h3 style="margin-top:16px">Wrong-answer sound</h3><p class="muted">Yanlış cevapta çalar. Kendi dosyanı seçebilirsin; seçmezsen kısa bir uyarı sesi çalar.</p>
  <div class="row"><label class="btn sm" for="failin">Choose a sound file</label><input id="failin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="failtest">Play</button><button class="btn sm alt" id="faildel">Use default sound</button><span id="failst" class="muted">${store.get('failname','')?'Your sound: '+esc(store.get('failname','')):failUrl?"Teacher's class sound":'Default sound'}</span></div>
  <p class="muted" style="margin-top:12px">Bu sayfadaki ayarlar ve şarkılar bu cihazda saklanır. XP'n sınıf hesabına (Class sekmesi) otomatik eklenir.</p></div><p class="muted">Her konudaki en iyi puanın. Veriler sadece bu cihazda ve tarayıcıda saklanır.</p>
@@ -302,7 +303,8 @@ let failUrl=null,fAudio=null;
 async function loadFail(){const b=await songGet('fail')||await songGet('class_fail');if(failUrl)URL.revokeObjectURL(failUrl);failUrl=b?URL.createObjectURL(b):null}
 function buzz(){try{const a=new AudioContext();[330,220].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.18;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.12,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.start(t);o.stop(t+.31)})}catch(e){}}
 function playFail(){if(document.querySelector('.celebrate'))return;if(fAudio)fAudio.pause();if(failUrl){fAudio=new Audio(failUrl);fAudio.play().catch(buzz)}else buzz()}
-function answerSound(ok){ok?playNotif():playFail()}
+let okAudio=null;function playOk(){if(store.get('oksnd','tick')==='notif')return playNotif();if(document.querySelector('.celebrate'))return;if(okAudio)okAudio.pause();okAudio=new Audio('sounds/tick.mp3');okAudio.play().catch(ding)}
+function answerSound(ok){ok?playOk():playFail()}
 let dAudio=null;function playDone(){if(document.querySelector('.celebrate'))return;if(dAudio)dAudio.pause();dAudio=new Audio('sounds/complete.mp3');dAudio.play().catch(ding)}
 function playNotif(){if(document.querySelector('.celebrate'))return;if(nAudio)nAudio.pause();if(notifUrl){nAudio=new Audio(notifUrl);nAudio.play().catch(ding)}else ding()}
 function notify(msg,quiet){if(!quiet)playNotif();let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t)}t.textContent=msg;t.className='show';clearTimeout(t._h);t._h=setTimeout(()=>{t.className=''},3200)}
@@ -415,6 +417,8 @@ app.addEventListener('click',e=>{
  if(b.id==='qcog'){const p=document.getElementById('qset');if(p)p.hidden=!p.hidden;return}
  if(b.dataset.qmode){store.set('qmode',b.dataset.qmode);route();return}
  if(b.id==='notiftest'){playNotif();return}
+ if(b.dataset&&b.dataset.oksnd){store.set('oksnd',b.dataset.oksnd);document.querySelectorAll('[data-oksnd]').forEach(x=>x.classList.toggle('alt',x.dataset.oksnd!==b.dataset.oksnd));playOk();return}
+ if(b.id==='oktest'){playOk();return}
  if(b.id==='failtest'){playFail();return}
  if(b.id==='faildel'){songPut(null,'fail').then(loadFail).then(()=>{store.set('failname','');const s=document.getElementById('failst');if(s)s.textContent='Default sound'});return}
  if(b.id==='notifdel'){songPut(null,'notif').then(loadNotif).then(()=>{store.set('notifname','');const s=document.getElementById('notifst');if(s)s.textContent='Built-in: GTA IV notification'});return}
@@ -776,18 +780,29 @@ function idmQ(t,mode){const L=ID.filter(x=>t==='all'||x[0]===t);const out=[];
  return shuffle(out)}
 
 /* ---------- Literature hub ---------- */
-const LIT=LU.filter(u=>u.lit);
+const LIT=LU.filter(u=>u.lit&&!u.el&&!u.tl),ELU=LU.filter(u=>u.el),TLU=LU.filter(u=>u.tl);
+const uCard=u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">${esc(u.n)}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} ders ${lvB(lvRange(u.topics.map(t=>t.lv)))}</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`;
+function courseView(kind){const E=kind==='el',L=E?ELU:TLU,s=scores(),g=window.GEN;const cats=g?g.cats.filter(c=>c.grp===(E?'English Literature':'Turkish Literature')):[];const nq=L.reduce((a,u)=>a+u.topics.reduce((b,t)=>b+t.q.length,0),0);
+ return `<a class="crumb" href="#lit">‹ Literature</a><h1>${E?'🎓 English Literature':'🇹🇷 Turkish Literature'}</h1><p class="muted">${E?'Eski İngilizceden bugüne İngilizce yazılan edebiyat: okuma ve çözümleme, edebî sanatlar, dönemler, yazarlar, şiir bilgisi (ölçü, kıta, uyak) ve İngiliz tiyatro tarihi. Dersler İngilizce, ipuçları Türkçe.':'Şiir bilgisinden Beş Hececiler\'e Türk edebiyatı: söz sanatları, edebî akımlar, nazım biçimleri, düz yazı türleri ve dönemler. Türk edebiyatını İngilizce anlatmayı öğren: terimler Türkçe, açıklamalar İngilizce.'} ${L.length} ünite · ${L.reduce((a,u)=>a+u.topics.length,0)} ders · ${nq} soru + sonsuz üretilen sorular.</p>
+ <div class="row sec"><a class="btn" href="#q-g:${E?'elit':'tlit'}">♾ Endless practice (whole course)</a><a class="btn alt" href="#q-${E?'elmix':'tlmix'}">Mixed quiz from the lessons</a></div>
+ ${cats.length?`<div class="sec"><h3>♾ Endless practice by topic</h3><div class="row">${cats.map(c=>`<a class="btn sm alt" href="#q-g:${c.id}">${esc(c.title)}</a>`).join('')}</div></div>`:''}
+ <div class="grid">${L.map(uCard).join('')}</div>
+ ${L.map(u=>`<div class="sec"><h3 style="color:${u.color}">${esc(u.title)}</h3><div class="row">${u.topics.map(t=>`<a class="btn sm alt" href="#t-${t.id}">${esc(t.title)} ${s[t.id]?'· '+s[t.id]+'%':''}</a>`).join('')}<a class="btn sm" href="#q-${u.id}">Quiz</a></div></div>`).join('')}`}
 function litView(){const s=scores();return `<a class="crumb" href="#learn">‹ Learn</a><h1>📚 Literature</h1><p class="muted">İngiliz ve Amerikan edebiyatı, Türk edebiyatı (İngilizce anlatmayı öğren) ve aynı temayı iki edebiyatta karşılaştıran Comparative Literature dersleri. Her dersin sonunda quiz var.</p>
- <div class="grid">${LIT.map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">${esc(u.n)}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} ders ${lvB(lvRange(u.topics.map(t=>t.lv)))}</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div>
+ ${ELU.length||TLU.length?`<div class="grid sec">${ELU.length?`<a class="card unit" style="--c:#2980b9" href="#englit"><span class="n">🎓</span><h3>English Literature</h3><p>Kurs: ${ELU.length} ünite · ${ELU.reduce((a,u)=>a+u.topics.length,0)} ders · şiir bilgisi, tiyatro tarihi, yazarlar · ♾ sonsuz pratik</p></a>`:''}${TLU.length?`<a class="card unit" style="--c:#c0392b" href="#turklit"><span class="n">🇹🇷</span><h3>Turkish Literature</h3><p>Kurs: ${TLU.length} ünite · ${TLU.reduce((a,u)=>a+u.topics.length,0)} ders · söz sanatları, akımlar, dönemler · ♾ sonsuz pratik</p></a>`:''}</div>`:''}
+ ${LIT.some(u=>/^lh/.test(u.id))?`<div class="sec"><h2>📜 History of English Literature</h2><p class="muted">Mina Urgan'ın 5 ciltlik <i>İngiliz Edebiyatı Tarihi</i> sırasıyla: Eski İngilizceden Oscar Wilde'a. Dersler İngilizce, ipuçları Türkçe.</p><div class="grid">${LIT.filter(u=>/^lh/.test(u.id)).map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">${esc(u.n)}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} ders ${lvB(lvRange(u.topics.map(t=>t.lv)))}</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div><div class="row" style="margin-top:10px"><a class="btn" href="#q-lhmix">History of English Literature: mixed quiz</a><a class="btn alt" href="#q-g:lith">♾ Endless literature history</a></div></div><h2>More literature</h2>`:''}
+ <div class="grid">${LIT.filter(u=>!/^lh/.test(u.id)).map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">${esc(u.n)}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} ders ${lvB(lvRange(u.topics.map(t=>t.lv)))}</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div>
  <div class="sec"><h2>Quizzes</h2><div class="row">${LIT.map(u=>`<a class="btn sm" href="#q-${u.id}">${esc(u.title)}</a>`).join('')}<a class="btn sm alt" href="#q-litmix">Mixed literature quiz</a></div></div>
  ${LIT.map(u=>`<div class="sec"><h3 style="color:${u.color}">${esc(u.title)}</h3><div class="row">${u.topics.map(t=>`<a class="btn sm alt" href="#t-${t.id}">${esc(t.title)} ${s[t.id]?'· '+s[t.id]+'%':''}</a>`).join('')}</div></div>`).join('')}`}
-const _unit=unit;unit=function(id){let h=_unit(id);const u=LU.find(x=>x.id===id);if(u&&u.lit)h=h.replace('href="#sounds">‹ Sounds & Linguistics','href="#lit">‹ Literature').replace('>Unit '+u.n+': ','>');return h};
+const _unit=unit;unit=function(id){let h=_unit(id);const u=LU.find(x=>x.id===id);if(u&&u.lit)h=h.replace('href="#sounds">‹ Sounds & Linguistics',u.el?'href="#englit">‹ English Literature':u.tl?'href="#turklit">‹ Turkish Literature':'href="#lit">‹ Literature').replace('>Unit '+u.n+': ','>');return h};
 
 /* ---------- quizzes ---------- */
 const _sq2=startQuiz;startQuiz=function(key){let pool=null,title='';
  if(key==='facts'||key==='facts-all'){const f=key==='facts'?shuffle(FN.facts).slice(0,10):shuffle(FN.facts);pool=f.map(x=>{const o=shuffle([x[2],...x[3]]);return ['mc',x[1],o,o.indexOf(x[2]),x[0]]});title='Amazing facts about English'}
  else if(key==='trivia'){pool=shuffle(FN.trivia).slice(0,10).map(t=>{const o=shuffle([t[3],...t[4]]);return ['mc',`[${t[0]}] ${t[2]}`,o,o.indexOf(t[3]),'Talk more: '+t[5]]});title='Trivia quiz'}
  else if(key.startsWith('idm-')){const [,t,m]=key.split('-');pool=idmQ(t,m).slice(0,12);title={tr:'Turkish → English',en:'English → Turkish',lit:'Literal translation game',sit:'What do you say?',gap:'Complete the expression'}[m]+(t!=='all'?' · '+ITY[t].split(' (')[0]:'')}
+ else if(key==='lhmix'){pool=shuffle(LIT.filter(u=>/^lh/.test(u.id)).flatMap(u=>u.topics.flatMap(t=>t.q.map(q=>({q,tid:t.id}))))).slice(0,15);title='History of English Literature: mixed quiz';Q={key,title,pool:applyMode(pool),i:0,res:[],answered:false};return quizView()}
+ else if(key==='elmix'||key==='tlmix'){pool=shuffle((key==='elmix'?ELU:TLU).flatMap(u=>u.topics.flatMap(t=>t.q.map(q=>({q,tid:t.id}))))).slice(0,15);title=key==='elmix'?'English Literature: mixed quiz':'Turkish Literature: mixed quiz';Q={key,title,pool:applyMode(pool),i:0,res:[],answered:false};return quizView()}
  else if(key==='litmix'){pool=shuffle(LIT.flatMap(u=>u.topics.flatMap(t=>t.q))).slice(0,12);title='Mixed literature quiz'}
  if(!pool)return _sq2(key);pool=applyMode(pool.map(q=>({q,tid:key})));Q={key,title,pool,i:0,res:[],answered:false};return quizView()};
 const _pm=practiceMenu;practiceMenu=function(){return _pm()+`<div class="sec"><h2>Fun & culture quizzes</h2><div class="row"><a class="btn sm" href="#q-facts">💡 Facts about English</a><a class="btn sm" href="#q-trivia">🧠 Trivia</a><a class="btn sm" href="#q-idm-all-tr">🇹🇷→🇬🇧 Expressions</a><a class="btn sm" href="#q-idm-all-lit">😂 Literal translation game</a><a class="btn sm" href="#q-idm-a-tr">Proverbs</a><a class="btn sm" href="#q-litmix">📚 Literature</a></div></div>`};
@@ -795,8 +810,8 @@ const _pm=practiceMenu;practiceMenu=function(){return _pm()+`<div class="sec"><h
 /* ---------- routing & events ---------- */
 const _rt2=route;route=function(){const h=(location.hash||'').slice(1);let html=null,tab='learn';
  if(h==='chaos'){html=chaosView();tab='speak'}else if(h==='funq'){html=funView();tab='speak'}else if(h==='trivia'){html=triviaView();tab='speak'}
- else if(h==='facts')html=factsView();else if(h==='idioms')html=idiomsView();else if(h==='lit')html=litView();
- if(html===null){const r=_rt2.apply(this,arguments);if(h==='learn'){const row=app.querySelector('a[href="#sounds"]');if(row&&!app.querySelector('a[href="#lit"]'))row.insertAdjacentHTML('afterend','<a class="btn alt" href="#lit">📚 Literature</a><a class="btn alt" href="#idioms">🇹🇷↔🇬🇧 Idioms & expressions</a><a class="btn alt" href="#facts">💡 Facts about English</a>')}return r}
+ else if(h==='facts')html=factsView();else if(h==='idioms')html=idiomsView();else if(h==='lit')html=litView();else if(h==='englit')html=courseView('el');else if(h==='turklit')html=courseView('tl');
+ if(html===null){const r=_rt2.apply(this,arguments);if(h==='learn'){const row=app.querySelector('a[href="#sounds"]');if(row&&!app.querySelector('a[href="#lit"]'))row.insertAdjacentHTML('afterend','<a class="btn alt" href="#lit">📚 Literature</a>'+(ELU.length?'<a class="btn alt" href="#englit">🎓 English Literature</a>':'')+(TLU.length?'<a class="btn alt" href="#turklit">🇹🇷 Turkish Literature</a>':'')+'<a class="btn alt" href="#idioms">🇹🇷↔🇬🇧 Idioms & expressions</a><a class="btn alt" href="#facts">💡 Facts about English</a>')}return r}
  stopTimer();app.innerHTML=html;document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));window.scrollTo(0,0);bind();pill()};
 app.addEventListener('change',e=>{const id=e.target.id,v=e.target.value;
  if(id==='spby'){SP.by=v;route()}else if(id==='chlv'){CH.lv=v;chaosNew();route()}else if(id==='fqlv'){FQ.lv=v;route()}else if(id==='fqcat'){FQ.cat=v;route()}
@@ -812,6 +827,449 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(!b)ret
  if(f==='done'){b.disabled=true;b.textContent='Nice! +5 XP';addXP(5);notify('Speaking task completed (+5 XP)',1);return}});
 })();
 /* FUNX END */
+/* PLAYX START */
+/* Play hub: live game (PIN), duel (2 players, one screen), tournament (bracket of duels). */
+const PIT=window.SPKLANG==='it';
+const DK=[['1','2','3','4'],['7','8','9','0']];
+function pSrcOptions(sel){const G=window.GEN;const o=(v,l)=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(l)}</option>`;let h='';
+ if(G){const by={};G.cats.forEach(c=>{(by[c.grp]=by[c.grp]||[]).push(c)});Object.keys(by).forEach(g=>{h+=`<optgroup label="♾ ${esc(g)}">${by[g].map(c=>o('g:'+c.id,c.title)).join('')}</optgroup>`})}
+ h+=`<optgroup label="📘 Units">${U.concat(LU).map(u=>o('u:'+u.id,(u.ling?'':'Unit ')+u.n+': '+u.title)).join('')}</optgroup>`;
+ h+=U.concat(LU).map(u=>`<optgroup label="${esc((u.ling?'':'Unit ')+u.n+': '+u.title)}">${u.topics.filter(t=>t.q&&t.q.length).map(t=>o('t:'+t.id,t.title)).join('')}</optgroup>`).join('');return h}
+function pSrcName(src){if(!src)return '';const [k,id]=[src.slice(0,src.indexOf(':')),src.slice(src.indexOf(':')+1)];if(k==='g'){const c=(window.GEN?GEN.cats:[]).find(x=>x.id===id);return c?c.title:id}if(k==='u'){const u=U.concat(LU).find(x=>x.id===id);return u?u.title:id}const [,t]=topicById(id);return t?t.title:id}
+function toMC(q,sib){if(q[0]==='mc')return q;const right=String(q[2][0]);const d=sib.map(x=>x[0]==='mc'?x[2][x[3]]:String(x[2][0])).filter(a=>norm(a)!==norm(right));if(d.length<2)return null;const u=[...new Set(shuffle(d))].slice(0,3);const o=shuffle([right,...u]);return ['mc',q[1],o,o.indexOf(right),q[3]]}
+function pPool(src,n){const [k,id]=[src.slice(0,src.indexOf(':')),src.slice(src.indexOf(':')+1)];let raw=[];
+ if(k==='g'&&window.GEN)raw=GEN.make(id,n*3);
+ else{const ts=k==='u'?((U.concat(LU).find(x=>x.id===id)||{topics:[]}).topics):[topicById(id)[1]].filter(Boolean);const base=ts.flatMap(t=>t.q||[]);raw=shuffle(base.concat(base.map(q=>window.GEN?GEN.variant(q,base):q)))}
+ const out=[],seen=new Set();for(const q of raw){const m=toMC(q,raw);if(!m||m[2].length<2||seen.has(m[1]))continue;seen.add(m[1]);if(m[2].length>4){const r=m[2][m[3]];const w=shuffle(m[2].filter((_,i)=>i!==m[3])).slice(0,3);const o=shuffle([r,...w]);out.push(['mc',m[1],o,o.indexOf(r),m[4]])}else out.push(m);if(out.length>=n)break}return out}
+const pq=t=>{const s=String(t);const i=s.indexOf('⁂');return i>=0?`<div class="psg">${esc(s.slice(0,i))}</div><div class="qtext">${esc(s.slice(i+1))}</div>`:`<div class="qtext">${esc(s)}</div>`};
+/* ---------- play hub ---------- */
+function playHub(){return `<h1>🎮 ${PIT?'Giochi':'Play'}</h1><p class="muted">Sınıfta oyun modları: telefonlarla PIN ile katılınan canlı oyun (Kahoot tarzı), iki kişilik düello, turnuva ve takım savaşı.</p>
+ <div class="grid">
+ <div class="card" style="border:3px solid #7b2d8e"><h2 style="margin-top:0">📱 Live game (PIN)</h2><p>Kahoot tarzı: öğretmen oyunu kurar, ekranda 6 haneli PIN çıkar, öğrenciler <b>kendi telefonlarından</b> girer ve yarışır.</p><ol class="muted" style="padding-left:18px"><li><b>Öğretmen:</b> Teacher → <i>Start a live game</i> (ya da aşağıdaki Host düğmesi). Konuları, ♾ sonsuz soru kategorilerini, seviyeyi, soru tiplerini ve süreyi seç.</li><li><b>Öğrenci:</b> telefonda siteyi aç → <i>Class</i> (giriş yap) → <i>Live game</i> → PIN'i yaz.</li><li>Sadece iki öğrenci katılırsa telefondan <b>online düello</b> olur.</li></ol><div class="row"><a class="btn" href="#live">Join with PIN</a><a class="btn alt" href="#live">Host (teacher)</a></div></div>
+ <div class="card" style="border:3px solid #e5383b"><h2 style="margin-top:0">⚔️ Duel</h2><p>İki oyuncu aynı ekranda (akıllı tahta, tablet ya da bilgisayar) aynı soruya cevap verir. Doğru + hızlı olan daha çok puan alır.</p><a class="btn" href="#duel">Start a duel</a></div>
+ <div class="card" style="border:3px solid #e0a800"><h2 style="margin-top:0">🏆 Tournament</h2><p>4–16 oyuncu, eleme usulü düellolar. Kazanan bir üst tura çıkar; final galibi şampiyon olur.</p><a class="btn" href="#tourney">Start a tournament</a></div>
+ <div class="card" style="border:3px solid #1f6feb"><h2 style="margin-top:0">👥 Team battle</h2><p>Projeksiyonda 2–6 takım yarışır.</p><a class="btn" href="#battle">Team battle</a></div>
+ <div class="card" style="border:3px solid #1f9d55"><h2 style="margin-top:0">♾ Endless practice</h2><p>Her seferinde yeniden üretilen sorular; asla tükenmez.</p><a class="btn" href="#endless">Open</a></div></div>`}
+/* ---------- duel ---------- */
+let DU=store.get('duel',null)||{phase:'setup',p:['Player 1','Player 2'],src:'g:mix',n:10,secs:20};
+let dT=null;const dStop=()=>{if(dT){clearInterval(dT);dT=null}};
+const dSave=()=>store.set('duel',DU);
+function duelSetup(){return `<a class="crumb" href="#play">‹ Play</a><h1>⚔️ Duel</h1><p class="muted">İki oyuncu aynı soruya kendi tarafından cevap verir. Klavye: Oyuncu 1 → <b>1 2 3 4</b>, Oyuncu 2 → <b>7 8 9 0</b> (ya da ekrana dokun).</p>
+ <form id="duelf" class="qcard" style="max-width:720px"><div class="row"><label>Player 1<br><input class="namein" id="dp1" value="${esc(DU.p[0])}" maxlength="20"></label><label>Player 2<br><input class="namein" id="dp2" value="${esc(DU.p[1])}" maxlength="20"></label></div>
+ <div class="row" style="margin-top:12px"><label>Questions from<br><select id="dsrc" style="max-width:420px">${pSrcOptions(DU.src)}</select></label></div>
+ <div class="row" style="margin-top:12px"><label>Rounds <select id="dn">${[5,7,10,15,20].map(n=>`<option ${n===DU.n?'selected':''}>${n}</option>`).join('')}</select></label><label>Seconds <select id="ds">${[10,15,20,30,45].map(n=>`<option ${n===DU.secs?'selected':''}>${n}</option>`).join('')}</select></label></div>
+ <div class="row" style="margin-top:14px"><button class="btn">Start duel</button><span id="dmsg" class="muted"></span></div></form>`}
+function duelBoard(){return `<div class="row" style="justify-content:space-between;font:800 22px 'Baloo 2'"><span style="color:#e5383b">${esc(DU.p[0])}: ${DU.s[0]}</span><span class="muted" style="font-size:16px">${DU.tm?'🏆 '+esc(DU.tm)+' · ':''}${esc(pSrcName(DU.src))}</span><span style="color:#1f6feb">${esc(DU.p[1])}: ${DU.s[1]}</span></div>`}
+function duelQ(){const q=DU.qs[DU.i];const rev=DU.phase==='reveal';
+ const side=k=>`<div class="dpl" style="border-color:${k?'#1f6feb':'#e5383b'}"><h3 style="margin:.2em 0;color:${k?'#1f6feb':'#e5383b'}">${esc(DU.p[k])}${rev?` <span class="chip">+${DU.g[k]}</span>`:DU.pick[k]!=null?' <span class="chip">✔ locked</span>':''}</h3>${q[2].map((o,j)=>`<button class="dopt ${DU.pick[k]===j?'pick':''} ${rev&&j===q[3]?'right':''} ${rev&&DU.pick[k]===j&&j!==q[3]?'wrong':''}" data-dp="${k}" data-do="${j}" style="background:${AC[j%4]}" ${rev||DU.pick[k]!=null?'disabled':''}><span class="dk">${DK[k][j]||''}</span> ${esc(o)}</button>`).join('')}</div>`;
+ return `<div class="duelwrap">${duelBoard()}<div class="qcard" style="margin:10px 0"><span class="chip">${DU.tm&&DU.sd?'Sudden death':'Question '+(DU.i+1)+' / '+DU.qs.length}</span> <span class="timer" id="dtm">${rev?'':DU.left}</span><div class="bar" style="height:8px;margin:6px 0"><i id="dbar" style="width:${rev?0:DU.left/DU.secs*100}%"></i></div>${pq(q[1])}${rev&&q[4]?`<p class="muted">${esc(q[4])}</p>`:''}</div><div class="duel">${side(0)}${side(1)}</div>
+ ${rev?`<div class="row" style="margin-top:12px;justify-content:center"><button class="btn" id="dnext">${DU.i+1<DU.qs.length||DU.tie?'Next question':'See the winner'}</button></div>`:''}</div>`}
+function duelEnd(){const w=DU.s[0]===DU.s[1]?-1:DU.s[0]>DU.s[1]?0:1;const btns=DU.tm?'<button class="btn" id="tback2">Back to the bracket</button>':'<button class="btn" id="dagain">Rematch</button><button class="btn alt" id="dnew">New duel</button><a class="btn alt" href="#play">Play hub</a>';return `<div class="duelwrap">${duelBoard()}<h1 style="text-align:center">${w<0?'Berabere! It\'s a draw!':'🏆 '+esc(DU.p[w])+' wins!'}</h1><p style="text-align:center;font-size:1.3em">${esc(DU.p[0])} ${DU.s[0]} – ${DU.s[1]} ${esc(DU.p[1])}</p><div class="row" style="justify-content:center">${btns}</div></div>`}
+function duelView(){if(DU.phase==='q'||DU.phase==='reveal')return duelQ();if(DU.phase==='end')return duelEnd();return duelSetup()}
+function dRender(){dSave();if(!/^#?(duel|tourney)/.test(location.hash.slice(1)))return;app.innerHTML=DU.tm?tMatchWrap(duelView()):duelView();dBind()}
+function dStart(){DU.qs=pPool(DU.src,DU.n);if(DU.qs.length<2){DU.phase='setup';return false}DU.s=[0,0];DU.i=0;DU.tie=0;DU.sd=0;dRound();return true}
+function dRound(){DU.phase='q';DU.left=DU.secs;DU.pick=[null,null];DU.at=[0,0];DU.g=[0,0];dRender();dStop();dT=setInterval(()=>{DU.left--;const t=document.getElementById('dtm'),b=document.getElementById('dbar');if(t)t.textContent=Math.max(0,DU.left);if(b)b.style.width=Math.max(0,DU.left/DU.secs*100)+'%';if(DU.left<=0)dReveal()},1000)}
+function dPick(k,j){if(DU.phase!=='q'||DU.pick[k]!=null)return;DU.pick[k]=j;DU.at[k]=Math.max(0,DU.left);if(DU.pick[0]!=null&&DU.pick[1]!=null)dReveal();else dRender()}
+function dReveal(){dStop();if(DU.phase!=='q')return;const q=DU.qs[DU.i];const first=[0,1].filter(k=>DU.pick[k]===q[3]).sort((a,b)=>DU.at[b]-DU.at[a])[0];
+ [0,1].forEach(k=>{DU.g[k]=DU.pick[k]===q[3]?100+Math.round(50*DU.at[k]/DU.secs)+(k===first?25:0):0;DU.s[k]+=DU.g[k]});DU.phase='reveal';answerSound(DU.g[0]+DU.g[1]>0);dRender()}
+function dNext(){DU.i++;if(DU.i<DU.qs.length)return dRound();if(DU.tm&&DU.s[0]===DU.s[1]){const more=pPool(DU.src,3);if(more.length){DU.qs=DU.qs.concat(more);DU.sd=1;return dRound()}}DU.phase='end';dRender();playDone();if(DU.s[0]!==DU.s[1])addXP(10);if(DU.tm)tDone()}
+function dBind(){const f=document.getElementById('duelf');if(f)f.onsubmit=e=>{e.preventDefault();DU.p=[document.getElementById('dp1').value.trim()||'Player 1',document.getElementById('dp2').value.trim()||'Player 2'];DU.src=document.getElementById('dsrc').value;DU.n=+document.getElementById('dn').value;DU.secs=+document.getElementById('ds').value;DU.tm=null;if(!dStart())document.getElementById('dmsg').textContent='Bu kaynakta yeterli soru yok.'};
+ const n=document.getElementById('dnext');if(n)n.onclick=dNext;const a=document.getElementById('dagain');if(a)a.onclick=()=>dStart();const nw=document.getElementById('dnew');if(nw)nw.onclick=()=>{DU.phase='setup';dRender()};
+ const tb2=document.getElementById('tback2');if(tb2)tb2.onclick=()=>{location.hash='tourney';route()};const tb=document.getElementById('tback');if(tb)tb.onclick=()=>{dStop();TRN.cur=null;tSave();location.hash='tourney';route()}}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-dp]');if(b&&!b.disabled)dPick(+b.dataset.dp,+b.dataset.do)});
+document.addEventListener('keydown',e=>{if(!/^#(duel|tourney)/.test(location.hash)||DU.phase!=='q'||/input|select|textarea/i.test((e.target.tagName||'')))return;[0,1].forEach(k=>{const j=DK[k].indexOf(e.key);if(j>=0&&j<DU.qs[DU.i][2].length)dPick(k,j)})});
+/* ---------- tournament ---------- */
+let TRN=store.get('tourney',null)||{phase:'setup',names:'',src:'g:mix',n:5,secs:20};
+const tSave=()=>store.set('tourney',TRN);
+function tSetup(){return `<a class="crumb" href="#play">‹ Play</a><h1>🏆 Tournament</h1><p class="muted">Oyuncu (ya da takım) isimlerini her satıra bir tane yaz (2–16). Eşleşmeler rastgele yapılır; tek sayıda oyuncu varsa biri bay geçer. Her maç bir düellodur, beraberlikte "sudden death" soruları gelir.</p>
+ <form id="tf" class="qcard" style="max-width:760px"><label>Players<br><textarea id="tnames" rows="8" style="width:100%" placeholder="Ayşe&#10;Mert&#10;Zeynep&#10;Can">${esc(TRN.names)}</textarea></label>
+ <div class="row" style="margin-top:10px"><label>Questions from<br><select id="tsrc" style="max-width:420px">${pSrcOptions(TRN.src)}</select></label></div>
+ <div class="row" style="margin-top:10px"><label>Questions per match <select id="tn">${[3,5,7,10].map(n=>`<option ${n===TRN.n?'selected':''}>${n}</option>`).join('')}</select></label><label>Seconds <select id="ts">${[10,15,20,30].map(n=>`<option ${n===TRN.secs?'selected':''}>${n}</option>`).join('')}</select></label></div>
+ <div class="row" style="margin-top:14px"><button class="btn">Create bracket</button><span id="tmsg" class="muted"></span></div></form>`}
+function tBuild(list){let n=1;while(n<list.length)n*=2;const seeds=shuffle(list);const slots=[];for(let i=0;i<n;i++)slots.push(seeds[i]||null);
+ const r0=[];for(let i=0;i<n;i+=2)r0.push({a:slots[i],b:slots[i+1],w:null});const R=[r0];let m=r0.length;while(m>1){m/=2;R.push(Array.from({length:m},()=>({a:null,b:null,w:null})))}TRN.R=R;tAdvance()}
+function tAdvance(){let changed=true;while(changed){changed=false;TRN.R.forEach((r,ri)=>r.forEach((m,mi)=>{if(!m.w&&ri===0&&((m.a&&!m.b)||(!m.a&&m.b))){m.w=m.a||m.b;m.bye=1;changed=true}
+ if(m.w&&TRN.R[ri+1]){const nx=TRN.R[ri+1][Math.floor(mi/2)];const sl=mi%2?'b':'a';if(nx[sl]!==m.w){nx[sl]=m.w;changed=true}}}))}
+ const f=TRN.R[TRN.R.length-1][0];if(f.w){TRN.phase='done'}}
+function tBracket(){return `<div class="bracket">${TRN.R.map((r,ri)=>`<div class="bround"><h3>${ri===TRN.R.length-1?'Final':ri===TRN.R.length-2?'Semi-finals':'Round '+(ri+1)}</h3>${r.map((m,mi)=>`<div class="bm ${m.w?'done':''}"><div class="${m.w&&m.w===m.a?'w':''}">${esc(m.a||'—')}${m.sc?` <b>${m.sc[0]}</b>`:''}</div><div class="${m.w&&m.w===m.b?'w':''}">${esc(m.b||(m.bye?'bye':'—'))}${m.sc?` <b>${m.sc[1]}</b>`:''}</div>${!m.w&&m.a&&m.b?`<button class="btn sm" data-tm="${ri}-${mi}">▶ Play</button>`:''}</div>`).join('')}</div>`).join('')}</div>`}
+function tView(){if(TRN.phase==='setup'||!TRN.R)return tSetup();if(TRN.cur&&(DU.phase==='q'||DU.phase==='reveal'||DU.phase==='end')&&DU.tm)return tMatchWrap(duelView());
+ const champ=TRN.phase==='done'?TRN.R[TRN.R.length-1][0].w:null;
+ return `<a class="crumb" href="#play">‹ Play</a><h1>🏆 Tournament</h1><p class="muted">${esc(pSrcName(TRN.src))} · ${TRN.n} questions per match</p>${champ?`<div class="card" style="text-align:center;border:4px solid #e0a800"><h1>🏆 ${esc(champ)}</h1><p>Champion! Şampiyon!</p></div>`:''}${tBracket()}<div class="row sec"><button class="btn alt" id="treset">New tournament</button></div>`}
+function tMatchWrap(h){return `<div class="row" style="justify-content:space-between"><button class="btn sm alt" id="tback">‹ Bracket</button><b>🏆 Tournament match</b></div>`+h}
+function tPlay(ri,mi){const m=TRN.R[ri][mi];TRN.cur=[ri,mi];tSave();DU={phase:'setup',p:[m.a,m.b],src:TRN.src,n:TRN.n,secs:TRN.secs,tm:ri===TRN.R.length-1?'Final':'Round '+(ri+1)};if(!dStart()){alertNo()}}
+function alertNo(){notify('Bu kaynakta yeterli soru yok.')}
+function tDone(){if(!TRN.cur)return;const [ri,mi]=TRN.cur;const m=TRN.R[ri][mi];m.sc=DU.s.slice();m.w=DU.s[0]>=DU.s[1]?m.a:m.b;TRN.cur=null;tAdvance();tSave();if(TRN.phase==='done'){setTimeout(()=>{try{celebrate('🏆 '+TRN.R[TRN.R.length-1][0].w,'Tournament champion!')}catch(e){}},600)}}
+function tBind(){const f=document.getElementById('tf');if(f)f.onsubmit=e=>{e.preventDefault();TRN.names=document.getElementById('tnames').value;const list=[...new Set(TRN.names.split('\n').map(x=>x.trim()).filter(Boolean))].slice(0,16);TRN.src=document.getElementById('tsrc').value;TRN.n=+document.getElementById('tn').value;TRN.secs=+document.getElementById('ts').value;
+  if(list.length<2){document.getElementById('tmsg').textContent='En az 2 oyuncu yaz.';return}TRN.phase='bracket';TRN.cur=null;tBuild(list);tSave();route()};
+ const r=document.getElementById('treset');if(r)r.onclick=()=>{TRN.phase='setup';TRN.R=null;tSave();route()};
+ document.querySelectorAll('[data-tm]').forEach(b=>b.onclick=()=>{const [ri,mi]=b.dataset.tm.split('-').map(Number);tPlay(ri,mi)});dBind()}
+const _rtP=route;route=function(){const h=(location.hash||'').slice(1);if(h==='play'||h==='duel'||h==='tourney'){stopTimer();if(h!=='duel'&&h!=='tourney')dStop();
+  if(h==='duel'&&DU.tm){DU={phase:'setup',p:DU.p,src:DU.src,n:DU.n,secs:DU.secs}}
+  app.innerHTML=h==='play'?playHub():h==='duel'?duelView():tView();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t==='practice'));window.scrollTo(0,0);if(h==='duel')dBind();if(h==='tourney')tBind();return}
+ dStop();return _rtP.apply(this,arguments)};
+const _homeP=home;home=function(){const h=_homeP.apply(this,arguments);return h.replace(/(<\/h1>)/,`$1<div class="row" style="margin:6px 0 12px"><a class="btn" href="#play">🎮 Live game (PIN) · Duel · Tournament</a><a class="btn alt" href="#endless">♾ ${PIT?'Pratica infinita':'Endless practice'}</a></div>`)};
+const _swP=speakView;speakView=function(){return _swP.apply(this,arguments).replace(/(<\/h1>)/,`$1<div class="row" style="margin:4px 0 10px"><a class="btn sm alt" href="#play">🎮 Live game · Duel · Tournament</a></div>`)};
+/* PLAYX END */
+/* GENX START */
+/* Endless practice: question generators (English + Italian), topic-quiz variety, speaking/writing/fun expansion. Reads SPK.gen. */
+const GB=SPK.gen||{},GIT=window.SPKLANG==='it';
+const gpick=a=>a[Math.floor(Math.random()*a.length)];
+const gcap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const gsent=s=>gcap(s.replace(/\s+/g,' ').replace(/ ([.,!?])/g,'$1').replace(/([.!?]\s+)([a-zçğıöşü])/g,(m,a,b)=>a+b.toUpperCase()).trim());
+const TFL=GIT?['Vero','Falso']:['True','False'];
+function gmc(q,right,wr,why,n){n=n||4;const seen=new Set([norm(String(right))]);const w=[];for(const x of shuffle(wr.map(String)))if(x&&!seen.has(norm(x))){seen.add(norm(x));w.push(x)}if(!w.length)return null;const o=shuffle([right,...w.slice(0,n-1)]);return ['mc',q,o,o.indexOf(right),why||'']}
+const gtf=(q,ok,why)=>['mc',q,TFL.slice(),ok?0:1,why||''];
+const ggap=(q,ans,why)=>['gap',q,Array.isArray(ans)?ans:[ans],why||''];
+const TFQ=GIT?'Vero o falso?':'True or false?';
+/* ---------- generic transforms: one existing item → a new question type ---------- */
+function gVariant(it,sib){
+ const opts=[];
+ if(it[0]==='mc'){const right=it[2][it[3]],wrong=it[2].filter((_,i)=>i!==it[3]);
+  opts.push(()=>{const o=shuffle(it[2]);return ['mc',it[1],o,o.indexOf(right),it[4]]});
+  opts.push(()=>{const ok=Math.random()<.5;const show=ok?right:gpick(wrong);return gtf(`${TFQ}\n${it[1]}\n→ ${show}`,ok,(GIT?'Risposta: ':'Answer: ')+right+(it[4]?'. '+it[4]:''))});
+  if(String(right).split(/\s+/).length<=3&&String(right).length<=26&&!/[⁂/]/.test(right)&&!/^(true|false|vero|falso)$/i.test(right))opts.push(()=>ggap(it[1].includes('___')?it[1]:it[1]+(GIT?'\n(Scrivi la risposta)':'\n(Type the answer)'),[right],it[4]));
+ }else if(it[0]==='gap'){const right=String(it[2][0]);const d=(sib||[]).filter(x=>x[0]==='gap').map(x=>String(x[2][0])).concat((sib||[]).filter(x=>x[0]==='mc').map(x=>String(x[2][x[3]])));
+  opts.push(()=>it);
+  if(d.length>=2)opts.push(()=>gmc(it[1],right,d,it[3]));
+  if(d.length&&it[1].includes('___'))opts.push(()=>{const ok=Math.random()<.5;const show=ok?right:gpick(d.filter(x=>norm(x)!==norm(right))||[right]);return show?gtf(`${TFQ}\n${it[1].replace(/_{3,}( _{3,})*/,show.toUpperCase())}`,norm(show)===norm(right),(GIT?'Risposta: ':'Answer: ')+right):null});
+ }
+ const f=gpick(opts.filter(Boolean));const r=f?f():null;return r||it}
+/* ---------- English grammar engine ---------- */
+const GEN_EN=(()=>{if(GIT||!GB.verbs)return null;
+ const T=GB.tenses,TK={};T.forEach(t=>TK[t.k]=t);const KS=T.map(t=>t.k);
+ const sg3=s=>s[1]===3&&!s[2];
+ const sIn=s=>s[0]==='I'?'I':/^(My|Our|The|They|We|You|It|That)\b/.test(s[0])?s[0][0].toLowerCase()+s[0].slice(1):s[0];
+ const be=(s,past)=>past?((sg3(s)||(s[1]===1&&!s[2]))?'was':'were'):(s[1]===1&&!s[2]?'am':sg3(s)?'is':'are');
+ const has=s=>sg3(s)?'has':'have';
+ function F(k,s,v){const [b,s3,p,pp,ing]=v;return {PS:sg3(s)?s3:b,PC:be(s)+' '+ing,PaS:p,PaC:be(s,1)+' '+ing,PP:has(s)+' '+pp,PPC:has(s)+' been '+ing,PaP:'had '+pp,PaPC:'had been '+ing,WILL:'will '+b,GOING:be(s)+' going to '+b,FC:'will be '+ing,FP:'will have '+pp}[k]}
+ function NEG(k,s,v){const [b,s3,p,pp,ing]=v;return {PS:(sg3(s)?'does':'do')+' not '+b,PC:be(s)+' not '+ing,PaS:'did not '+b,PaC:be(s,1)+' not '+ing,PP:has(s)+' not '+pp,PPC:has(s)+' not been '+ing,PaP:'had not '+pp,PaPC:'had not been '+ing,WILL:'will not '+b,GOING:be(s)+' not going to '+b,FC:'will not be '+ing,FP:'will not have '+pp}[k]}
+ function QU(k,s,v){const [b,s3,p,pp,ing]=v;return {PS:[sg3(s)?'does':'do',b],PC:[be(s),ing],PaS:['did',b],PaC:[be(s,1),ing],PP:[has(s),pp],PPC:[has(s),'been '+ing],PaP:['had',pp],PaPC:['had','been '+ing],WILL:['will',b],GOING:[be(s),'going to '+b],FC:['will','be '+ing],FP:['will','have '+pp]}[k]}
+ const CT=[[/\bI am not\b/,"I'm not"],[/\bdo not\b/,"don't"],[/\bdoes not\b/,"doesn't"],[/\bdid not\b/,"didn't"],[/\bis not\b/,"isn't"],[/\bare not\b/,"aren't"],[/\bwas not\b/,"wasn't"],[/\bwere not\b/,"weren't"],[/\bhave not\b/,"haven't"],[/\bhas not\b/,"hasn't"],[/\bhad not\b/,"hadn't"],[/\bwill not\b/,"won't"]];
+ const contr=x=>{let y=x;CT.forEach(([r,c])=>y=y.replace(r,c));return y};
+ const TAG={PC:'a',PPC:'a',PaC:'a',FC:'a',PaPC:'a',PP:'x',PaP:'d',FP:'d'};
+ function fill(fr,s,slot,v){const t=fr.t.replace('{S}',sIn(s)).replace(/\{R\}/g,s[3]).replace(/\{P\}/g,s[4]).replace('{WAS}',be(s,1)).replace('{HAS}',has(s)).replace('{ISARE}',be(s)).replace('{HASNT}',sg3(s)?"hasn't":"haven't").replace('{V}',slot).replace('{O}',v[6]||'');return gsent(t)}
+ function ctx(k,avoid){const fs=TK[k].frames.filter(f=>!avoid||!(f.ex||[]).includes(avoid));if(!fs.length)return null;const fr=gpick(fs);
+  const v=fr.v||gpick(GB.verbs.filter(x=>!fr.g||x[7].includes(fr.g)));let s=fr.s||(fr.t.includes('{S}')?gpick(GB.subjects):GB.subjects[0]);return {k,fr,v,s,ans:F(k,s,v)}}
+ const forms=(c,ks)=>[...new Set(ks.filter(x=>x!==c.k&&!(c.fr.ex||[]).includes(x)).map(x=>F(x,c.s,c.v)))].filter(f=>f!==c.ans);
+ const gapQ=c=>fill(c.fr,c.s,'___ ('+c.v[0]+')',c.v);
+ const full=(c,f)=>fill(c.fr,c.s,f,c.v);
+ const why=c=>`${TK[c.k].n}: ${TK[c.k].why} ✔ ${full(c,c.ans)}`;
+ function simple(k,notI){const g=TAG[k];const v=gpick(GB.verbs.filter(x=>!g||x[7].includes(g)));const s=gpick(GB.subjects.filter(x=>!notI||x[0]!=='I'));return {k,s,v,o:v[6],sig:gpick(TK[k].sig)}}
+ const sline=(c,f)=>gsent(`${sIn(c.s)} ${f} ${c.o} ${c.sig}.`);
+ function item(k,pool,type){
+  const pair=pool.length===2;const avoid=pair?pool.find(x=>x!==k):null;
+  type=type||gpick(pair?['mc','mc','mc','gap','which','tf','name','fix']:['mc','mc','gap','gap','which','tf','name','neg','q','fix','sig','order']);
+  if(['neg','q','sig','order'].includes(type)){const c=simple(k,type==='q');
+   if(type==='neg'){const f=gsent(`${sIn(c.s)} ${NEG(k,c.s,c.v)} ${c.o} ${c.sig}.`);return ggap(`Make this sentence negative:\n“${sline(c,F(k,c.s,c.v))}”`,[f,contr(f)],`${TK[k].n} negative: ${contr(f)}`)}
+   if(type==='q'){const [a,r]=QU(k,c.s,c.v);const qq=gsent(`${a} ${sIn(c.s)} ${r} ${c.o} ${c.sig}`)+'?';return ggap(`Make a question:\n“${sline(c,F(k,c.s,c.v))}”`,[qq],`${TK[k].n} question: ${qq}`)}
+   if(type==='sig'){return gmc(`Choose the best time expression:\n“${gsent(sIn(c.s)+' '+F(k,c.s,c.v)+' '+c.o)} ___.”`,c.sig,TK[k].bad,`${TK[k].n}: ${TK[k].why}`)}
+   const sen=sline(c,F(k,c.s,c.v)).replace(/\.$/,'');const w=sen.split(' ');return ggap(`Put the words in order (${TK[k].n}):\n${shuffle(w).join(' / ')}`,[sen],sen+'.')}
+  let c=ctx(k,avoid);if(!c&&pair){k=avoid;c=ctx(k,pool.find(x=>x!==k))}if(!c)return null;
+  const wk=pair?pool:KS,wf=forms(c,wk);
+  if(type==='mc')return gmc(gapQ(c),c.ans,wf,why(c));
+  if(type==='gap')return ggap(gapQ(c),[c.ans],why(c));
+  if(type==='which')return gmc('Which sentence is correct?',full(c,c.ans),wf.map(f=>full(c,f)),why(c));
+  if(type==='tf'){if(!wf.length)return ggap(gapQ(c),[c.ans],why(c));const ok=Math.random()<.5;return gtf(`${TFQ} This sentence is correct:\n“${full(c,ok?c.ans:gpick(wf))}”`,ok,why(c))}
+  if(type==='name')return gmc(`Which tense is used?\n“${full(c,c.ans)}”`,TK[c.k].n,wk.filter(x=>x!==c.k&&!(c.fr.ex||[]).includes(x)).map(x=>TK[x].n),TK[c.k].why);
+  if(type==='fix'){if(!wf.length)return ggap(gapQ(c),[c.ans],why(c));const s1=full(c,c.ans);return ggap(`Correct the mistake. Write the whole sentence:\n“${full(c,gpick(wf))}”`,[s1,contr(s1)],why(c))}
+  return null}
+ /* verb parts for any base verb */
+ function vp(b){const v=GB.verbs.find(x=>x[0]===b);if(v)return v;const ir=GB.irr[b];const s3=b==='have'?'has':b==='be'?'is':/(s|sh|ch|x|o|z)$/.test(b)?b+'es':/[^aeiou]y$/.test(b)?b.slice(0,-1)+'ies':b+'s';
+  const ed=/e$/.test(b)?b+'d':/[^aeiou]y$/.test(b)?b.slice(0,-1)+'ied':/^(stop|plan|drop|shop|chat|travel)$/.test(b)?b+(b==='travel'?'led':b.slice(-1)+'ed'):b+'ed';
+  const ing=/ie$/.test(b)?b.slice(0,-2)+'ying':/[^e]e$/.test(b)&&b!=='be'?b.slice(0,-1)+'ing':/^(stop|plan|drop|shop|chat|run|swim|sit|get|win|put|cut)$/.test(b)?b+b.slice(-1)+'ing':b+'ing';
+  return ir?[b,s3,ir[0].split('/')[0],ir[1],ing,'','','']:[b,s3,ed,ed,ing,'','','']}
+ /* passive */
+ const PT=[['PS','every week','Present Simple passive: am/is/are + V3'],['PaS','yesterday','Past Simple passive: was/were + V3'],['PC','right now','Present Continuous passive: am/is/are being + V3'],['PP','three times so far this month','Present Perfect passive: have/has been + V3'],['WILL','tomorrow','Future passive: will be + V3'],['PaP','before the guests arrived','Past Perfect passive: had been + V3'],['FP','by Friday','Future Perfect passive: will have been + V3']];
+ function pform(k,pl,pp){const b=pl?'are':'is',w=pl?'were':'was',h=pl?'have':'has';return {PS:b+' '+pp,PaS:w+' '+pp,PC:b+' being '+pp,PP:h+' been '+pp,WILL:'will be '+pp,PaP:'had been '+pp,FP:'will have been '+pp,PaC:w+' being '+pp}[k]}
+ function passiveItem(){const [o,pl,b,ag]=gpick(GB.passive);const v=vp(b);const [k,sig,rule]=gpick(PT);const pp=v[3];const right=pform(k,pl,pp);
+  const wrong=PT.filter(x=>x[0]!==k).map(x=>pform(x[0],pl,pp)).concat([pl?b:v[1],v[2],(pl?'are ':'is ')+v[4]]);
+  const sen=a=>gsent(`${o} ${a} ${ag} ${sig}.`);const ty=gpick(['mc','mc','gap','which','active']);
+  if(ty==='mc')return gmc(sen(`___ (${b})`),right,wrong,rule+' ✔ '+sen(right));
+  if(ty==='gap')return ggap(sen(`___ (${b})`),[right],rule+' ✔ '+sen(right));
+  if(ty==='which')return gmc('Which passive sentence is correct?',sen(right),wrong.map(sen),rule);
+  if(!ag.startsWith('by ')||k==='PC'||k==='PP')return gmc(sen(`___ (${b})`),right,wrong,rule);
+  const sub=ag.slice(3),spl=/s$/.test(sub)&&!/ss$/.test(sub);const S=[gcap(sub),3,spl?1:0];const obj=o.replace(/^The /,'the ').replace(/^This /,'this ');
+  const act=gsent(`${gcap(sub)} ${F(k,S,v)} ${obj} ${sig}.`);return ggap(`Rewrite in the passive:\n“${act}”`,[sen(right),gsent(`${o} ${right} ${sig}.`)],rule+' ✔ '+sen(right))}
+ /* conditionals */
+ const sgx=t=>!/^(I|you|we|they|my parents)$/i.test(t);
+ const T3={tomorrow:'yesterday','this weekend':'last weekend',now:'then'};
+ function cParts(t,c){const [is,iv,io,rs,rv,ro]=c;const a=vp(iv),r=vp(rv);const s3=sgx(is);
+  const ifv={0:s3?a[1]:a[0],1:s3?a[1]:a[0],2:iv==='be'?'were':a[2],3:'had '+a[3]}[t];const rsv=sgx(rs);
+  const resv={0:rsv?r[1]:r[0],1:'will '+rv,2:'would '+rv,3:'would have '+r[3]}[t];const iob=t===3&&T3[io]?T3[io]:io;return {is,iob,ifv,rs,resv,ro,iv,rv}}
+ const CR={0:'Type 0 (general truth): If + Present Simple, Present Simple.',1:'Type 1 (real/possible): If + Present Simple, will + V1.',2:'Type 2 (unreal present/future): If + Past Simple, would + V1.',3:'Type 3 (unreal past): If + had + V3, would have + V3.'};
+ function condItem(){const zi=[5,7,9,17];const ci=Math.floor(Math.random()*GB.cond.length);const c=GB.cond[ci];const t=zi.includes(ci)?gpick([0,1,2,3]):gpick([1,1,2,2,3]);const p=cParts(t,c);
+  const S=(iv,rv)=>gsent(`If ${p.is} ${iv} ${p.iob}, ${p.rs} ${rv} ${p.ro}.`);const ty=gpick(['res','if','type','which']);
+  const allR=[0,1,2,3].map(x=>cParts(x,c).resv),allI=[0,1,2,3].map(x=>cParts(x,c).ifv);
+  if(ty==='res')return gmc(S(p.ifv,`___ (${p.rv})`),p.resv,allR,CR[t]+' ✔ '+S(p.ifv,p.resv));
+  if(ty==='if')return t===0||t===1?ggap(S(`___ (${p.iv})`,p.resv),[p.ifv],CR[t]+' ✔ '+S(p.ifv,p.resv)):gmc(S(`___ (${p.iv})`,p.resv),p.ifv,allI,CR[t]+' ✔ '+S(p.ifv,p.resv));
+  if(ty==='type')return gmc(`Which type of conditional is this?\n“${S(p.ifv,p.resv)}”`,'Type '+t,['Type 0','Type 1','Type 2','Type 3'],CR[t]);
+  const w=[0,1,2,3].filter(x=>x!==t).map(x=>S(p.ifv,cParts(x,c).resv)).concat(t===2?[S(cParts(1,c).ifv,p.resv)]:[]);return gmc('Which sentence is grammatically correct?',S(p.ifv,p.resv),w,CR[t])}
+ function relItem(){const ty=gpick(Object.keys(GB.rel));const [n,c]=gpick(GB.rel[ty]);const q=gsent(`${n} ___ ${c}`);const R={who:'who = people',which:'which = things/animals',where:'where = places (in which)',whose:'whose = possession (kimin)',when:'when = time'};
+  return Math.random()<.7?gmc(q,ty,['who','which','where','whose','when'].filter(x=>x!==ty),R[ty]):ggap(q+'\n(who / which / where / whose / when)',[ty].concat(ty==='who'||ty==='which'?['that']:[]),R[ty])}
+ function compItem(){if(Math.random()<.5){const [b,c,r]=gpick(GB.adjCtx);const a=GB.adj.find(x=>x[0]===b);const w=[a[1],a[2],'more '+b,'most '+b,b+'er',b,'the '+a[1],'more '+a[1]].filter(x=>x!==r);return Math.random()<.6?gmc(c+` (${b})`,r,w,`${b} → ${a[1]} → ${a[2]}`):ggap(c+` (${b})`,[r],`${b} → ${a[1]} → ${a[2]}`)}
+  const a=gpick(GB.adj);const sup=Math.random()<.5;const r=sup?a[2]:a[1];const bad=[a[0]+'er','more '+a[0],'the '+a[0]+'est','the most '+a[0],a[0]+'est',a[1],a[2],'most '+a[0]];return gmc(`${sup?'Superlative':'Comparative'} of “${a[0]}”?`,r,bad,`${a[0]} → ${a[1]} → ${a[2]}`)}
+ function aanItem(){const [w,a]=gpick(GB.aan);return gmc(`___ ${w}`,a,['a','an'].filter(x=>x!==a),a==='an'?'Sesli harf SESİ ile başlıyor → an':'Sessiz harf SESİ ile başlıyor (you-, w-, h-) → a',2)}
+ function prepItem(){const [e,p]=gpick(GB.ptime);return gmc(`I'll see you ___ ${e}.`,p,['in','on','at'],'at: saat/an; on: gün/tarih; in: ay/yıl/mevsim/uzun dönem',3)}
+ function plurItem(){const [s,p]=gpick(GB.plur);const w=[s+'s',s+'es',p+'s',s];return Math.random()<.5?ggap(`Plural of “${s}”?`,[p],`${s} → ${p}`):gmc(`Plural of “${s}”?`,p,w,`${s} → ${p}`)}
+ function mmItem(){const [n,c]=gpick(GB.mm);return gmc(`How ___ ${n} do you have?`,c?'many':'much',['much','many'].filter(x=>x!==(c?'many':'much')),c?'Sayılabilir çoğul → many':'Sayılamaz → much',2)}
+ function irrItem(){const ks=Object.keys(GB.irr).filter(k=>k!=='be');const b=gpick(ks);const [p,pp]=GB.irr[b];const tr=GB.irrTr[b]||'';const ty=gpick(['v2','v3','tr','triple','v2t']);
+  const reg=b.replace(/e$/,'')+'ed';const others=shuffle(ks).slice(0,6).map(k=>GB.irr[k]);
+  if(ty==='v2')return ggap(`Past simple (V2) of “${b}” (${tr})?`,p.split('/'),`${b} – ${p} – ${pp}`);
+  if(ty==='v3')return gmc(`Past participle (V3) of “${b}”?`,pp,[reg,p===pp?b+'en':p,others[0][1],others[1][1]],`${b} – ${p} – ${pp}`);
+  if(ty==='tr')return gmc(`“${b}” means…`,tr,shuffle(ks).slice(0,5).map(k=>GB.irrTr[k]).filter(x=>x!==tr),`${b} – ${p} – ${pp}`);
+  if(ty==='v2t')return gmc(`Yesterday I ___ (${b}) …`,p.split('/')[0],[reg,pp===p?b:pp,b+'s'],`${b} – ${p} – ${pp}`);
+  return gmc('Which verb forms are correct?',`${b} – ${p} – ${pp}`,[`${b} – ${reg} – ${reg}`,`${b} – ${p} – ${p===pp?reg:p}`,`${b} – ${pp} – ${p}`].filter(x=>x!==`${b} – ${p} – ${pp}`),`${b} – ${p} – ${pp}`)}
+ return {T,TK,KS,item,passiveItem,condItem,relItem,compItem,aanItem,prepItem,plurItem,mmItem,irrItem}})();
+const GEN_IT=(()=>{if(!GIT||!GB.verbs||GB.lang!=='it')return null;
+ const T=GB.tenses,TK={};T.forEach(t=>TK[t.k]=t);const KS=T.map(t=>t.k);
+ const cl=v=>v.c!=='irr'?v.c:v.i.slice(-3);const stem=v=>v.i.slice(0,-3);
+ const END={are:['o','i','a','iamo','ate','ano'],ere:['o','i','e','iamo','ete','ono'],ire:['o','i','e','iamo','ite','ono'],isc:['isco','isci','isce','iamo','ite','iscono']};
+ const join=(st,e,hard)=>{if(/i$/.test(st)&&/^i/.test(e))st=st.slice(0,-1);else if(hard&&/[cg]$/.test(st)&&/^[ie]/.test(e))st+='h';return st+e};
+ const pres=(v,p)=>v.pres?v.pres[p]:join(stem(v),END[v.c][p],v.c==='are');
+ const imp=(v,p)=>(v.impst||stem(v)+({are:'a',ere:'e',ire:'i',isc:'i'}[cl(v)]))+['vo','vi','va','vamo','vate','vano'][p];
+ const futSt=v=>{if(v.fut)return v.fut;const c=cl(v);let s=stem(v);if(c==='are'){if(/[cg]i$/.test(s))s=s.slice(0,-1);else if(/[cg]$/.test(s))s+='h';return s+'er'}return s+(c==='ere'?'er':'ir')};
+ const AV=GB.avere,ES=GB.essere,IAV=['avevo','avevi','aveva','avevamo','avevate','avevano'],IES=['ero','eri','era','eravamo','eravate','erano'];
+ const agree=(pp,s)=>{const pl=s[1]>=3,g=s[2],b=pp.slice(0,-1);if(g==='x')return [b+(pl?'i':'o'),b+(pl?'e':'a')];return [b+(pl?(g==='f'?'e':'i'):(g==='f'?'a':'o'))]};
+ function F(k,s,v){const p=s[1];
+  if(k==='PRES')return [pres(v,p)];if(k==='IMP')return [imp(v,p)];
+  if(k==='FUT')return [futSt(v)+['ò','ai','à','emo','ete','anno'][p]];if(k==='COND')return [futSt(v)+['ei','esti','ebbe','emmo','este','ebbero'][p]];
+  if(k==='CONG')return [v.cong?v.cong[p]:join(stem(v),(cl(v)==='are'?['i','i','i','iamo','iate','ino']:cl(v)==='isc'?['isca','isca','isca','iamo','iate','iscano']:['a','a','a','iamo','iate','ano'])[p],cl(v)==='are')];
+  const aux=(k==='PP'?(v.a==='e'?ES:AV):(v.a==='e'?IES:IAV))[p];if(v.a!=='e')return [aux+' '+v.pp];
+  const ag=agree(v.pp,s);return ag.length>1?[aux+' '+ag[0]+'/'+ag[1].slice(-1),...ag.map(x=>aux+' '+x)]:[aux+' '+ag[0]]}
+ const sIn=s=>/^(Marco|Giulia)$/.test(s[0])?s[0]:s[0][0].toLowerCase()+s[0].slice(1);
+ const fill=(fr,s,slot,v)=>gsent(fr.t.replace('{S}',sIn(s)).replace('{V}',slot).replace('{O}',v.o));
+ function ctx(k,avoid){const fs=TK[k].frames.filter(f=>!avoid||!(f.ex||[]).includes(avoid));if(!fs.length)return null;const fr=gpick(fs);const v=gpick(GB.verbs.filter(x=>!fr.g||x.g.includes(fr.g)));const s=fr.s||gpick(GB.subjects.filter(x=>!fr.ns||x[1]!==0));const f=F(k,s,v);return {k,fr,v,s,ans:f[0],acc:f.length>1?f.slice(1).concat(f[0]):f}}
+ const forms=(c,ks)=>[...new Set(ks.filter(x=>x!==c.k&&!(c.fr.ex||[]).includes(x)).map(x=>F(x,c.s,c.v)[0]))].filter(f=>f!==c.ans);
+ const why=c=>`${TK[c.k].n}: ${TK[c.k].why} ✔ ${fill(c.fr,c.s,c.ans,c.v)}`;
+ function item(k,pool,type){const pair=pool.length===2;const avoid=pair?pool.find(x=>x!==k):null;
+  type=type||gpick(pair?['mc','mc','mc','gap','which','tf','name','fix']:['mc','mc','gap','gap','which','tf','name','fix','neg']);
+  let c=ctx(k,avoid);if(!c&&pair){k=avoid;c=ctx(k,pool.find(x=>x!==k))}if(!c)return null;const wk=pair?pool:KS,wf=forms(c,wk);
+  const gq=fill(c.fr,c.s,`___ (${c.v.i})`,c.v),full=f=>fill(c.fr,c.s,f,c.v);
+  if(type==='mc')return gmc(gq,c.ans,wf,why(c));if(type==='gap')return ggap(gq,c.acc,why(c));
+  if(type==='which')return gmc('Quale frase è corretta?',full(c.ans),wf.map(full),why(c));
+  if(type==='tf'){if(!wf.length)return ggap(gq,c.acc,why(c));const ok=Math.random()<.5;return gtf(`Vero o falso? La frase è corretta:\n«${full(ok?c.ans:gpick(wf))}»`,ok,why(c))}
+  if(type==='name')return gmc(`Quale tempo verbale è usato?\n«${full(c.ans)}»`,TK[c.k].n,wk.filter(x=>x!==c.k&&!(c.fr.ex||[]).includes(x)).map(x=>TK[x].n),TK[c.k].why);
+  if(type==='neg'){const a=c.acc.map(f=>full('non '+f));return ggap(`Rendi negativa la frase:\n«${full(c.ans)}»`,a,'Olumsuz: fiilden önce non. ✔ '+a[0])}
+  if(!wf.length)return ggap(gq,c.acc,why(c));return ggap(`Correggi l'errore. Scrivi tutta la frase:\n«${full(gpick(wf))}»`,c.acc.map(full),why(c))}
+ const N=GB.nouns;
+ function artItem(){const n=gpick(N);const k=gpick(['d','i','p']);
+  if(k==='d')return gmc(`Articolo determinativo: ___ ${n[0]}`,n[1],['il','lo','la',"l'"],'il/lo/la/l\': lo → s+consonante, z, ps, gn, y; l\' → vocale.');
+  if(k==='i')return gmc(`Articolo indeterminativo: ___ ${n[0]}`,n[2],['un','uno','una',"un'"],"un/uno/una/un': uno → s+consonante, z, ps, gn; un' → femminile + vocale.");
+  return gmc(`Plurale: ___ ${n[3]}`,n[4],['i','gli','le'],'i (il), gli (lo/l\' maschile), le (femminile).',3)}
+ function prepItem(){const n=gpick(N);const ps=Object.keys(GB.prepArt);const p=gpick(ps);const pl=Math.random()<.4;const art=pl?n[4]:n[1];const r=GB.prepArt[p][art];if(!r)return null;const nn=pl?n[3]:n[0];
+  const w=ps.filter(x=>x!==p).map(x=>GB.prepArt[x][art]).concat(Object.values(GB.prepArt[p]).filter(x=>x!==r));
+  return Math.random()<.65?gmc(`${p} + ${art}${art.endsWith("'")?'':' '}${nn} → ___ ${nn}`,r,w,`${p} + ${art} = ${r}`):ggap(`${p} + ${art}${art.endsWith("'")?'':' '}${nn} → ___ ${nn}`,[r],`${p} + ${art} = ${r}`)}
+ function eaItem(){const s=gpick(GB.subjects);const e=Math.random()<.5;const p=s[1];const ctxs=e?['a casa','stanchi oggi','in classe','al cinema']:['fame','un cane','sedici anni','molti amici'];const c=gpick(ctxs);const A=e?GB.essere:GB.avere;
+  const ctxF=e&&c==='stanchi oggi'?(s[1]>=3?(s[2]==='f'?'stanche oggi':'stanchi oggi'):(s[2]==='f'?'stanca oggi':'stanco oggi')):c;
+  return gmc(`${gsent(sIn(s)+' ___ ('+(e?'essere':'avere')+') '+ctxF+'.')}`,A[p],A.concat(e?GB.avere:GB.essere).filter(x=>x!==A[p]),`${e?'essere':'avere'}: ${A.join(', ')}`)}
+ function plurItem(){const n=gpick(N.filter(x=>x[0]!==x[3]||Math.random()<.3));const w=[n[0].replace(/[aeo]$/,'i'),n[0].replace(/[aeio]$/,'e'),n[0]+'s',n[0]];return gmc(`Plurale di «${n[0]}»?`,n[3],w,`${n[0]} → ${n[3]}`)}
+ const cats=[];const add=(id,title,grp,fn)=>cats.push({id,title,grp,fn});
+ add('itense:all','Tutti i tempi verbali','Tempi verbali',()=>item(gpick(KS),KS));
+ T.forEach(t=>add('itense:'+t.k,t.n,'Tempi verbali',()=>item(t.k,KS)));
+ add('ivs:all','Confronti: coppie a caso','Confronti tra tempi',()=>{const a=gpick(KS),b=gpick(KS.filter(x=>x!==a));return item(gpick([a,b]),[a,b])});
+ for(let i=0;i<KS.length;i++)for(let j=i+1;j<KS.length;j++){const a=KS[i],b=KS[j];add(`ivs:${a}-${b}`,`${TK[a].n} vs ${TK[b].n}`,'Confronti tra tempi',()=>item(gpick([a,b]),[a,b]))}
+ add('iart','Articoli','Altra grammatica',artItem);add('iprep','Preposizioni articolate','Altra grammatica',prepItem);add('iea','Essere e avere','Altra grammatica',eaItem);add('iplur','Plurali','Altra grammatica',plurItem);
+ const MAP=[[/congiuntivo/i,'itense:CONG'],[/condizionale/i,'itense:COND'],[/futuro vs condizionale/i,'ivs:FUT-COND'],[/passato prossimo vs imperfetto/i,'ivs:PP-IMP'],[/trapassato/i,'itense:TRAP'],[/passato prossimo|participi/i,'itense:PP'],[/imperfetto/i,'itense:IMP'],[/futuro/i,'itense:FUT'],[/presente/i,'itense:PRES'],[/articoli/i,'iart'],[/preposizioni articolate/i,'iprep'],[/essere e avere|essere vs avere/i,'iea'],[/nomi/i,'iplur']];
+ const forTitle=t=>{const m=MAP.find(([re])=>re.test(t));return m?m[1]:null};
+ return {cats,forTitle,F,item}})();
+/* ---------- knowledge banks (trivia, literature, words) ---------- */
+const GKB=(()=>{const L=GB.lit||[];
+ function litItem(){const x=gpick(L);const [a,w,ty,per]=x;const k=gpick(['who','what','type','period','tf']);
+  if(k==='who')return gmc(GIT?`Chi ha scritto «${w}»?`:`Who wrote “${w}”?`,a,L.filter(y=>y[0]!==a).map(y=>y[0]),`${a}: ${w} (${ty}, ${per})`);
+  if(k==='what')return gmc(GIT?`Quale opera è di ${a}?`:`Which work is by ${a}?`,w,L.filter(y=>y[0]!==a).map(y=>y[1]),`${a}: ${w}`);
+  if(k==='type'){const tys=[...new Set(L.map(y=>y[2]))].filter(t=>t!==ty);return gmc(GIT?`«${w}» di ${a} è…`:`“${w}” by ${a} is a…`,ty,tys,`${w}: ${ty}`)}
+  if(k==='period'){const ps=[...new Set(L.map(y=>y[3]))].filter(t=>t!==per);return gmc(GIT?`A quale periodo appartiene «${w}» (${a})?`:`Which period does “${w}” (${a}) belong to?`,per,ps,`${a}: ${per}`)}
+  const ok=Math.random()<.5;const au=ok?a:gpick(L.filter(y=>y[0]!==a))[0];return gtf(`${TFQ}\n${GIT?`«${w}» è stato scritto da ${au}.`:`“${w}” was written by ${au}.`}`,ok,`${a}: ${w}`)}
+ const tri=[];const add=(cat,lv,q,a,w,talk)=>tri.push([cat,lv,q,a,w,talk||'']);
+ if(!GIT&&GB.capitals){const C=GB.capitals;C.forEach(([c,k])=>{add('Geography','A2',`What is the capital of ${c}?`,k,shuffle(C.filter(x=>x[1]!==k)).slice(0,3).map(x=>x[1]),`Have you been to ${k}? What do you know about it?`);add('Geography','A2',`${k} is the capital of…`,c,shuffle(C.filter(x=>x[0]!==c)).slice(0,3).map(x=>x[0]),`Would you like to visit ${c}? Why?`)});
+  GB.nation.forEach(([c,n,l])=>{add('People & languages','A1',`A person from ${c} is…`,n,shuffle(GB.nation.filter(x=>x[1]!==n)).slice(0,3).map(x=>x[1]),'Do you know anyone from another country?');add('People & languages','A2',`Which language(s) do people speak in ${c}?`,l,shuffle([...new Set(GB.nation.map(x=>x[2]))].filter(x=>x!==l)).slice(0,3),'Which languages would you like to learn?')});
+  GB.animals.forEach(([a,b,s])=>{add('Animals','A1',`A baby ${a} is called a…`,b,shuffle(GB.animals.filter(x=>x[1]!==b)).slice(0,3).map(x=>x[1]),'What is your favourite baby animal?');add('Animals','A2',`Which sound does a ${a} make? It…`,s,shuffle([...new Set(GB.animals.map(x=>x[2]))].filter(x=>x!==s)).slice(0,3),'Can you make the sound of three animals?')});
+  GB.opposites.forEach(([a,b])=>add('Words','A2',`What is the opposite of “${a}”?`,b,shuffle(GB.opposites.filter(x=>x[1]!==b)).slice(0,3).map(x=>x[1]),`Make a sentence with “${a}” and “${b}”.`));
+  GB.synonyms.forEach(([a,b])=>add('Words','B1',`Which word means almost the same as “${a}”?`,b,shuffle(GB.synonyms.filter(x=>x[1]!==b)).slice(0,3).map(x=>x[1]),`Which word is more formal: ${a} or ${b}?`));
+  GB.sciences.forEach(([d,s])=>add('Science','B1',`What do we call ${d}?`,s,shuffle(GB.sciences.filter(x=>x[1]!==s)).slice(0,3).map(x=>x[1]),'Which science would you like to study?'));
+  GB.jobs.forEach(([d,j])=>add('Jobs','A2',`What do we call ${d}?`,j,shuffle(GB.jobs.filter(x=>x[1]!==j)).slice(0,3).map(x=>x[1]),'Would you like to do this job? Why?'));
+  GB.bodyword.forEach(([q,a])=>add('Body','Pre-A1',q,a,shuffle(GB.bodyword.filter(x=>x[1]!==a)).slice(0,3).map(x=>x[1]),'Point to it and say it!'));
+  GB.colours.forEach(([m,c])=>add('Colours','Pre-A1',`What colour do you get when you mix ${m}?`,c,shuffle(GB.colours.filter(x=>x[1]!==c)).slice(0,3).map(x=>x[1]),'What is your favourite colour?'));
+  GB.numbers.forEach(([n,w])=>add('Numbers','Pre-A1',`How do you write ${n} in words?`,w,shuffle(GB.numbers.filter(x=>x[1]!==w)).slice(0,3).map(x=>x[1]),'Count from one to twenty!'));
+  GB.ordinals.forEach(([n,w])=>add('Numbers','A1',`How do you say the ordinal number ${n}${n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd':'th'} in words?`,w,shuffle(GB.ordinals.filter(x=>x[1]!==w)).slice(0,3).map(x=>x[1]),'When is your birthday? Say the date.'))}
+ if(GIT&&GB.trivia)GB.trivia.forEach(t=>tri.push(t));
+ return {litItem,tri}})();
+/* ---------- categories ---------- */
+const GC={},GCAT=[];
+const gcat=(id,title,grp,fn)=>{GC[id]=fn;GCAT.push({id,title,grp})};
+const allTopics=f=>U.concat(LU).filter(f).flatMap(u=>u.topics);
+const gFromTopics=(f)=>()=>{const ts=allTopics(f).filter(t=>t.q&&t.q.length);if(!ts.length)return null;const t=gpick(ts);return gVariant(gpick(t.q),t.q)};
+function gIpa(){const W=(PH.words||[]).filter(w=>w[1]);if(W.length<4)return null;const [w,i]=gpick(W);const k=gpick(['w2i','i2w','tf','snd']);
+ if(k==='w2i')return gmc(GIT?`Trascrizione IPA di «${w}»?`:`Which is the IPA for “${w}”?`,i,W.filter(x=>x[1]!==i).sort((a,b)=>Math.abs(a[1].length-i.length)-Math.abs(b[1].length-i.length)).slice(0,8).map(x=>x[1]),`${w} = ${i}`);
+ if(k==='i2w')return gmc(GIT?`Quale parola è ${i}?`:`Which word is ${i}?`,w,shuffle(W.filter(x=>x[0]!==w)).slice(0,6).map(x=>x[0]),`${w} = ${i}`);
+ if(k==='tf'){const ok=Math.random()<.5;const o=ok?i:gpick(W.filter(x=>x[1]!==i))[1];return gtf(`${TFQ}\n${w} = ${o}`,ok,`${w} = ${i}`)}
+ const S=(PH.sounds||[]).filter(s=>s.s);if(!S.length)return null;const s=gpick(S);const has=W.filter(x=>x[1].replace(/[\/ˈˌ]/g,'').includes(s.s.replace(/[\/]/g,'')));const no=W.filter(x=>!x[1].replace(/[\/ˈˌ]/g,'').includes(s.s.replace(/[\/]/g,'')));if(!has.length||no.length<3)return null;const r=gpick(has);
+ return gmc(GIT?`Quale parola contiene il suono /${s.s}/?`:`Which word contains the sound /${s.s}/?`,r[0],shuffle(no).slice(0,3).map(x=>x[0]),`${r[0]} = ${r[1]}`)}
+function gVocab(){const Ls=V;if(!Ls.length)return null;const L=gpick(Ls);const st=gpick(L.sets);const W=st.w;const w=gpick(W);const en=String(w[0]).replace(/\s*\(v\)$/,'').split('→').pop().trim(),tr=w[1];const k=gpick(['e2t','t2e','spell','ex','scr']);const oth=shuffle(L.sets.flatMap(s=>s.w).filter(x=>x!==w)).slice(0,8);
+ if(k==='e2t')return gmc(GIT?`Che cosa significa «${en}»?`:`What does “${en}” mean?`,tr,oth.map(x=>x[1]),w[2]||'');
+ if(k==='t2e')return gmc(GIT?`Come si dice «${tr}» in italiano?`:`“${tr}” in English?`,en,oth.map(x=>String(x[0]).replace(/\s*\(v\)$/,'').split('→').pop().trim()),w[2]||'');
+ if(k==='spell'&&!en.includes('/'))return ggap(`${tr} → ${en[0]}${' _'.repeat(Math.max(1,en.length-1))}`,[en],w[2]||'');
+ if(k==='ex'&&w[2]){const re=new RegExp('\\b'+en.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\w{0,3}','i');const m=String(w[2]).match(re);if(m)return gmc(String(w[2]).replace(re,'___'),m[0],oth.map(x=>String(x[0]).replace(/\s*\(v\)$/,'').split('→').pop().trim()),`${en} = ${tr}`)}
+ if(en.length>3&&!/[\s/]/.test(en)){let s=en;for(let i=0;i<5&&s===en;i++)s=shuffle(en.split('')).join('');return ggap(`${GIT?'Riordina le lettere':'Unscramble'}: ${s.toUpperCase()} (${tr})`,[en],w[2]||'')}
+ return gmc(GIT?`Che cosa significa «${en}»?`:`What does “${en}” mean?`,tr,oth.map(x=>x[1]),w[2]||'')}
+const FNg=SPK.fun||{facts:[],trivia:[]};
+function gFacts(){const f=gpick(FNg.facts||[]);if(!f)return null;const k=gpick(['mc','tf','tf','read']);
+ if(k==='mc')return gmc(f[1],f[2],f[3],f[0]);if(k==='read')return gmc(`${f[0]}\n\n${f[1]}`,f[2],f[3],f[0]);
+ const ok=Math.random()<.5;return gtf(`${TFQ}\n${f[1]} → ${ok?f[2]:gpick(f[3])}`,ok,f[0])}
+function gTrivia2(){const all=(FNg.trivia||[]).concat(GKB.tri);const t=gpick(all);if(!t)return null;if(Math.random()<.75)return gmc(`[${t[0]}] ${t[2]}`,t[3],t[4],t[5]||'');const ok=Math.random()<.5;return gtf(`${TFQ}\n${t[2]} → ${ok?t[3]:gpick(t[4])}`,ok,(GIT?'Risposta: ':'Answer: ')+t[3])}
+function gIdiom(){const I=SPK.idioms||[];if(I.length<4)return null;const x=gpick(I);const en=s=>s[3].split(' / ')[0];const o=I.filter(y=>y!==x);const k=gpick(['t2e','e2t','lit','gap']);
+ if(k==='t2e')return gmc(GIT?`In italiano: «${x[2]}»?`:`English for “${x[2]}”?`,en(x),o.map(en),x[5]);
+ if(k==='e2t')return gmc(`“${en(x)}” → ?`,x[2],o.map(y=>y[2]),x[5]);
+ if(k==='lit')return gmc(`😂 ${x[4]} → ?`,x[2],o.map(y=>y[2]),x[3]);
+ const ws=en(x).replace(/[!.?,]/g,'').split(/\s+/).filter(z=>z.length>3);if(!ws.length)return gmc(`“${en(x)}” → ?`,x[2],o.map(y=>y[2]),x[5]);const k2=gpick(ws);return ggap(`${x[2]} → ${en(x).replace(k2,'_____')}`,[k2],x[3])}
+const isLit=u=>u.lit,isExam=u=>u.exam,isLing=u=>u.ling&&!u.lit&&!u.exam,isGram=u=>!u.ling;
+if(GEN_EN){const E=GEN_EN;
+ gcat('tense:all','All tenses mixed','Tenses',()=>E.item(gpick(E.KS),E.KS));
+ E.T.forEach(t=>gcat('tense:'+t.k,t.n,'Tenses',()=>E.item(t.k,E.KS)));
+ gcat('vs:all','Tense vs tense: random pairs','Tense comparisons',()=>{const a=gpick(E.KS);const b=gpick(E.KS.filter(x=>x!==a));return E.item(gpick([a,b]),[a,b])});
+ for(let i=0;i<E.KS.length;i++)for(let j=i+1;j<E.KS.length;j++){const a=E.KS[i],b=E.KS[j];gcat(`vs:${a}-${b}`,`${E.TK[a].n} vs ${E.TK[b].n}`,'Tense comparisons',()=>E.item(gpick([a,b]),[a,b]))}
+ gcat('pass','Passive voice','More grammar',E.passiveItem);gcat('cond','Conditionals (0, 1, 2, 3)','More grammar',E.condItem);gcat('rel','Relative clauses','More grammar',E.relItem);gcat('comp','Comparatives & superlatives','More grammar',E.compItem);
+ gcat('irr','Irregular verbs (V1–V2–V3)','More grammar',E.irrItem);gcat('aan','a / an','More grammar',E.aanItem);gcat('prep','in / on / at (time)','More grammar',E.prepItem);gcat('plur','Plurals','More grammar',E.plurItem);gcat('mm','much / many','More grammar',E.mmItem);}
+gcat('gram','All grammar topics (Excellence units)','Grammar',gFromTopics(isGram));
+gcat('vocab',GIT?'Vocabolario (tutti i livelli)':'Vocabulary (all levels)','Words & culture',gVocab);
+gcat('idioms',GIT?'Espressioni e modi di dire':'Idioms & expressions','Words & culture',gIdiom);
+gcat('facts',GIT?'Curiosità':'Facts','Words & culture',gFacts);
+gcat('trivia',GIT?'Trivia (cultura generale)':'Trivia (general knowledge)','Words & culture',gTrivia2);
+gcat('lit',GIT?'Letteratura':'Literature (all)','Words & culture',()=>Math.random()<.45&&(GB.lit||[]).length?GKB.litItem():gFromTopics(isLit)());
+if(LU.some(u=>/^lh/.test(u.id)))gcat('lith','History of English Literature','Words & culture',()=>Math.random()<.3?GKB.litItem():gFromTopics(u=>/^lh/.test(u.id))());
+/* ---------- English & Turkish literature banks ---------- */
+const GLIT=(()=>{const E=GB.el,TL=GB.tl;const o={};const un=a=>[...new Set(a)];
+ if(E){const A=E.authors,C=E.chars,TM=E.terms,P=E.plays,Q=E.quotes,F=E.facts,PR=E.periods;
+  o.author=()=>{const x=gpick(A);const [a,w,y,g,c,per]=x;const k=gpick(['who','what','year','genre','country','period','tf','tf2']);
+   if(k==='who')return gmc(`Who wrote “${w}”?`,a,A.filter(z=>z[0]!==a).map(z=>z[0]),`${a}: ${w} (${y})`);
+   if(k==='what')return gmc(`Which work is by ${a}?`,w,A.filter(z=>z[0]!==a).map(z=>z[1]),`${a}: ${w}`);
+   if(k==='year')return gmc(`When was “${w}” (${a}) written or published?`,y,A.filter(z=>z[2]!==y&&z[5]!==per).map(z=>z[2]),`${w}: ${y}`);
+   if(k==='genre')return gmc(`“${w}” by ${a} is…`,g,un(A.map(z=>z[3])).filter(z=>z!==g),`${w}: ${g}`);
+   if(k==='country')return gmc(`Where is ${a} (author of “${w}”) from?`,c,un(A.map(z=>z[4])).filter(z=>z!==c&&!z.includes(c)&&!c.includes(z)),`${a}: ${c}`);
+   if(k==='period')return gmc(`Which period or movement does “${w}” belong to?`,per,un(A.map(z=>z[5])).filter(z=>z!==per),`${w}: ${per}`);
+   const ok=Math.random()<.5,au=ok?a:gpick(A.filter(z=>z[0]!==a))[0];return gtf(`${TFQ}\n“${w}” was written by ${au}.`,ok,`${a}: ${w}`)};
+  o.char=()=>{const x=gpick(C);const k=gpick(['work','char','author','tf']);
+   if(k==='work')return gmc(`In which work do we meet ${x[0]}?`,x[1],C.filter(z=>z[1]!==x[1]).map(z=>z[1]),`${x[0]}: ${x[1]} (${x[2]})`);
+   if(k==='char')return gmc(`Which character appears in “${x[1]}”?`,x[0],C.filter(z=>z[1]!==x[1]).map(z=>z[0]),`${x[0]}: ${x[1]}`);
+   if(k==='author')return gmc(`Who created the character ${x[0]}?`,x[2],un(C.map(z=>z[2])).filter(z=>z!==x[2]),`${x[0]}: ${x[1]}`);
+   const ok=Math.random()<.5,w=ok?x[1]:gpick(C.filter(z=>z[1]!==x[1]))[1];return gtf(`${TFQ}\n${x[0]} is a character in “${w}”.`,ok,`${x[0]}: ${x[1]}`)};
+  o.term=g=>()=>{const L=g?TM.filter(z=>z[2]===g):TM;const x=gpick(L);const k=gpick(['t2d','d2t','d2t','tf','gap']);const pool=TM.filter(z=>z[0]!==x[0]);
+   if(k==='t2d')return gmc(`What is “${x[0]}”?`,x[1],(g?pool.filter(z=>z[2]===g):pool).map(z=>z[1]).concat(pool.map(z=>z[1])).slice(0,30),`${x[0]}: ${x[1]}`);
+   if(k==='d2t')return gmc(`Which term means: ${x[1]}?`,x[0],(g?pool.filter(z=>z[2]===g):pool).map(z=>z[0]).concat(pool.map(z=>z[0])).slice(0,30),`${x[0]}: ${x[1]}`);
+   if(k==='gap'&&!/[()]/.test(x[0]))return ggap(`${x[1]} = ___`,[x[0]],`${x[0]}: ${x[1]}`);
+   const ok=Math.random()<.5,d=ok?x[1]:gpick(pool)[1];return gtf(`${TFQ}\n${x[0]} = ${d}`,ok,`${x[0]}: ${x[1]}`)};
+  o.poetry=()=>{const k=gpick(['foot','foot2','meter','meter2','stanza','stanza2','form','form2','rhyme','rhyme2','term']);
+   if(k==='foot'){const f=gpick(E.feet);return gmc(`Which foot has the pattern ${f[1]}?`,f[0],E.feet.filter(z=>z!==f).map(z=>z[0]),`${f[0]}: ${f[1]}, e.g. ${f[2]}`)}
+   if(k==='foot2'){const f=gpick(E.feet.slice(0,5));const ex=f[2].split(',')[0].trim();return gmc(`Which foot is the word “${ex}”?`,f[0],E.feet.filter(z=>z!==f).map(z=>z[0]),`${ex} = ${f[1]}`)}
+   if(k==='meter'){const m=gpick(E.meters);return gmc(`A line with ${m[1]} feet is called…`,m[0],E.meters.filter(z=>z!==m).map(z=>z[0]),`${m[0]} = ${m[1]} feet`)}
+   if(k==='meter2'){const m=gpick(E.meters.slice(2,6));const f=gpick(E.feet.slice(0,4));return ggap(`${f[3][0].toUpperCase()+f[3].slice(1)} ${m[0]}: how many syllables in a regular line? (${f[1]} × ${m[1]})`,[String(m[1]*f[1].split(' ')[0].length*0+m[1]*(f[1].match(/[x\/]/g)||[]).length)],`${m[1]} feet × ${(f[1].match(/[x\/]/g)||[]).length} syllables`)}
+   if(k==='stanza'){const s=gpick(E.stanzas);return gmc(`A stanza of ${s[1]} lines is a…`,s[0],E.stanzas.filter(z=>z!==s).map(z=>z[0]),`${s[0]} = ${s[1]} lines`)}
+   if(k==='stanza2'){const s=gpick(E.stanzas);return gmc(`How many lines does a ${s[0]} have?`,String(s[1]),E.stanzas.filter(z=>z!==s).map(z=>String(z[1])),`${s[0]} = ${s[1]} lines`)}
+   if(k==='form'){const f=gpick(E.forms);return gmc(`Which form is this: ${f[1]}?`,f[0],E.forms.filter(z=>z!==f).map(z=>z[0]),`${f[0]}: ${f[1]}`)}
+   if(k==='form2'){const f=gpick(E.forms);return gmc(`What is a ${f[0]}?`,f[1],E.forms.filter(z=>z!==f).map(z=>z[1]),`${f[0]}: ${f[1]}`)}
+   if(k==='rhyme'){const r=gpick(E.rhymes);return gmc(`“${r[1]}” is an example of…`,r[0],E.rhymes.filter(z=>z!==r).map(z=>z[0]),`${r[0]}: ${r[2]}`)}
+   if(k==='rhyme2'){const r=gpick(E.rhymes);return gmc(`What is ${r[0]}?`,r[2],E.rhymes.filter(z=>z!==r).map(z=>z[2]),`${r[0]}: ${r[1]}`)}
+   return o.term(gpick(['sound','form','figure']))()};
+  o.drama=()=>{const k=gpick(['who','what','move','year','tf','term']);const x=gpick(P);
+   if(k==='who')return gmc(`Who wrote the play “${x[1]}”?`,x[0],P.filter(z=>z[0]!==x[0]).map(z=>z[0]),`${x[0]}: ${x[1]} (${x[3]})`);
+   if(k==='what')return gmc(`Which play is by ${x[0]}?`,x[1],P.filter(z=>z[0]!==x[0]).map(z=>z[1]),`${x[0]}: ${x[1]}`);
+   if(k==='move')return gmc(`“${x[1]}” (${x[0]}) belongs to…`,x[2],un(P.map(z=>z[2])).filter(z=>z!==x[2]),`${x[1]}: ${x[2]}`);
+   if(k==='year')return gmc(`When was “${x[1]}” first staged or written?`,x[3],un(P.map(z=>z[3])).filter(z=>z!==x[3]),`${x[1]}: ${x[3]}`);
+   if(k==='tf'){const ok=Math.random()<.5,a=ok?x[0]:gpick(P.filter(z=>z[0]!==x[0]))[0];return gtf(`${TFQ}\n${a} wrote “${x[1]}”.`,ok,`${x[0]}: ${x[1]}`)}
+   return o.term('drama')()};
+  o.quote=()=>{const x=gpick(Q);const k=gpick(['who','work','tf']);
+   if(k==='who')return gmc(`Who wrote this line?\n${x[0]}`,x[1],un(Q.map(z=>z[1])).filter(z=>z!==x[1]),`${x[1]}, ${x[2]}`);
+   if(k==='work')return gmc(`Which work is this line from?\n${x[0]}`,x[2],Q.filter(z=>z[2]!==x[2]).map(z=>z[2]),`${x[1]}, ${x[2]}`);
+   const ok=Math.random()<.5,a=ok?x[1]:gpick(Q.filter(z=>z[1]!==x[1]))[1];return gtf(`${TFQ}\n${x[0]} — ${a}`,ok,`${x[1]}, ${x[2]}`)};
+  o.fact=()=>{const x=gpick(F);if(Math.random()<.8)return gmc(x[0],x[1],x[2],x[1]);const ok=Math.random()<.5;return gtf(`${TFQ}\n${x[0]} → ${ok?x[1]:gpick(x[2])}`,ok,x[1])};
+  o.period=()=>{const x=gpick(PR);const k=gpick(['date','focus','genre','writers','tf']);
+   if(k==='date')return gmc(`When was the ${x[0]} period?`,x[1],PR.filter(z=>z!==x).map(z=>z[1]),`${x[0]}: ${x[1]}`);
+   if(k==='focus')return gmc(`Which period focuses on ${x[2]}?`,x[0],PR.filter(z=>z!==x).map(z=>z[0]),`${x[0]}: ${x[2]}`);
+   if(k==='genre')return gmc(`The typical genre of the ${x[0]} period is…`,x[3],PR.filter(z=>z!==x).map(z=>z[3]),`${x[0]}: ${x[3]}`);
+   if(k==='writers')return gmc(`${x[4]}: which period?`,x[0],PR.filter(z=>z!==x).map(z=>z[0]),`${x[0]}: ${x[4]}`);
+   const y=gpick(PR),ok=y===x||Math.random()<.4;const z=ok?x:y;return gtf(`${TFQ}\nThe ${x[0]} period focuses on ${z[2]}.`,z===x,`${x[0]}: ${x[2]}`)}}
+ if(TL){const W=TL.works,FG=TL.figures,MV=TL.moves,FM=TL.forms,PS=TL.prose,FI=TL.firsts;
+  o.twork=()=>{const x=gpick(W);const k=gpick(['who','what','period','type','tf']);
+   if(k==='who')return gmc(`Who wrote “${x[1]}”? (Kimin eseri?)`,x[0],un(W.map(z=>z[0])).filter(z=>z!==x[0]),`${x[0]}: ${x[1]} (${x[2]})`);
+   if(k==='what')return gmc(`Which work is by ${x[0]}?`,x[1],W.filter(z=>z[0]!==x[0]).map(z=>z[1]),`${x[0]}: ${x[1]}`);
+   if(k==='period')return gmc(`“${x[1]}” (${x[0]}) belongs to which period?`,x[2],un(W.map(z=>z[2])).filter(z=>z!==x[2]),`${x[1]}: ${x[2]}`);
+   if(k==='type')return gmc(`What kind of work is “${x[1]}”? (Türü nedir?)`,x[3],un(W.map(z=>z[3])).filter(z=>z!==x[3]),`${x[1]}: ${x[3]}`);
+   const ok=Math.random()<.5,a=ok?x[0]:gpick(W.filter(z=>z[0]!==x[0]))[0];return gtf(`${TFQ}\n“${x[1]}” ${a} tarafından yazılmıştır.`,ok,`${x[0]}: ${x[1]}`)};
+  o.tfig=()=>{const x=gpick(FG);const k=gpick(['fig','fig','en','tf']);const fs=un(FG.map(z=>z[1]));
+   if(k==='fig')return gmc(`Hangi söz sanatı var? (Which figure of speech?)\n“${x[0]}”`,x[1],fs.filter(z=>z!==x[1]),`${x[1]} = ${x[2]}`);
+   if(k==='en')return gmc(`What is “${x[1]}” in English?`,x[2],un(FG.map(z=>z[2])).filter(z=>z!==x[2]),`${x[1]} = ${x[2]}`);
+   const ok=Math.random()<.5,f=ok?x[1]:gpick(fs.filter(z=>z!==x[1]));return gtf(`${TFQ}\n“${x[0]}” → ${f}`,ok,`${x[1]}`)};
+  o.tmove=()=>{const x=gpick(MV);const k=gpick(['feat','rep','rep2','tf']);
+   if(k==='feat')return gmc(`Hangi akım? “${x[1]}”`,x[0],MV.filter(z=>z!==x).map(z=>z[0]),`${x[0]}: ${x[1]} (${x[2]})`);
+   if(k==='rep')return gmc(`${x[2]} is a key name of which movement?`,x[0],MV.filter(z=>z!==x).map(z=>z[0]),`${x[0]}: ${x[2]}`);
+   if(k==='rep2')return gmc(`Who represents ${x[0]}?`,x[2],MV.filter(z=>z!==x).map(z=>z[2]),`${x[0]}: ${x[2]}`);
+   const y=gpick(MV);return gtf(`${TFQ}\n${x[0]}: ${y[1]}`,y===x,`${x[0]}: ${x[1]}`)};
+  o.tform=()=>{const x=gpick(FM);const k=gpick(['name','desc','trad','tf']);
+   if(k==='name')return gmc(`Hangi nazım biçimi? “${x[1]}”`,x[0],FM.filter(z=>z!==x).map(z=>z[0]),`${x[0]}: ${x[1]} (${x[2]})`);
+   if(k==='desc')return gmc(`What is a ${x[0]}?`,x[1],FM.filter(z=>z!==x).map(z=>z[1]),`${x[0]}: ${x[1]}`);
+   if(k==='trad')return gmc(`${x[0]} belongs to which tradition?`,x[2],un(FM.map(z=>z[2])).filter(z=>z!==x[2]),`${x[0]}: ${x[2]}`);
+   const y=gpick(FM);return gtf(`${TFQ}\n${x[0]}: ${y[1]}`,y===x||y[1]===x[1],`${x[0]}: ${x[1]}`)};
+  o.tprose=()=>{const x=gpick(PS);if(Math.random()<.5)return gmc(`Hangi düz yazı türü? “${x[1]}”`,x[0],PS.filter(z=>z!==x).map(z=>z[0]),`${x[0]}: ${x[1]}`);return gmc(`What is a ${x[0]}?`,x[1],PS.filter(z=>z!==x).map(z=>z[1]),`${x[0]}: ${x[1]}`)};
+  o.tfirst=()=>{const x=gpick(FI);if(Math.random()<.8)return gmc(`${x[0]} hangisidir? (Which is the first…?)`,x[1],x[2],x[1]);const ok=Math.random()<.5;return gtf(`${TFQ}\n${x[0]}: ${ok?x[1]:gpick(x[2])}`,ok,`${x[0]}: ${x[1]}`)}}
+ return o})();
+const isEL=u=>u.el,isTL=u=>u.tl;
+if(GLIT.author){gcat('elit','English Literature (whole course)','English Literature',()=>{const r=Math.random();return r<.35?gFromTopics(isEL)():gpick([GLIT.author,GLIT.char,GLIT.quote,GLIT.fact,GLIT.period,GLIT.poetry,GLIT.drama,GLIT.term()])()});
+ gcat('el:authors','Authors & works','English Literature',GLIT.author);gcat('el:chars','Characters','English Literature',GLIT.char);gcat('el:quotes','Famous lines','English Literature',GLIT.quote);gcat('el:facts','Facts & firsts','English Literature',GLIT.fact);gcat('el:periods','Periods & key concepts','English Literature',()=>Math.random()<.5?GLIT.period():gFromTopics(u=>u.id==='el20')());
+ gcat('el:poetry','Poetry toolkit (feet, meter, stanzas, rhyme)','English Literature',()=>Math.random()<.3?gFromTopics(u=>u.id==='el16')():GLIT.poetry());gcat('el:drama','History of British drama','English Literature',()=>Math.random()<.4?gFromTopics(u=>/^el1[789]$/.test(u.id))():GLIT.drama());gcat('el:terms','Literary terms & devices','English Literature',GLIT.term())}
+if(GLIT.twork){gcat('tlit','Turkish Literature (whole course)','Turkish Literature',()=>Math.random()<.35?gFromTopics(isTL)():gpick([GLIT.twork,GLIT.twork,GLIT.tfig,GLIT.tmove,GLIT.tform,GLIT.tprose,GLIT.tfirst])());
+ gcat('tl:works','Yazar ve eser (authors & works)','Turkish Literature',GLIT.twork);gcat('tl:figures','Söz sanatları (figures of speech)','Turkish Literature',()=>Math.random()<.3?gFromTopics(u=>u.id==='tk05')():GLIT.tfig());gcat('tl:moves','Edebî akımlar (movements)','Turkish Literature',GLIT.tmove);gcat('tl:forms','Nazım biçimleri (verse forms)','Turkish Literature',GLIT.tform);gcat('tl:prose','Düz yazı türleri (prose genres)','Turkish Literature',GLIT.tprose);gcat('tl:firsts','İlkler (firsts)','Turkish Literature',GLIT.tfirst)}
+gcat('ipa',GIT?'IPA e suoni':'IPA & sounds','Sounds, linguistics & exams',gIpa);
+gcat('ling',GIT?'Linguistica':'Linguistics & phonetics','Sounds, linguistics & exams',gFromTopics(isLing));
+gcat('exam',GIT?'Esami':'Exams (YDS, YDT, Cambridge, IELTS)','Sounds, linguistics & exams',gFromTopics(isExam));
+if(GEN_IT)GEN_IT.cats.forEach(c=>gcat(c.id,c.title,c.grp,c.fn));
+gcat('mix',GIT?'Tutto mescolato':'Everything mixed','Mixed',()=>{const ks=GCAT.map(c=>c.id).filter(k=>k!=='mix'&&(!/^(i?tense|i?vs):/.test(k)||/:all$/.test(k)));return GC[gpick(ks)]()});
+function genMake(id,n){const f=GC[id];if(!f)return [];const out=[],seen=new Set();let tries=0;while(out.length<n&&tries<n*12){tries++;let q=null;try{q=f()}catch(e){q=null}if(!q||!q[1]||seen.has(q[1]+'|'+(q[0]==='mc'?q[2].join():'')))continue;seen.add(q[1]+'|'+(q[0]==='mc'?q[2].join():''));out.push(q)}return out}
+window.GEN={cats:GCAT,make:genMake,variant:gVariant,has:id=>!!GC[id]};
+/* ---------- endless hub ---------- */
+function endlessView(){const by={};GCAT.forEach(c=>{(by[c.grp]=by[c.grp]||[]).push(c)});
+ const vs=by['Tense comparisons']||[],ivs=by['Confronti tra tempi']||[];
+ const block=(g,cls)=>`<div class="sec"><h3>${esc(g)}</h3><div class="row">${by[g].map(c=>`<a class="btn sm ${cls||'alt'}" href="#q-g:${c.id}">${esc(c.title)}</a>`).join('')}</div></div>`;
+ return `<a class="crumb" href="#practice">‹ Practice</a><h1>♾ ${GIT?'Pratica infinita':'Endless practice'}</h1><p class="muted">Sorular her seferinde yeniden üretilir: aynı kalıp, farklı özne, fiil, zaman ifadesi ve soru tipi (çoktan seçmeli, boşluk doldurma, doğru/yanlış, hatayı bul, olumsuz yap, soru yap, kelime sıralama…). Bitince "10 yeni soru" ile devam et, sorular tükenmez.</p>
+ <div class="row sec"><a class="btn" href="#q-g:mix">♾ ${GIT?'Tutto mescolato':'Everything mixed'}</a>${GC['tense:all']?'<a class="btn" href="#q-g:tense:all">All tenses</a><a class="btn" href="#q-g:vs:all">Tense vs tense</a>':''}${GC['itense:all']?'<a class="btn" href="#q-g:itense:all">Tutti i tempi</a><a class="btn" href="#q-g:ivs:all">Confronti tra tempi</a>':''}<a class="btn alt" href="#play">🎮 Duel & tournament</a></div>
+ ${Object.keys(by).filter(g=>g!=='Tense comparisons'&&g!=='Confronti tra tempi'&&g!=='Mixed').map(g=>block(g)).join('')}
+ ${vs.length?`<div class="sec"><h3>Tense comparisons: every pair (${vs.length-1})</h3><p class="muted">12 zamanın birbirleriyle tüm karşılaştırmaları. Her soruda iki zamandan hangisinin doğru olduğunu seç.</p><div class="row">${vs.map(c=>`<a class="btn sm alt" href="#q-g:${c.id}">${esc(c.title)}</a>`).join('')}</div></div>`:''}
+ ${ivs.length?`<div class="sec"><h3>Confronti tra tempi (${ivs.length-1})</h3><div class="row">${ivs.map(c=>`<a class="btn sm alt" href="#q-g:${c.id}">${esc(c.title)}</a>`).join('')}</div></div>`:''}`}
+/* topic → generator mapping for topic quizzes */
+const GMAP=GIT?[]:[[/present perfect continuous|present perfect progressive/i,'tense:PPC'],[/past perfect continuous/i,'tense:PaPC'],[/future perfect/i,'tense:FP'],[/future continuous/i,'tense:FC'],[/present perfect/i,'tense:PP'],[/past perfect/i,'tense:PaP'],[/past continuous|past progressive/i,'tense:PaC'],[/present continuous|present progressive/i,'tense:PC'],[/present simple|simple present/i,'tense:PS'],[/past simple|simple past/i,'tense:PaS'],[/going to/i,'tense:GOING'],[/\bwill\b|future simple|future tense/i,'tense:WILL'],[/passive/i,'pass'],[/conditional|if clause|if-clause/i,'cond'],[/relative/i,'rel'],[/comparative|superlative|comparison/i,'comp'],[/irregular/i,'irr'],[/much|many|quantifier/i,'mm'],[/\barticles?\b|a \/ an/i,'aan'],[/prepositions? of time/i,'prep'],[/plural/i,'plur']];
+function genFor(title){const hits=[];GMAP.forEach(([re,id])=>{if(re.test(title)&&GC[id])hits.push(id)});const vsm=title.match(/(.+?)\s+vs\.?\s+(.+)/i);if(!GIT&&vsm&&GEN_EN){const k1=GMAP.find(([re,id])=>re.test(vsm[1])&&id.startsWith('tense:')),k2=GMAP.find(([re,id])=>re.test(vsm[2])&&id.startsWith('tense:'));if(k1&&k2&&k1[1]!==k2[1]){const a=k1[1].slice(6),b=k2[1].slice(6);const id=GC['vs:'+a+'-'+b]?'vs:'+a+'-'+b:'vs:'+b+'-'+a;if(GC[id])return [id]}}
+ if(GEN_IT&&GEN_IT.forTitle){const x=GEN_IT.forTitle(title);if(x)hits.push(x)}return [...new Set(hits)].slice(0,2)}
+const _sqG=startQuiz;startQuiz=function(key){
+ if(key&&key.startsWith('g:')){const id=key.slice(2);const c=GCAT.find(x=>x.id===id);if(!c)return endlessView();const raw=genMake(id,10);Q={key,title:'♾ '+c.title,pool:applyMode(raw.map(q=>({q,tid:'g:'+id}))),i:0,res:[],answered:false,endless:1};return quizView()}
+ const h=_sqG.apply(this,arguments);
+ try{if(Q&&Q.key===key&&Q.pool&&Q.pool.length&&!/^(wq:|vs:|vsp:|vsc:|vl:|vlsp:|idm-|g:)/.test(key)){const [,t]=topicById(key);const u=U.concat(LU).find(x=>x.id===key);
+  if(t||u||key==='mixed'||key==='litmix'||key==='lhmix'){const base=Q.pool.slice();const sib=base.map(p=>p.q);const extra=shuffle(base).slice(0,Math.ceil(base.length/2)).map(p=>({q:gVariant(p.q,sib),tid:p.tid}));
+   const ids=t?genFor(t.title):u?[...new Set(u.topics.flatMap(x=>genFor(x.title)))].slice(0,3):[];const gen=ids.flatMap(id=>genMake(id,4).map(q=>({q,tid:t?t.id:'g:'+id})));
+   const n=Math.max(base.length,Math.min(15,base.length+4));const seen=new Set();const all=shuffle(base.concat(applyMode(extra),applyMode(gen))).filter(p=>{const k=p.q[1]+'|'+p.q[0];if(seen.has(k))return false;seen.add(k);return true});Q.pool=all.slice(0,n);Q.i=0;Q.res=[];return quizView()}}}catch(e){}
+ return h};
+const _qeG=quizEnd;quizEnd=function(){const h=_qeG.apply(this,arguments);if(!Q)return h;return h+`<div class="row sec"><button class="btn" data-regen="1">♾ ${GIT?'10 nuove domande':'10 new questions'}</button><a class="btn alt" href="#endless">${GIT?'Pratica infinita':'Endless practice'}</a></div>`};
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-regen]');if(b){e.preventDefault();route()}});
+const _pmG=practiceMenu;practiceMenu=function(){const h=_pmG.apply(this,arguments);const box=`<div class="card sec" style="border:3px solid var(--coral)"><h2 style="margin-top:0">♾ ${GIT?'Pratica infinita':'Endless practice'}</h2><p class="muted">Her seferinde yeni üretilen sorular: ${GIT?'tempi verbali, confronti, articoli, preposizioni, IPA, letteratura, trivia…':'12 tense, 66 tense karşılaştırması (Present Simple vs Past Simple…), passive, conditionals, relative clauses, irregular verbs, facts, trivia, literature, IPA…'}</p><div class="row"><a class="btn" href="#endless">Open</a><a class="btn alt" href="#q-g:mix">♾ Mixed</a>${GC['vs:all']?'<a class="btn alt" href="#q-g:vs:all">Tense vs tense</a>':''}${GC['ivs:all']?'<a class="btn alt" href="#q-g:ivs:all">Confronti tra tempi</a>':''}<a class="btn alt" href="#play">🎮 Live game · Duel · Tournament</a></div></div>`;return h.replace('<div class="row sec">',box+'<div class="row sec">')};
+/* ---------- speaking, writing, fun expansion ---------- */
+(function(){const sl=GB.slots||{};
+ const fillAll=(tpl,max)=>{const keys=[...new Set((tpl.match(/\{(\w+)\}/g)||[]).map(x=>x.slice(1,-1)))];if(!keys.length)return [tpl];const out=new Set();let n=0;
+  while(out.size<max&&n<max*6){n++;let s=tpl;let ok=true;const used={};keys.forEach(k=>{const base=k.replace(/2$/,'').toLowerCase();const arr=sl[base];if(!arr){ok=false;return}let v=gpick(arr);if(Array.isArray(v))v=v.join(' and ');if(/2$/.test(k)){let t=0;while(v===used[base]&&t++<10)v=gpick(arr)}else used[base]=v;s=s.split('{'+k+'}').join(k[0]===k[0].toUpperCase()?gcap(v):v)});if(ok)out.add(s)}return [...out]};
+ const okU=id=>id==='gen'||U.some(u=>u.id===id);
+ const have=new Set(S.map(x=>x.q));
+ (GB.spk||[]).forEach(([u,t,lv,tpl])=>{if(!okU(u))return;fillAll(tpl,24).forEach(q=>{if(!have.has(q)){have.add(q);S.push({u,t,q,lv,src:'gen'})}})});
+ const uOf=(ty,lv)=>{const want=/C1|C2/.test(lv)&&U.some(u=>u.id==='adv')?'adv':/essay|for and against|opinion|saggio|argoment/i.test(ty)?'u8':/report|proposal|rapporto|proposta/i.test(ty)?'u4':/review|recensione/i.test(ty)?'u5':/description|sentences|frasi|descrizione/i.test(ty)?'u2':'u1';return (U.find(u=>u.id===want)||U[0]).id};
+ const hw=new Set(W.map(x=>x.p));(GB.wr||[]).forEach(([lv,ty,w,tpl,h])=>fillAll(tpl,14).forEach(p=>{if(!hw.has(p)){hw.add(p);W.push({lv,ty,u:uOf(ty,lv),w,p,h})}}));
+ const F=SPK.fun;if(F){F.funny=F.funny||[];const hf=new Set(F.funny.map(x=>x[1]));const addf=(lv,q)=>{if(!hf.has(q)){hf.add(q);F.funny.push([lv,q])}};
+  const WY=GB.wyr||[];WY.forEach(([a,b])=>addf('A2',GIT?`Preferiresti ${a} o ${b}?`:`Would you rather ${a} or ${b}?`));const flat=WY.flat();for(let i=0;i<160;i++){const a=gpick(flat),b=gpick(flat);if(a!==b)addf(gpick(['A2','B1']),GIT?`Preferiresti ${a} o ${b}?`:`Would you rather ${a} or ${b}?`)}
+  (GB.whatif||[]).forEach(q=>addf('B1',q));(GB.roles||[]).forEach(([a,b])=>{addf('B1',GIT?`Gioco di ruolo: tu sei ${a}, il tuo compagno è ${b}. Recitate una conversazione di 1 minuto.`:`Role-play: you are ${a} and your partner is ${b}. Act out a one-minute conversation.`);addf('B2',GIT?`Gioco di ruolo: tu sei ${b}, il tuo compagno è ${a}.`:`Role-play: you are ${b} and your partner is ${a}. Who wins the argument?`)});
+  if(sl.thing&&sl.place&&sl.food)for(let i=0;i<120;i++)addf(gpick(['A2','B1','B2']),GIT?`Racconta una storia breve con: ${gpick(sl.thing)}, ${gpick(sl.place)} e ${gpick(sl.food)}.`:`Tell a short story that includes ${gpick(sl.thing)}, ${gpick(sl.place)} and ${gpick(sl.food)}.`);
+  if(sl.invent)sl.invent.forEach(x=>addf('B1',GIT?`Sei un inventore: presenta ${x} alla classe in 30 secondi.`:`You are an inventor. Sell ${x} to the class in 30 seconds!`));
+  F.twists=F.twists||[];const ht=new Set(F.twists);(GB.twists||[]).forEach(t=>{if(!ht.has(t)){ht.add(t);F.twists.push(t)}});
+  F.trivia=F.trivia||[];if(!GIT){const h3=new Set(F.trivia.map(x=>x[2]));GKB.tri.forEach(t=>{if(!h3.has(t[2])){h3.add(t[2]);F.trivia.push(t)}})}}
+})();
+const _rtG=route;route=function(){const h=(location.hash||'').slice(1);if(h==='endless'){stopTimer&&stopTimer();app.innerHTML=endlessView();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t==='practice'));window.scrollTo(0,0);return}return _rtG.apply(this,arguments)};
+const _wcG=wCard;wCard=function(w){if(!U.find(x=>x.id===w.u))return `<span class="chip">${esc(w.lv)} · ${esc(w.ty)} · ${esc(w.w)}</span><div class="big">${esc(w.p)}</div><p class="muted">${esc(w.h||'')}</p>`;return _wcG(w)};
+const _wvG=writeView;writeView=function(){const h=_wvG.apply(this,arguments);const full=WR.pool||[];if(full.length<=12)return h;const smp=shuffle(full).slice(0,12);const a=wheelSvg(full.map(w=>w.lv+' '+w.ty));WR.pool=smp;return h.replace(a,wheelSvg(smp.map(w=>w.lv+' '+w.ty))).replace('</h1>',` <span class="chip">${full.length} ${GIT?'tracce':'prompts'}</span></h1>`)};
+/* GENX END */
 /* LANGX START */
 /* Language switch: English / Italiano. Italian content lives in data-it.js (same SPK shape). */
 const LANG=window.SPKLANG||'en',IT=LANG==='it';
@@ -879,7 +1337,7 @@ document.addEventListener('click',e=>{if(Date.now()-justDragged<350&&e.target.cl
 document.addEventListener('dblclick',e=>{const i=e.target.closest('.gapw,.gapin');if(!i||!i.dataset.from)return;const box=i.closest('.gapbox,.qcard,.sec')||document;const c=[...box.querySelectorAll('[data-wb]')].find(c=>c.dataset.wb===i.dataset.from&&c.disabled);if(c)c.disabled=false;i.value='';delete i.dataset.from;i.classList.remove('filled','ok','no')});
 })();
 /* DRAGX END */
-Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playFail,playDone,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
+Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playOk,playFail,playDone,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
 window.addEventListener('hashchange',route);
 loadSong();loadNotif();loadFail();
 route();
