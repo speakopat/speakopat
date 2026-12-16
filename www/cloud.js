@@ -232,8 +232,9 @@ function hostView() {
      ${grp('🌍 Culture & fun', cb('x:facts', 'Facts about English') + cb('x:trivia', 'Trivia (general knowledge)') + cb('x:idioms', 'Idioms & expressions TR ↔ EN') + cb('x:literal', '😂 Literal translation game'))}
      <h2>2. Level</h2><div class="row">${LV.map(l => `<label><input type="checkbox" name="hlv" value="${l}" checked> ${l}</label>`).join('')}</div>
      <h2>3. Question types</h2><div class="row"><label><input type="checkbox" name="hty" value="mc" checked> Quiz (4 answers)</label><label><input type="checkbox" name="hty" value="tf"> True or false</label><label><input type="checkbox" name="hty" value="type"> Type the answer</label></div>
-     <h2>4. Classes & timing</h2><div class="row"><b>Classes</b>${CLS.map(c => `<label><input type="checkbox" name="hc" value="${c.id}" ${c.id === S.tclass ? 'checked' : ''}> ${c.name}</label>`).join('')}</div>
-     <div class="row" style="margin-top:10px"><label>Rounds <select id="hn">${[5, 10, 15, 20, 30].map(n => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label>Seconds <select id="hs">${[10, 15, 20, 30, 45, 60].map(n => `<option ${n === 20 ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+     <h2>4. Mode</h2><div class="row"><label><input type="radio" name="hmode" value="classic" checked> 🏆 Classic (points)</label><label><input type="radio" name="hmode" value="royale"> 👑 Battle royale: yanlış cevap veren elenir, son kalan kazanır (en fazla 50 kişi)</label></div>
+     <h2>5. Classes & timing</h2><div class="row"><b>Classes</b>${CLS.map(c => `<label><input type="checkbox" name="hc" value="${c.id}" ${c.id === S.tclass ? 'checked' : ''}> ${c.name}</label>`).join('')}</div>
+     <div class="row" style="margin-top:10px"><label>Rounds <select id="hn">${[5, 10, 15, 20, 30, 40, 50].map(n => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label>Seconds <select id="hs">${[10, 15, 20, 30, 45, 60].map(n => `<option ${n === 20 ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
      <div class="row" style="margin-top:14px"><button class="btn">Create game</button><span id="hmsg" class="muted"></span></div></form>`;
   }
   return `<div id="host"><p class="muted">Loading…</p></div>`;
@@ -280,14 +281,15 @@ function toLive(raw, types, pool) {
   return null;
 }
 const normA = s => String(s || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[.,!?]/g, '').replace(/\s+/g, ' ').trim();
-async function createGame(srcs, classes, n, secs, types, lvs) {
+async function createGame(srcs, classes, n, secs, types, lvs, mode) {
+  mode = mode === 'royale' ? 'royale' : 'classic';
   const pin = String(Math.floor(100000 + Math.random() * 900000));
   const raw = [...new Map(srcs.flatMap(s => rawFrom(s, lvs)).map(r => [r[1], r])).values()];
   const qs = []; for (const r of shuffle(raw)) { const q = toLive(r, types, raw); if (q) qs.push(q); if (qs.length >= n) break }
   if (!qs.length) { notify('Bu seçimden soru çıkmadı. Başka konu ya da soru tipi seç.'); return }
-  S.game = { pin, qs, secs, classes };
-  const w = fb.setDoc(fb.doc(fb.db, 'games', pin), { host: me.uid, phase: 'lobby', qi: -1, total: qs.length, classes, secs, q: null, correct: null, endsAt: 0, board: [], classBoard: [], createdAt: fb.serverTimestamp() });
-  store.set('hostgame', { pin, n, secs, classes, qs });
+  S.game = { pin, qs, secs, classes, mode, alive: null };
+  const w = fb.setDoc(fb.doc(fb.db, 'games', pin), { host: me.uid, phase: 'lobby', qi: -1, total: qs.length, classes, secs, q: null, correct: null, endsAt: 0, board: [], classBoard: [], mode, alive: null, createdAt: fb.serverTimestamp() });
+  store.set('hostgame', { pin, n, secs, classes, qs, mode });
   A.route();
   // the local write shows the lobby at once; a rules or network error comes back here
   w.catch(err => { notify('Oyun sunucuya kaydedilemedi: ' + (err.code || err.message)); S.game = null; store.set('hostgame', null); A.route() });
@@ -296,7 +298,7 @@ async function hostStep(action) {
   const g = S.game, ref = fb.doc(fb.db, 'games', g.pin);
   if (action === 'next') {
     g.qi = (g.qi ?? -1) + 1;
-    if (g.qi >= g.qs.length) return hostStep('end');
+    if (g.qi >= g.qs.length || (g.mode === 'royale' && g.alive != null && g.alive <= 1)) { g.qi--; return hostStep('end') }
     const q = g.qs[g.qi];
     await fb.updateDoc(ref, { phase: 'q', qi: g.qi, q: { text: q.text, opts: q.opts, kind: q.kind }, correct: null, answers: null, endsAt: Date.now() + g.secs * 1000 });
   } else if (action === 'reveal') {
@@ -304,14 +306,20 @@ async function hostStep(action) {
     const ans = await fb.getDocs(fb.query(fb.collection(ref, 'answers'), fb.where('qi', '==', g.qi)));
     const pl = await fb.getDocs(fb.collection(ref, 'players'));
     const players = {}; pl.forEach(d => players[d.id] = { ...d.data() });
-    const batch = fb.writeBatch(fb.db); const tally = q.opts.map(() => 0); let nOk = 0, nAns = 0;
-    ans.forEach(d => { const a = d.data(), p = players[a.uid]; if (!p) return; nAns++;
+    const batch = fb.writeBatch(fb.db); const tally = q.opts.map(() => 0); let nOk = 0, nAns = 0; const royale = g.mode === 'royale', okIds = new Set();
+    ans.forEach(d => { const a = d.data(), p = players[a.uid]; if (!p || (royale && p.out)) return; nAns++;
       const ok = q.kind === 'type' ? q.answers.some(x => normA(x) === normA(a.a)) : a.a === q.correct; if (typeof a.a === 'number' && tally[a.a] != null) tally[a.a]++;
-      if (ok) { nOk++; const pts = 500 + Math.round(500 * Math.max(0, Math.min(1, a.left / g.secs))); p.score = (p.score || 0) + pts; p.streak = (p.streak || 0) + 1; batch.update(fb.doc(ref, 'players', a.uid), { score: p.score, streak: p.streak }) } else if (p.streak) { p.streak = 0; batch.update(fb.doc(ref, 'players', a.uid), { streak: 0 }) } });
-    const list = Object.values(players).sort((a, b) => (b.score || 0) - (a.score || 0));
+      if (ok) { okIds.add(a.uid); nOk++; const pts = 500 + Math.round(500 * Math.max(0, Math.min(1, a.left / g.secs))); p.score = (p.score || 0) + pts; p.streak = (p.streak || 0) + 1; batch.update(fb.doc(ref, 'players', a.uid), { score: p.score, streak: p.streak }) } else if (p.streak) { p.streak = 0; batch.update(fb.doc(ref, 'players', a.uid), { streak: 0 }) } });
+    let outNow = 0, saved = false;
+    if (royale) { const aliveIds = Object.keys(players).filter(id => !players[id].out);
+      if (aliveIds.length && !aliveIds.some(id => okIds.has(id))) saved = true; // everybody missed: nobody is out this round
+      else aliveIds.filter(id => !okIds.has(id)).forEach(id => { players[id].out = true; players[id].outQ = g.qi; outNow++; batch.update(fb.doc(ref, 'players', id), { out: true, outQ: g.qi }) });
+      g.alive = Object.values(players).filter(p => !p.out).length }
+    const rank = (a, b) => royale ? ((a.out ? 1 : 0) - (b.out ? 1 : 0) || (b.out ? (b.outQ ?? -1) - (a.outQ ?? -1) : 0) || (b.score || 0) - (a.score || 0)) : (b.score || 0) - (a.score || 0);
+    const list = Object.values(players).sort(rank);
     const byCls = {}; list.forEach(p => { (byCls[p.cls] = byCls[p.cls] || { cls: p.cls, sum: 0, n: 0 }); byCls[p.cls].sum += p.score || 0; byCls[p.cls].n++ });
     const classBoard = Object.values(byCls).map(c => ({ cls: c.cls, avg: Math.round(c.sum / c.n), n: c.n })).sort((a, b) => b.avg - a.avg);
-    batch.update(ref, { phase: 'reveal', correct: q.kind === 'type' ? -1 : q.correct, answers: q.kind === 'type' ? q.answers : null, why: q.why || '', tally, nOk, nAns, board: list.slice(0, 10).map(p => ({ name: p.name, cls: p.cls, score: p.score || 0 })), classBoard });
+    batch.update(ref, { phase: 'reveal', correct: q.kind === 'type' ? -1 : q.correct, answers: q.kind === 'type' ? q.answers : null, why: q.why || '', tally, nOk, nAns, board: list.slice(0, 10).map(p => ({ name: p.name, cls: p.cls, score: p.score || 0, out: !!p.out })), classBoard, ...(royale ? { alive: g.alive, outNow, saved, survivors: list.filter(p => !p.out).slice(0, 50).map(p => p.name), last: g.alive <= 1 } : {}) });
     await batch.commit();
   } else if (action === 'end') {
     await fb.updateDoc(ref, { phase: 'end' }); store.set('hostgame', null);
@@ -325,9 +333,10 @@ const AC = ['#e5383b', '#1f6feb', '#c98a00', '#1f9d55'], SH = ['▲', '◆', '�
 function renderGame(g, host) {
   const box = el(host ? 'host' : 'play'); if (!box) return;
   const left = Math.max(0, Math.round((g.endsAt - Date.now()) / 1000));
-  if (g.phase === 'lobby') { box.innerHTML = host ? `<h1>PIN: <span style="letter-spacing:.15em">${esc(S.game.pin)}</span></h1><p>Öğrenciler telefonlarında siteyi açıp <b>Class → Live game</b> (ya da 🎮 Play → Join with PIN) ile bu PIN'i girer. ${S.game.qs.length} soru · ${S.game.secs} saniye.</p><div class="stat" id="pcount">0 players</div><div id="plist" class="muted"></div><div class="row"><button class="btn" data-host="next">Start</button><button class="btn alt" data-host="end">Cancel</button></div>` : `<div class="qcard"><h2>You're in!</h2><p>Öğretmen başlatınca soru burada görünecek.</p></div>`; return }
-  if (g.phase === 'end') { box.innerHTML = `<h1>Final results</h1>${(g.board || []).length ? `<div class="podium">${g.board.slice(0, 3).map((p, i) => `<div class="pod p${i + 1}"><div class="pn">${esc(p.name)}</div><div class="pb">${['🥇', '🥈', '🥉'][i]}<br>${p.score}</div></div>`).join('')}</div>` : ''}${boardList(g.board, g.classBoard)}${host ? `<div class="row"><button class="btn" data-host="new">New game</button></div>` : ''}`; if (!S.endPlayed) { S.endPlayed = true; (A.playDone || A.playSong)() } return }
-  const q = g.q || { text: '', opts: [], kind: 'mc' }, kind = q.kind || 'mc';
+  if (g.phase === 'lobby') { box.innerHTML = host ? `<h1>PIN: <span style="letter-spacing:.15em">${esc(S.game.pin)}</span></h1><p>Öğrenciler telefonlarında siteyi açıp <b>Class → Live game</b> (ya da 🎮 Play → Join with PIN) ile bu PIN'i girer. ${S.game.qs.length} soru · ${S.game.secs} saniye${S.game.mode === 'royale' ? ' · 👑 Battle royale (yanlış cevap veren elenir, en fazla 50 kişi)' : ''}.</p><div class="stat" id="pcount">0 players</div><div id="plist" class="muted"></div><div class="row"><button class="btn" data-host="next">Start</button><button class="btn alt" data-host="end">Cancel</button></div>` : `<div class="qcard"><h2>You're in!</h2><p>Öğretmen başlatınca soru burada görünecek.</p></div>`; return }
+  if (g.phase === 'end') { box.innerHTML = `<h1>Final results</h1>${g.mode === 'royale' && (g.survivors || []).length ? `<div class="qcard" style="text-align:center;font-size:1.3em">👑 <b>${g.survivors.length === 1 ? 'Winner' : 'Winners'}:</b> ${g.survivors.map(esc).join(', ')}</div>` : ''}${(g.board || []).length ? `<div class="podium">${g.board.slice(0, 3).map((p, i) => `<div class="pod p${i + 1}"><div class="pn">${esc(p.name)}</div><div class="pb">${['🥇', '🥈', '🥉'][i]}<br>${p.score}</div></div>`).join('')}</div>` : ''}${boardList(g.board, g.classBoard)}${host ? `<div class="row"><button class="btn" data-host="new">New game</button></div>` : ''}`; if (!S.endPlayed) { S.endPlayed = true; (A.playDone || A.playSong)() } return }
+  const q = g.q || { text: '', opts: [], kind: 'mc' }, kind = q.kind || 'mc', royale = g.mode === 'royale', iOut = royale && !host && S.meOut;
+  if (iOut && g.phase === 'reveal' && S.outShown !== true) { S.outShown = true; A.playFail && A.playFail() }
   if (g.phase === 'q' && S.fxQi !== g.qi) { S.fxQi = g.qi; A.playNewQ && A.playNewQ() }
   if (host && g.phase === 'reveal' && S.fxRev !== g.qi) { S.fxRev = g.qi; if (g.nOk && A.playPoints) A.playPoints() }
   const qt = esc(q.text).replace(/_{3,}( _{3,})*/, '<span style="border-bottom:3px solid var(--coral);padding:0 1.2em"></span>').replace(/\[\[say:([^\]]+)\]\]/g, (_, w) => A.sayBtn(w));
@@ -336,16 +345,18 @@ function renderGame(g, host) {
     const cls = g.phase === 'reveal' ? (k === g.correct ? 'win' : 'dim') : (mine === k ? 'win' : '');
     const col = kind === 'tf' ? (k ? '#e5383b' : '#1f6feb') : AC[k];
     const cnt = host && g.phase === 'reveal' && g.tally ? ` <span class="tcount">${g.tally[k] || 0}</span>` : '';
-    return host ? `<div class="tile ${cls}" style="background:${col}"><b>${kind === 'tf' ? (k ? '✗' : '✓') : SH[k]}</b>${esc(o)}${cnt}</div>` : `<button class="tile ${cls}" style="background:${col};text-align:left" data-ans="${k}" ${g.phase !== 'q' || mine != null || left <= 0 ? 'disabled' : ''}><b>${kind === 'tf' ? (k ? '✗' : '✓') : SH[k]}</b>${esc(o)}</button>`
+    return host ? `<div class="tile ${cls}" style="background:${col}"><b>${kind === 'tf' ? (k ? '✗' : '✓') : SH[k]}</b>${esc(o)}${cnt}</div>` : `<button class="tile ${cls}" style="background:${col};text-align:left" data-ans="${k}" ${g.phase !== 'q' || mine != null || left <= 0 || iOut ? 'disabled' : ''}><b>${kind === 'tf' ? (k ? '✗' : '✓') : SH[k]}</b>${esc(o)}</button>`
   }).join('');
   const typeBox = kind !== 'type' ? '' : host ? (g.phase === 'reveal' ? `<div class="tile win" style="background:#1f9d55">✓ ${esc((g.answers || []).join(' / '))}</div>` : `<p class="muted">Öğrenciler cevabı telefonlarına yazıyor…</p>`)
-    : g.phase === 'q' && mine == null && left > 0 ? `<form id="typef" class="row"><input class="namein" id="typein" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer" style="font-size:22px"><button class="btn">Send</button></form>` : g.phase === 'reveal' ? `<div class="tile win" style="background:#1f9d55">✓ ${esc((g.answers || []).join(' / '))}</div>` : '';
+    : g.phase === 'q' && mine == null && left > 0 && !iOut ? `<form id="typef" class="row"><input class="namein" id="typein" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer" style="font-size:22px"><button class="btn">Send</button></form>` : g.phase === 'reveal' ? `<div class="tile win" style="background:#1f9d55">✓ ${esc((g.answers || []).join(' / '))}</div>` : '';
   const myOk = kind === 'type' ? (g.answers || []).some(x => normA(x) === normA(mine)) : mine === g.correct;
-  box.innerHTML = `<span class="chip">Question ${g.qi + 1} of ${g.total} · ${kind === 'tf' ? 'True or false' : kind === 'type' ? 'Type the answer' : 'Quiz'}</span><div class="qtext" style="font-size:clamp(22px,4vw,40px)">${qt}</div>
+  const royaleBar = !royale ? '' : `<div class="row" style="margin:6px 0"><span class="chip" style="background:#7b2d8e;color:#fff">👑 Battle royale · ${g.alive != null ? g.alive + ' alive' : 'everyone alive'}</span>${iOut ? '<span class="chip" style="background:#c62828;color:#fff">💀 Elendin, izlemeye devam et</span>' : ''}</div>`;
+  const royaleRev = !royale || g.phase !== 'reveal' ? '' : `<div class="fb ${g.saved ? 'ok' : 'no'}">${g.saved ? '😅 Herkes yanıldı: bu turda kimse elenmedi!' : `💀 ${g.outNow || 0} kişi elendi. 👥 ${g.alive} kişi kaldı.`}</div>${(g.survivors || []).length ? `<p><b>${g.alive <= 1 ? '👑 Kazanan:' : 'Hâlâ oyunda:'}</b> ${g.survivors.map(esc).join(', ')}</p>` : ''}`;
+  box.innerHTML = `${royaleBar}<span class="chip">Question ${g.qi + 1} of ${g.total} · ${kind === 'tf' ? 'True or false' : kind === 'type' ? 'Type the answer' : 'Quiz'}</span><div class="qtext" style="font-size:clamp(22px,4vw,40px)">${qt}</div>
    ${g.phase === 'q' ? `<div class="row"><span class="timer" data-ends="${g.endsAt}">${left}</span>${host ? `<span class="muted" id="acount"></span>` : mine != null ? '<b>Answer sent!</b>' : ''}</div>` : ''}
    <div class="tiles" style="margin-top:12px">${tiles}</div>${typeBox}
-   ${g.phase === 'reveal' ? `${!host ? `<div class="fb ${myOk ? 'ok' : 'no'}">${myOk ? 'Correct!' : mine == null ? 'No answer.' : 'Not this time.'} ${esc(g.why || '')}</div>` : `<div class="fb ok">${g.nAns != null ? `<b>${g.nOk}/${g.nAns} correct.</b> ` : ''}${esc(g.why || '')}</div>`}<div class="sec board">${boardList(g.board, g.classBoard)}</div>` : ''}
-   ${host ? `<div class="row" style="margin-top:14px">${g.phase === 'q' ? `<button class="btn" data-host="reveal">Reveal answer</button>` : `<button class="btn" data-host="next">${g.qi + 1 < g.total ? 'Next question' : 'Final results'}</button>`}<button class="btn alt" data-host="end">End game</button></div>` : ''}`;
+   ${royaleRev}${g.phase === 'reveal' ? `${!host ? `<div class="fb ${myOk ? 'ok' : 'no'}">${myOk ? 'Correct!' : mine == null ? 'No answer.' : 'Not this time.'} ${esc(g.why || '')}</div>` : `<div class="fb ok">${g.nAns != null ? `<b>${g.nOk}/${g.nAns} correct.</b> ` : ''}${esc(g.why || '')}</div>`}<div class="sec board">${boardList(g.board, g.classBoard)}</div>` : ''}
+   ${host ? `<div class="row" style="margin-top:14px">${g.phase === 'q' ? `<button class="btn" data-host="reveal">Reveal answer</button>` : `<button class="btn" data-host="next">${g.qi + 1 < g.total && !(royale && g.last) ? 'Next question' : 'Final results'}</button>`}<button class="btn alt" data-host="end">End game</button></div>` : ''}`;
   if (!host) { const tf = el('typef'); if (tf) { el('typein').focus(); tf.onsubmit = e => { e.preventDefault(); const v = el('typein').value.trim(); if (v) S.sendAns && S.sendAns(v) } } }
   if (g.phase === 'reveal' && !host && S.notedQi !== g.qi) { S.notedQi = g.qi; if (myOk) (A.playPoints || A.playOk || A.playNotif)(); else if (A.playFail) A.playFail() }
 }
@@ -487,7 +498,7 @@ function bindLive() {
   if (isAdmin) {
     const saved = store.get('hostgame', null); if (!S.game && saved) S.game = { ...saved, qi: undefined };
     const hf = el('hostf'); if (hf) { hf.onclick = e => { const b = e.target.closest('[data-all]'); if (!b) return; e.preventDefault(); const boxes = [...b.closest('details').querySelectorAll('input[type=checkbox]')]; const on = boxes.some(x => !x.checked); boxes.forEach(x => x.checked = on); b.closest('details').open = true };
-      hf.onsubmit = e => { e.preventDefault(); const pick = n => [...document.querySelectorAll(`[name=${n}]:checked`)].map(x => x.value); const classes = pick('hc'), srcs = pick('hsrc'), types = pick('hty'), lvs = pick('hlv'); if (!srcs.length) return notify('En az bir konu seç'); if (!types.length) return notify('En az bir soru tipi seç'); if (!lvs.length) return notify('En az bir seviye seç'); if (!classes.length) return notify('Pick at least one class'); const btn = hf.querySelector('button.btn:not([type=button])'), hm = el('hmsg'); if (btn) btn.disabled = true; if (hm) hm.textContent = 'Oyun kuruluyor…'; createGame(srcs, classes, +el('hn').value, +el('hs').value, types, lvs).catch(err => { S.game = null; store.set('hostgame', null); notify('Oyun kurulamadı: ' + (err.code || err.message)); if (hm) hm.textContent = 'Hata: ' + (err.code || err.message) }).finally(() => { if (btn) btn.disabled = false }) } }
+      hf.onsubmit = e => { e.preventDefault(); const pick = n => [...document.querySelectorAll(`[name=${n}]:checked`)].map(x => x.value); const classes = pick('hc'), srcs = pick('hsrc'), types = pick('hty'), lvs = pick('hlv'); if (!srcs.length) return notify('En az bir konu seç'); if (!types.length) return notify('En az bir soru tipi seç'); if (!lvs.length) return notify('En az bir seviye seç'); if (!classes.length) return notify('Pick at least one class'); const btn = hf.querySelector('button.btn:not([type=button])'), hm = el('hmsg'); if (btn) btn.disabled = true; if (hm) hm.textContent = 'Oyun kuruluyor…'; createGame(srcs, classes, +el('hn').value, +el('hs').value, types, lvs, (document.querySelector('[name=hmode]:checked') || {}).value).catch(err => { S.game = null; store.set('hostgame', null); notify('Oyun kurulamadı: ' + (err.code || err.message)); if (hm) hm.textContent = 'Hata: ' + (err.code || err.message) }).finally(() => { if (btn) btn.disabled = false }) } }
     if (!S.game) return;
     const ref = fb.doc(fb.db, 'games', S.game.pin);
     unsub.push(fb.onSnapshot(ref, s => { const g = s.data(); if (!g) return; S.game.qi = g.qi; renderGame(g, true) }));
@@ -498,11 +509,15 @@ function bindLive() {
   }
   const pf = el('pinf'); if (pf) pf.onsubmit = async e => { e.preventDefault(); const pin = el('pinin').value.trim(); const m = el('pmsg');
     try { const g = await fb.getDoc(fb.doc(fb.db, 'games', pin)); if (!g.exists() || g.data().phase === 'end') return m.textContent = 'PIN bulunamadı.'; if (!g.data().classes.includes(profile.cls)) return m.textContent = 'Bu oyun senin sınıfın için değil.';
-      await fb.setDoc(fb.doc(fb.db, 'games', pin, 'players', me.uid), { name: profile.name, cls: profile.cls, score: 0 }); S.pin = pin; S.endPlayed = false; A.route() } catch (err) { m.textContent = 'Katılamadın: ' + (err.code || err.message) } };
+      if (g.data().mode === 'royale') { const ex = await fb.getDoc(fb.doc(fb.db, 'games', pin, 'players', me.uid)); if (!ex.exists()) { if (g.data().phase !== 'lobby') return m.textContent = 'Battle royale başladı, artık katılamazsın.'; const ps = await fb.getDocs(fb.collection(fb.db, 'games', pin, 'players')); if (ps.size >= 50) return m.textContent = 'Oyun dolu (en fazla 50 kişi).' } }
+      const mineP = await fb.getDoc(fb.doc(fb.db, 'games', pin, 'players', me.uid));
+      if (!mineP.exists()) await fb.setDoc(fb.doc(fb.db, 'games', pin, 'players', me.uid), { name: profile.name, cls: profile.cls, score: 0 }); S.pin = pin; S.endPlayed = false; A.route() } catch (err) { m.textContent = 'Katılamadın: ' + (err.code || err.message) } };
   if (!S.pin) return;
   const ref = fb.doc(fb.db, 'games', S.pin);
+  S.meOut = false; S.outShown = false;
+  unsub.push(fb.onSnapshot(fb.doc(ref, 'players', me.uid), s => { const p = s.data(); S.meOut = !!(p && p.out); if (S.cur) renderGame(S.cur, false) }));
   unsub.push(fb.onSnapshot(ref, s => { const g = s.data(); if (!g) return; if (g.phase === 'q' && (!S.myAns || S.myAns.qi !== g.qi)) S.myAns = { qi: g.qi, a: null }; renderGame(g, false); S.cur = g }));
-  S.sendAns = async a => { if (!S.cur || S.cur.phase !== 'q' || (S.myAns && S.myAns.qi === S.cur.qi && S.myAns.a != null)) return; S.myAns = { qi: S.cur.qi, a }; renderGame(S.cur, false);
+  S.sendAns = async a => { if (!S.cur || S.cur.phase !== 'q' || (S.cur.mode === 'royale' && S.meOut) || (S.myAns && S.myAns.qi === S.cur.qi && S.myAns.a != null)) return; S.myAns = { qi: S.cur.qi, a }; renderGame(S.cur, false);
     try { await fb.setDoc(fb.doc(ref, 'answers', me.uid + '_' + S.cur.qi), { uid: me.uid, qi: S.cur.qi, a, left: Math.max(0, (S.cur.endsAt - Date.now()) / 1000) }) } catch (err) { notify('Answer not sent') } };
   el('play').onclick = e => { const b = e.target.closest('[data-ans]'); if (!b) return; S.sendAns(+b.dataset.ans) };
 }
