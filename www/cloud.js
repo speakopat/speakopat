@@ -328,6 +328,8 @@ function renderGame(g, host) {
   if (g.phase === 'lobby') { box.innerHTML = host ? `<h1>PIN: <span style="letter-spacing:.15em">${esc(S.game.pin)}</span></h1><p>Öğrenciler telefonlarında siteyi açıp <b>Class → Live game</b> (ya da 🎮 Play → Join with PIN) ile bu PIN'i girer. ${S.game.qs.length} soru · ${S.game.secs} saniye.</p><div class="stat" id="pcount">0 players</div><div id="plist" class="muted"></div><div class="row"><button class="btn" data-host="next">Start</button><button class="btn alt" data-host="end">Cancel</button></div>` : `<div class="qcard"><h2>You're in!</h2><p>Öğretmen başlatınca soru burada görünecek.</p></div>`; return }
   if (g.phase === 'end') { box.innerHTML = `<h1>Final results</h1>${(g.board || []).length ? `<div class="podium">${g.board.slice(0, 3).map((p, i) => `<div class="pod p${i + 1}"><div class="pn">${esc(p.name)}</div><div class="pb">${['🥇', '🥈', '🥉'][i]}<br>${p.score}</div></div>`).join('')}</div>` : ''}${boardList(g.board, g.classBoard)}${host ? `<div class="row"><button class="btn" data-host="new">New game</button></div>` : ''}`; if (!S.endPlayed) { S.endPlayed = true; (A.playDone || A.playSong)() } return }
   const q = g.q || { text: '', opts: [], kind: 'mc' }, kind = q.kind || 'mc';
+  if (g.phase === 'q' && S.fxQi !== g.qi) { S.fxQi = g.qi; A.playNewQ && A.playNewQ() }
+  if (host && g.phase === 'reveal' && S.fxRev !== g.qi) { S.fxRev = g.qi; if (g.nOk && A.playPoints) A.playPoints() }
   const qt = esc(q.text).replace(/_{3,}( _{3,})*/, '<span style="border-bottom:3px solid var(--coral);padding:0 1.2em"></span>').replace(/\[\[say:([^\]]+)\]\]/g, (_, w) => A.sayBtn(w));
   const mine = S.myAns && S.myAns.qi === g.qi ? S.myAns.a : null;
   const tiles = kind === 'type' ? '' : q.opts.map((o, k) => {
@@ -345,7 +347,7 @@ function renderGame(g, host) {
    ${g.phase === 'reveal' ? `${!host ? `<div class="fb ${myOk ? 'ok' : 'no'}">${myOk ? 'Correct!' : mine == null ? 'No answer.' : 'Not this time.'} ${esc(g.why || '')}</div>` : `<div class="fb ok">${g.nAns != null ? `<b>${g.nOk}/${g.nAns} correct.</b> ` : ''}${esc(g.why || '')}</div>`}<div class="sec board">${boardList(g.board, g.classBoard)}</div>` : ''}
    ${host ? `<div class="row" style="margin-top:14px">${g.phase === 'q' ? `<button class="btn" data-host="reveal">Reveal answer</button>` : `<button class="btn" data-host="next">${g.qi + 1 < g.total ? 'Next question' : 'Final results'}</button>`}<button class="btn alt" data-host="end">End game</button></div>` : ''}`;
   if (!host) { const tf = el('typef'); if (tf) { el('typein').focus(); tf.onsubmit = e => { e.preventDefault(); const v = el('typein').value.trim(); if (v) S.sendAns && S.sendAns(v) } } }
-  if (g.phase === 'reveal' && !host && S.notedQi !== g.qi) { S.notedQi = g.qi; if (myOk) (A.playOk || A.playNotif)(); else if (A.playFail) A.playFail() }
+  if (g.phase === 'reveal' && !host && S.notedQi !== g.qi) { S.notedQi = g.qi; if (myOk) (A.playPoints || A.playOk || A.playNotif)(); else if (A.playFail) A.playFail() }
 }
 setInterval(() => { document.querySelectorAll('[data-ends]').forEach(t => { const l = Math.max(0, Math.round((+t.dataset.ends - Date.now()) / 1000)); t.textContent = l > 0 ? l : "Time's up!" }) }, 500);
 
