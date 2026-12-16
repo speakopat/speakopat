@@ -232,7 +232,7 @@ function hostView() {
      ${grp('🌍 Culture & fun', cb('x:facts', 'Facts about English') + cb('x:trivia', 'Trivia (general knowledge)') + cb('x:idioms', 'Idioms & expressions TR ↔ EN') + cb('x:literal', '😂 Literal translation game'))}
      <h2>2. Level</h2><div class="row">${LV.map(l => `<label><input type="checkbox" name="hlv" value="${l}" checked> ${l}</label>`).join('')}</div>
      <h2>3. Question types</h2><div class="row"><label><input type="checkbox" name="hty" value="mc" checked> Quiz (4 answers)</label><label><input type="checkbox" name="hty" value="tf"> True or false</label><label><input type="checkbox" name="hty" value="type"> Type the answer</label></div>
-     <h2>4. Mode</h2><div class="row"><label><input type="radio" name="hmode" value="classic" checked> 🏆 Classic (points)</label><label><input type="radio" name="hmode" value="royale"> 👑 Battle royale: yanlış cevap veren elenir, son kalan kazanır (en fazla 50 kişi)</label></div>
+     <h2>4. Mode</h2><div class="row"><label><input type="radio" name="hmode" value="classic" ${store.get('hmode', '') === 'royale' ? '' : 'checked'}> 🏆 Classic (points)</label><label><input type="radio" name="hmode" value="royale" ${store.get('hmode', '') === 'royale' ? 'checked' : ''}> 👑 Battle royale: yanlış cevap veren elenir, son kalan kazanır (en fazla 50 kişi)</label></div>
      <h2>5. Classes & timing</h2><div class="row"><b>Classes</b>${CLS.map(c => `<label><input type="checkbox" name="hc" value="${c.id}" ${c.id === S.tclass ? 'checked' : ''}> ${c.name}</label>`).join('')}</div>
      <div class="row" style="margin-top:10px"><label>Rounds <select id="hn">${[5, 10, 15, 20, 30, 40, 50].map(n => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label>Seconds <select id="hs">${[10, 15, 20, 30, 45, 60].map(n => `<option ${n === 20 ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
      <div class="row" style="margin-top:14px"><button class="btn">Create game</button><span id="hmsg" class="muted"></span></div></form>`;
@@ -282,7 +282,7 @@ function toLive(raw, types, pool) {
 }
 const normA = s => String(s || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[.,!?]/g, '').replace(/\s+/g, ' ').trim();
 async function createGame(srcs, classes, n, secs, types, lvs, mode) {
-  mode = mode === 'royale' ? 'royale' : 'classic';
+  mode = mode === 'royale' ? 'royale' : 'classic'; store.set('hmode', '');
   const pin = String(Math.floor(100000 + Math.random() * 900000));
   const raw = [...new Map(srcs.flatMap(s => rawFrom(s, lvs)).map(r => [r[1], r])).values()];
   const qs = []; for (const r of shuffle(raw)) { const q = toLive(r, types, raw); if (q) qs.push(q); if (qs.length >= n) break }
