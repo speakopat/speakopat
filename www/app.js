@@ -196,7 +196,7 @@ function quizView(){
 }
 const norm=s=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/[.,!?]/g,'').replace(/\s+/g,' ').trim();
 function answer(ok,why,right){
- Q.answered=true;Q.res.push(ok);const scored=Q.key.startsWith('trivia')||Q.key.startsWith('bank:be-')||/^(bank:)?(ydt|yds)-adv-/.test(Q.key)||Q.key.startsWith('be-');if(ok&&scored)playPoints();else answerSound(ok);addXP(ok?10:2);
+ Q.answered=true;Q.res.push(ok);answerSound(ok);addXP(ok?10:2);
  const fb=document.getElementById('fb');
  fb.innerHTML=`<div class="fb ${ok?'ok':'no'}">${ok?'Correct!':'Not quite. Answer: <b>'+esc(right)+'</b>'}<br>${esc(why)}</div><div class="row" style="margin-top:12px"><button class="btn" id="nextq">${Q.i+1<Q.pool.length?'Next question':'See my score'}</button></div>`;
  document.getElementById('nextq').focus();
@@ -421,7 +421,7 @@ app.addEventListener('click',e=>{
  if(b.dataset.say){speak(b.dataset.say);return}
  if(b.classList.contains('opt')&&Q&&!Q.answered){const it=Q.pool[Q.i].q;const k=+b.dataset.k;const ok=k===it[3];document.querySelectorAll('.opt').forEach((o,j)=>{o.disabled=true;if(j===it[3])o.classList.add('ok');else if(j===k)o.classList.add('no')});answer(ok,it[4],it[2][it[3]]);return}
 
- if(b.id==='spdone'){playPoints();b.disabled=true;b.textContent='Nice! +10 XP';notify('Speaking task completed (+10 XP)');addXP(10);return}
+ if(b.id==='spdone'){b.disabled=true;b.textContent='Nice! +10 XP';notify('Speaking task completed (+10 XP)');addXP(10);return}
  if(b.id==='wdone'){const t=document.getElementById('wta').value,n=(t.match(/\S+/g)||[]).length,dr=store.get('draft',{p:null});const w=W[dr.p];const min=w?parseInt(w.w):40;const m=document.getElementById('wmsg');
   if(n<min){m.textContent=`En az ${min} kelime yaz (şu an ${n}).`;return}if(!onceToday('write',dr.p)){m.textContent='Bu görev için bugün XP aldın.';return}m.textContent='Well done! +30 XP';notify('Writing task completed (+30 XP)');addXP(30);return}
  if(b.id==='songtest'){playSong();return}
@@ -872,7 +872,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(!b)ret
  if(f==='chtw'){CH.cur.tw=pick(FN.twists);route();return}
  if(f==='funnext'){const p=funPool().filter(x=>x.i!==FQ.i);if(p.length)FQ.i=pick(p).i;route();return}
  if(f==='tvnext'){const p=tvPool().filter(x=>x.i!==TV.i);TV.i=p.length?pick(p).i:null;TV.ans=null;TV.opts=null;route();return}
- if(f==='tvans'){if(TV.ans!=null)return;TV.ans=+b.dataset.k;const ok=TV.opts[TV.ans]===FN.trivia[TV.i][3];ok?playPoints():answerSound(false);if(ok&&onceToday('trivia',TV.i))addXP(2);route();return}
+ if(f==='tvans'){if(TV.ans!=null)return;TV.ans=+b.dataset.k;const ok=TV.opts[TV.ans]===FN.trivia[TV.i][3];answerSound(ok);if(ok&&onceToday('trivia',TV.i))addXP(2);route();return}
  if(f==='idt'){IDF.t=b.dataset.t;route();return}
  if(f==='done'){b.disabled=true;b.textContent='Nice! +5 XP';addXP(5);notify('Speaking task completed (+5 XP)',1);return}});
 })();
@@ -1850,7 +1850,7 @@ const qualityQuestion=q=>SPKQUESTIONQUALITY.normalize(q,qualityDetector,GB.irr||
 for(const u of U.concat(LU))for(const t of u.topics||[])if(Array.isArray(t.q)&&!u.track)t.q=t.q.map(qualityQuestion).filter(Boolean);
 for(const t of PK)if(Array.isArray(t.q))t.q=t.q.map(qualityQuestion).filter(Boolean);
 const translator=SPKTRANSLATE.create({phrases:SPKPHRASES.phrases,vocab:V,language:GIT?'it':'en',esc});
-const phraseUI=SPKPHRASEUI.create({app,esc,phrases:SPKPHRASES.phrases,translator,refresh:()=>route(),sound:ok=>ok?playPoints():playFail(),questionSound:playNewQ});
+const phraseUI=SPKPHRASEUI.create({app,esc,phrases:SPKPHRASES.phrases,translator,refresh:()=>route(),sound:answerSound,questionSound:playNewQ});
 const creatorIdeas=SPKCREATORVARIANTS.expand(SPKCREATOR.ideas);
 const sources=SPKCREATORSOURCES.create({app,esc,store,refresh:()=>route(),engine:SPKCREATORVARIANTS});
 const generator=SPKGENERATORUI.create({app,esc,store,refresh:()=>route(),baseIdeas:SPKCREATOR.ideas,ideas:creatorIdeas,engine:SPKCREATORVARIANTS,extra:sources.generated});
