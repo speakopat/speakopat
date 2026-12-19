@@ -208,7 +208,7 @@
   ]
 ];
   function create(context) {
-    const {app, esc, store, speaking, units, lang, tourney, playNewQ, playPoints, multi} = context;
+    const {app, esc, store, speaking, units, lang, tourney, playNewQ, playStartQ, playPoints, multi} = context;
     const matches=(v,x)=>(multi?multi.unpack(v):[v]).some(t=>t==='all'||t===x.u||t==='s:'+x.u+'~'+x.t);
     const it = lang === 'it', tr = (a,b) => it ? b : a;
     const labels = {duel:tr('Speaking duel','Duello orale'), tournament:tr('Speaking tournament','Torneo orale'),
@@ -300,8 +300,11 @@
       if(!base) return tr('Describe a skill you would like to learn.','Descrivi un’abilità che vorresti imparare.');
       state.used.push(base.q); return base.q;
     }
+    function questionCue(){
+      if(!state.introPlayed){state.introPlayed=true;playStartQ?.();}else playNewQ?.();
+    }
     function prepareMatch(a,b,ref) {
-      playNewQ?.();
+      questionCue();
       state.match={a,b,ref,prompt:pickPrompt(),speaker:0,marks:[],deadline:0};
       state.phase='speak'; save(); render();
     }
@@ -338,7 +341,7 @@
       m.winner=winner; state.phase='result';save();render();
     }
     function teamTurn() {
-      playNewQ?.();
+      questionCue();
       const ix=state.turn%state.entries.length, team=state.entries[ix];
       state.match={a:team.name,b:null,member:team.members[Math.floor(state.turn/state.entries.length)%team.members.length],prompt:pickPrompt(),marks:[],deadline:0};
       state.phase=state.mode==='taboo'?'taboo':'speak'; state.turn++;

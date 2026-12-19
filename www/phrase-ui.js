@@ -1,6 +1,6 @@
 (function(root,factory){const a=factory();if(typeof module==='object'&&module.exports)module.exports=a;if(root)root.SPKPHRASEUI=a;})(typeof window!=='undefined'?window:null,function(){
 'use strict';
-function create({app,esc,phrases,translator,refresh,sound,questionSound}){
+function create({app,esc,phrases,translator,refresh,sound,questionSound,startSound}){
  const matches=c=>typeof SPKMULTISOURCES!=='undefined'?SPKMULTISOURCES.includes(category,c):category==='all'||category===c;
  const cats=[...new Set(phrases.map(p=>p.category))];let lang='en',category='all',session=null;
  const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
@@ -13,7 +13,7 @@ function create({app,esc,phrases,translator,refresh,sound,questionSound}){
  '<p class="muted">'+list.length+' ifade</p><div class="grid">'+list.map(p=>'<article class="card"><b>'+esc(p[lang])+'</b><p>'+esc(p.tr)+'</p><small>'+esc(p.category)+'</small> <button class="btn sm alt" data-ph-say="'+phrases.indexOf(p)+'">🔊 Dinle</button></article>').join('')+'</div>';
  }
  function start(){const pool=phrases.filter(p=>matches(p.category));const rows=shuffle(pool).slice(0,10);
- questionSound?.();session={i:0,score:0,answered:false,rows:rows.map(p=>{const others=shuffle([...new Set(pool.filter(x=>x!==p&&x.tr!==p.tr).map(x=>x.tr))]).slice(0,3);const opts=shuffle([p.tr,...others]);return {p,opts};})};}
+ if(rows.length)startSound?.();session={i:0,score:0,answered:false,rows:rows.map(p=>{const others=shuffle([...new Set(pool.filter(x=>x!==p&&x.tr!==p.tr).map(x=>x.tr))]).slice(0,3);const opts=shuffle([p.tr,...others]);return {p,opts};})};}
  function practice(){if(!session)start();if(session.i>=session.rows.length)return '<h1>Practice tamamlandı</h1><p>'+session.score+' / '+session.rows.length+'</p><button class="btn" data-ph-restart>Tekrar başla</button> '+link('İfadelere dön','common-phrases');
  const {p,opts}=session.rows[session.i];return '<a class="crumb" href="#common-phrases">‹ Common Phrases</a><h1>Common Phrases Practice</h1>'+
  '<p class="muted">'+(lang==='en'?'English':'Italiano')+' · '+(session.i+1)+' / '+session.rows.length+'</p><div class="qcard"><div class="qtext">'+esc(p[lang])+'</div>'+

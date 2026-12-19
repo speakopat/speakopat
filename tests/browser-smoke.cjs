@@ -12,7 +12,7 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});let id=0;const pending=new Map(),errors=[];
  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);if(m.id&&pending.has(m.id)){pending.get(m.id)(m);pending.delete(m.id);}};
  const send=(method,params={})=>new Promise(r=>{const n=++id;pending.set(n,r);ws.send(JSON.stringify({id:n,method,params}));});
- const evalJS=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.result?.exceptionDetails)throw Error(r.result.exceptionDetails.text);return r.result?.result?.value;};
+ const evalJS=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.result?.exceptionDetails)throw Error(r.result.exceptionDetails.exception?.description||r.result.exceptionDetails.text);return r.result?.result?.value;};
  await send('Runtime.enable');await send('Page.enable');await send('Network.enable');await send('Network.setBypassServiceWorker',{bypass:true});
  await send('Page.navigate',{url:url+'/#practice'});
  for(let i=0;i<100;i++){if(await evalJS("!!document.querySelector('#multi-practice')"))break;await delay(200);}
@@ -31,11 +31,25 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
   const ok=await evalJS("(()=>{let s=document.getElementById("+JSON.stringify(id)+");return !!s&&s.hidden&&document.querySelectorAll('.multi-source-picker input[type=checkbox]').length>2})()");
   assert.ok(ok,page+' multiple source picker');
  }
+ await evalJS("window.__audioLog=[];window.__audioOriginal=window.Audio;window.Audio=class{constructor(src){this.src=src;window.__audioLog.push(src)}play(){return Promise.resolve()}pause(){}}");
+ try{
+  await nav('practice');await nav('q-trivia:football:all');
+  assert.equal(await evalJS("window.__audioLog.filter(x=>x.endsWith('duel-start.mp3')).length"),1,'practice opening');
+  await evalJS("document.querySelector('.quiz .opt').click();document.querySelector('#nextq').click()");
+  assert.equal(await evalJS("window.__audioLog.filter(x=>x.endsWith('duel-start.mp3')).length"),1,'practice next must not replay opening');
+ }finally{await evalJS("window.Audio=window.__audioOriginal;delete window.__audioOriginal;delete window.__audioLog");}
  await nav('duel');
  await evalJS("(()=>{let p=document.querySelector('.multi-source-picker'),b=[...p.querySelectorAll('input[type=checkbox]')].filter(x=>!['all','mixed','g:mix'].includes(x.value));b[0].click();b[1].click();})()");
  assert.ok(await evalJS("document.querySelector('#dsrc').value.startsWith('multi:')"));
+ await evalJS("window.__audioLog=[];window.__audioOriginal=window.Audio;window.Audio=class{constructor(src){this.src=src;window.__audioLog.push(src)}play(){return Promise.resolve()}pause(){}}");
+ try{
  await evalJS("document.querySelector('#duelf').requestSubmit()");await delay(100);
  assert.ok(await evalJS("!!document.querySelector('[data-dp]')"));
+  assert.equal(await evalJS("window.__audioLog.filter(x=>x.endsWith('duel-start.mp3')).length"),1,'duel opening');
+  await evalJS("document.querySelector('.dpl:first-child .dopt').click();document.querySelector('.dpl:last-child .dopt').click();document.querySelector('#dnext').click()");
+  assert.equal(await evalJS("window.__audioLog.filter(x=>x.endsWith('duel-start.mp3')).length"),1,'duel next must not replay opening');
+  assert.ok(await evalJS("window.__audioLog.some(x=>x.endsWith('sounds/newq.mp3'))"),'duel next sound');
+ }finally{await evalJS("window.Audio=window.__audioOriginal;delete window.__audioOriginal;delete window.__audioLog");}
  await nav('studio-lp');assert.ok(await evalJS("!!document.querySelector('#studio-setup')"));
  await evalJS("document.querySelector('#studio-setup').requestSubmit()");await delay(100);
  assert.ok(await evalJS("document.body.innerText.includes('4000 LP')"));

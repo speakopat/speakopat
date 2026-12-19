@@ -313,14 +313,26 @@ function ding(){try{const a=new AudioContext();[880,1320].forEach((f,i)=>{const 
 let failUrl=null,fAudio=null;
 async function loadFail(){const b=await songGet('fail')||await songGet('class_fail');if(failUrl)URL.revokeObjectURL(failUrl);failUrl=b?URL.createObjectURL(b):null}
 function buzz(){try{const a=new AudioContext();[330,220].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.18;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.12,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.start(t);o.stop(t+.31)})}catch(e){}}
-function playFail(){if(document.querySelector('.celebrate'))return;if(fAudio)fAudio.pause();if(failUrl){fAudio=new Audio(failUrl);fAudio.play().catch(buzz)}else buzz()}
-let okAudio=null;function playOk(){if(store.get('oksnd','tick')==='notif')return playNotif();if(document.querySelector('.celebrate'))return;if(okAudio)okAudio.pause();okAudio=new Audio('sounds/tick.mp3');okAudio.play().catch(ding)}
+function playFail(){stopIntroQ();if(document.querySelector('.celebrate'))return;if(fAudio)fAudio.pause();if(failUrl){fAudio=new Audio(failUrl);fAudio.play().catch(buzz)}else buzz()}
+let okAudio=null;function playOk(){stopIntroQ();if(store.get('oksnd','tick')==='notif')return playNotif();if(document.querySelector('.celebrate'))return;if(okAudio)okAudio.pause();okAudio=new Audio('sounds/tick.mp3');okAudio.play().catch(ding)}
 function answerSound(ok){ok?playOk():playFail()}
 let bxAudio=null;function playFx(n){try{if(bxAudio)bxAudio.pause();bxAudio=new Audio('sounds/'+n+'.mp3');bxAudio.play().catch(()=>{})}catch(e){}}
 let pointsUrl=null,pointsAudio=null;
 async function loadPoints(){const b=await songGet('points')||await songGet('class_points');if(pointsUrl)URL.revokeObjectURL(pointsUrl);pointsUrl=b?URL.createObjectURL(b):null;}
-function playNewQ(){playNotif()}function playDuelQ(){playFx('newq')}function playPoints(){if(pointsUrl){try{if(pointsAudio)pointsAudio.pause();pointsAudio=new Audio(pointsUrl);pointsAudio.play().catch(()=>playFx('points'));}catch(e){playFx('points');}}else playFx('points');}
-let dAudio=null;function playDone(){if(document.querySelector('.celebrate'))return;if(dAudio)dAudio.pause();dAudio=new Audio('sounds/complete.mp3');dAudio.play().catch(ding)}
+let introAudio=null,practicePromptKey=null;
+function stopIntroQ(){if(introAudio){introAudio.pause();introAudio=null;}}
+function playStartQ(){
+ try{stopIntroQ();if(bxAudio)bxAudio.pause();if(nAudio)nAudio.pause();
+  introAudio=new Audio('sounds/duel-start.mp3');introAudio.play().catch(()=>{});
+ }catch(e){}
+}
+function playNewQ(){stopIntroQ();playNotif()}
+function playDuelQ(){stopIntroQ();playFx('newq')}
+function playPracticePrompt(key){
+ const k=(location.hash||'')+'|'+key;
+ if(practicePromptKey===k)playNewQ();else{practicePromptKey=k;playStartQ();}
+}function playPoints(){stopIntroQ();if(pointsUrl){try{if(pointsAudio)pointsAudio.pause();pointsAudio=new Audio(pointsUrl);pointsAudio.play().catch(()=>playFx('points'));}catch(e){playFx('points');}}else playFx('points');}
+let dAudio=null;function playDone(){stopIntroQ();if(document.querySelector('.celebrate'))return;if(dAudio)dAudio.pause();dAudio=new Audio('sounds/complete.mp3');dAudio.play().catch(ding)}
 function playNotif(){if(document.querySelector('.celebrate'))return;if(nAudio)nAudio.pause();if(notifUrl){nAudio=new Audio(notifUrl);nAudio.play().catch(ding)}else ding()}
 function notify(msg,quiet){if(!quiet)playNotif();let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t)}t.textContent=msg;t.className='show';clearTimeout(t._h);t._h=setTimeout(()=>{t.className=''},3200)}
 function jingle(){try{const a=new AudioContext();[523,659,784,1047,784,1047].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='triangle';o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.14;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.start(t);o.stop(t+.32)})}catch(e){}}
@@ -390,8 +402,8 @@ function bStart(){let pool=[];const pk=PK.find(p=>p.id===B.src),[,tp]=topicById(
  else if(tp){pool=tp.q.filter(q=>q[0]==='mc');PK.forEach(p=>{if({'present':'p-psc','past':'p-pspc','future':'p-fut','comparison':'p-comp','obligation':'p-modal'}[tp.id]===p.id)pool=pool.concat(p.q)})}
  else (B.src==='mixed'?U:U.filter(u=>u.id===B.src)).forEach(u=>u.topics.forEach(t=>t.q.forEach(q=>{if(q[0]==='mc')pool.push(q)})));
  if(!pool.length){notify('Bu seçimde uygun soru yok. Başka konu seçin.');return false;}
- B.qs=shuffle(pool).slice(0,B.nq);B.teams=TC.slice(0,B.nteams).map((t,k)=>({n:(B.names[k]||'Team '+t[0]).trim()||'Team '+t[0],c:t[1],s:0,pick:null,gain:0,at:0}));B.i=0;bRound()}
-function bRound(){B.phase='q';B.left=B.secs;B.teams.forEach(t=>{t.pick=null;t.gain=0;t.at=0});bRender();bTick();playDuelQ()}
+ B.qs=shuffle(pool).slice(0,B.nq);B.teams=TC.slice(0,B.nteams).map((t,k)=>({n:(B.names[k]||'Team '+t[0]).trim()||'Team '+t[0],c:t[1],s:0,pick:null,gain:0,at:0}));B.i=0;bRound(true)}
+function bRound(opening=false){B.phase='q';B.left=B.secs;B.teams.forEach(t=>{t.pick=null;t.gain=0;t.at=0});bRender();bTick();opening?playStartQ():playDuelQ()}
 function bReveal(){bStop();const q=B.qs[B.i];B.teams.forEach(t=>{t.gain=t.pick===q[3]?100+Math.round(50*Math.max(0,t.at)/B.secs):0;t.s+=t.gain});B.phase='reveal';bRender();B.teams.some(t=>t.gain>0)?playPoints():playFail()}
 
 /* router */
@@ -459,7 +471,7 @@ app.addEventListener('click',e=>{
  if(b.id==='nextq'){Q.i++;Q.answered=false;app.innerHTML=quizView();bind();return}
  if(b.id==='again'&&location.hash==='#q-'+Q.key){e.preventDefault();route();return}
  if(b.id==='spinb'){b.disabled=true;const isW=!!document.getElementById('wcard');const n=isW?WR.pool.length:SP.segs.length;
-  spinTo(n,k=>{b.disabled=false;if(isW){const w=WR.pool[k];document.getElementById('wcard').innerHTML=wCard(w);const d=store.get('draft',{p:null,t:''});d.p=W.indexOf(w);store.set('draft',d)}else showSpeak(k)});return}
+  spinTo(n,k=>{b.disabled=false;if(isW){playPracticePrompt('writing-wheel');const w=WR.pool[k];document.getElementById('wcard').innerHTML=wCard(w);const d=store.get('draft',{p:null,t:''});d.p=W.indexOf(w);store.set('draft',d)}else showSpeak(k)});return}
  if(b.id==='tgo'){runTimer(+document.getElementById('spt').value);return}
  if(b.id==='again2'){showSpeak(SP.last);return}
  if(b.id==='bigb'){document.body.classList.toggle('big');b.textContent=document.body.classList.contains('big')?'Normal size':'Big screen';return}
@@ -780,7 +792,7 @@ function chaosPool(){const L=CH.lv;const out=[];
  FN.trivia.forEach(t=>lvOK(t[1],L)&&out.push({q:t[5],src:'Trivia talk',lv:t[1]}));
  ID.forEach(x=>lvOK(x[1],L)&&out.push({q:`Tell a short story that ends with: “${x[3].split(' / ')[0]}”`,src:'Idiom',lv:x[1]}));
  return out}
-function chaosNew(){const p=chaosPool();CH.cur={...pick(p),tw:pick(FN.twists),secs:pick([20,30,45,60])};CH.n++}
+function chaosNew(){const p=chaosPool();CH.cur={...pick(p),tw:pick(FN.twists),secs:pick([20,30,45,60])};CH.n++;playPracticePrompt('chaos')}
 function chaosView(){if(!CH.cur)chaosNew();const c=CH.cur;
  return `${modeBar('chaos')}<h1>🌀 Chaos mode</h1><p class="muted">Her şey rastgele: soru, kural ve süre! Eğlenceli sorular, seviye soruları, trivia ve deyimler karışık gelir. Sınıfta projeksiyonda oynayın: herkes sırayla cevaplar.</p>
  <div class="row" style="margin-bottom:12px">${lvSel('chlv',CH.lv,'Max level')}<button class="btn sm alt" id="bigb">Big screen</button></div>
@@ -792,7 +804,7 @@ function chaosView(){if(!CH.cur)chaosNew();const c=CH.cur;
 /* ---------- Fun mode ---------- */
 let FQ={lv:'all',cat:'all',i:null};
 const funPool=()=>FN.funny.map((x,i)=>({i,lv:x[0],q:x[1],c:funCat(x[1])})).filter(x=>lvOK(x.lv,FQ.lv)&&SPKMULTISOURCES.includes(FQ.cat,x.c));
-function funView(){const p=funPool();if(FQ.i==null||!p.some(x=>x.i===FQ.i))FQ.i=p.length?pick(p).i:null;const x=FQ.i!=null?FN.funny[FQ.i]:null;
+function funView(){const p=funPool();if(FQ.i==null||!p.some(x=>x.i===FQ.i)){FQ.i=p.length?pick(p).i:null;if(FQ.i!=null)playPracticePrompt('fun');}const x=FQ.i!=null?FN.funny[FQ.i]:null;
  return `${modeBar('funq')}<h1>😂 Fun mode</h1><p class="muted">Komik ve hayal gücü isteyen sorular: "Would you rather…", "What if…", rol yapma görevleri. En az 3 cümle ve bir sebep (because) ile cevapla.</p>
  <div class="row" style="margin-bottom:12px">${lvSel('fqlv',FQ.lv,'Max level')}<label for="fqcat"><b>Type</b></label><select id="fqcat">${Object.entries(FCAT).map(([k,l])=>`<option value="${k}" ${FQ.cat===k?'selected':''}>${l}</option>`).join('')}</select><span class="muted">${p.length} questions</span></div>
  ${x?`<div class="prompt funcard"><span class="chip">${esc(FCAT[funCat(x[1])])}</span> ${lvB(x[0])}<div class="big">${esc(x[1])}</div>${timerRow(60,sayBtn(x[1]))}
@@ -808,7 +820,7 @@ function triviaView(){
  if(!group)return modeBar('trivia')+'<h1>🧠 Trivia</h1><p class="muted">Choose Common Trivia or a separate topic.</p><div class="grid">'+
   triviaBank.groups.map(g=>'<a class="card unit" href="#trivia-'+g.id+'"><h2>'+esc(g.title)+'</h2><p>'+g.indexes.length+' questions</p></a>').join('')+'</div>';
  if(TV.cat!==group.id){TV.cat=group.id;TV.i=null;TV.ans=null;TV.opts=null;}
- const p=tvPool();if(TV.i==null||!p.some(x=>x.i===TV.i)){TV.i=p.length?pick(p).i:null;TV.ans=null;TV.opts=null;if(TV.i!=null)playNewQ();}
+ const p=tvPool();if(TV.i==null||!p.some(x=>x.i===TV.i)){TV.i=p.length?pick(p).i:null;TV.ans=null;TV.opts=null;if(TV.i!=null)playPracticePrompt('trivia:'+group.id);}
  const t=TV.i!=null?FN.trivia[TV.i]:null;if(t&&!TV.opts)TV.opts=shuffle([t[3],...t[4]]);
  return modeBar('trivia')+'<a class="crumb" href="#trivia">‹ Trivia categories</a><h1>'+esc(group.title)+'</h1>'+
  '<div class="row sec">'+lvSel('tvlv',TV.lv,'Max level')+' <a class="btn sm alt" href="#q-trivia:'+group.id+'">Trivia quiz (10)</a></div>'+
@@ -882,8 +894,8 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(!b)ret
  if(f==='timer'){runTimer(+b.dataset.s);return}
  if(f==='chnext'){chaosNew();route();return}
  if(f==='chtw'){CH.cur.tw=pick(FN.twists);route();return}
- if(f==='funnext'){const p=funPool().filter(x=>x.i!==FQ.i);if(p.length)FQ.i=pick(p).i;route();return}
- if(f==='tvnext'){const p=tvPool().filter(x=>x.i!==TV.i);TV.i=p.length?pick(p).i:null;TV.ans=null;TV.opts=null;route();return}
+ if(f==='funnext'){const p=funPool().filter(x=>x.i!==FQ.i);if(p.length){FQ.i=pick(p).i;playNewQ()}route();return}
+ if(f==='tvnext'){const p=tvPool().filter(x=>x.i!==TV.i);TV.i=p.length?pick(p).i:null;TV.ans=null;TV.opts=null;if(TV.i!=null)playNewQ();route();return}
  if(f==='tvans'){if(TV.ans!=null)return;TV.ans=+b.dataset.k;const ok=TV.opts[TV.ans]===FN.trivia[TV.i][3];answerSound(ok);if(ok&&onceToday('trivia',TV.i))addXP(2);route();return}
  if(f==='idt'){IDF.t=b.dataset.t;route();return}
  if(f==='done'){b.disabled=true;b.textContent='Nice! +5 XP';addXP(5);notify('Speaking task completed (+5 XP)',1);return}});
@@ -933,7 +945,7 @@ function duelQ(){const q=DU.qs[DU.i];const rev=DU.phase==='reveal';
 function duelEnd(){const w=DU.winner!=null?DU.winner:DU.s[0]===DU.s[1]?-1:DU.s[0]>DU.s[1]?0:1;const btns=DU.tm?'<button class="btn" id="tback2">Back to the bracket</button>':'<button class="btn" id="dagain">Rematch</button><button class="btn alt" id="dnew">New duel</button><a class="btn alt" href="#play">Play hub</a>';return `<div class="duelwrap">${duelBoard()}<h1 style="text-align:center">${w<0?'Berabere! It\'s a draw!':'🏆 '+esc(DU.p[w])+' wins!'}</h1><p style="text-align:center;font-size:1.3em">${esc(DU.p[0])} ${DU.s[0]} – ${DU.s[1]} ${esc(DU.p[1])}</p><div class="row" style="justify-content:center">${btns}</div></div>`}
 function duelView(){if(DU.phase==='tiebreak')return '<div class="qcard"><h2>Sudden death</h2><p>Choose the winner after a final spoken answer.</p><button class="btn" data-tie-winner="0">'+esc(DU.p[0])+'</button> <button class="btn" data-tie-winner="1">'+esc(DU.p[1])+'</button></div>';if(DU.phase==='q'||DU.phase==='reveal')return duelQ();if(DU.phase==='end')return duelEnd();return duelSetup()}
 function dRender(){dSave();if(!/^#?(duel|tourney)/.test(location.hash.slice(1)))return;app.innerHTML=DU.tm?tMatchWrap(duelView()):duelView();dBind()}
-function dStart(){DU.winner=null;DU.sdRounds=0;DU.qs=pPool(DU.src,DU.n);if(DU.qs.length<2){DU.phase='setup';return false}DU.s=[0,0];DU.i=0;DU.tie=0;DU.sd=0;dRound();return true}
+function dStart(){DU.winner=null;DU.sdRounds=0;DU.qs=pPool(DU.src,DU.n);if(DU.qs.length<2){DU.phase='setup';return false}DU.s=[0,0];DU.i=0;DU.tie=0;DU.sd=0;const opening=!DU.tm||!TRN.introPlayed;if(DU.tm&&opening){TRN.introPlayed=true;tSave()}dRound(opening);return true}
 function dTimer(){
  dStop(); const update=()=>{if(DU.phase!=='q'){dStop();return}
   DU.left=Math.max(0,Math.ceil((DU.deadline-Date.now())/1000));
@@ -943,8 +955,8 @@ function dTimer(){
  };
  dT=setInterval(update,250);update();
 }
-function dRound(){DU.phase='q';DU.left=DU.secs;DU.deadline=Date.now()+DU.secs*1000;
- DU.pick=[null,null];DU.at=[0,0];DU.g=[0,0];dRender();playDuelQ();dTimer()}
+function dRound(opening=false){DU.phase='q';DU.left=DU.secs;DU.deadline=Date.now()+DU.secs*1000;
+ DU.pick=[null,null];DU.at=[0,0];DU.g=[0,0];dRender();opening?playStartQ():playDuelQ();dTimer()}
 function dPick(k,j){if(DU.phase!=='q'||DU.pick[k]!=null)return;DU.pick[k]=j;DU.at[k]=Math.max(0,DU.left);if(DU.pick[0]!=null&&DU.pick[1]!=null)dReveal();else dRender()}
 function dReveal(){dStop();if(DU.phase!=='q')return;const q=DU.qs[DU.i];const first=[0,1].filter(k=>DU.pick[k]===q[3]).sort((a,b)=>DU.at[b]-DU.at[a])[0];
  [0,1].forEach(k=>{DU.g[k]=DU.pick[k]===q[3]?100+Math.round(50*DU.at[k]/DU.secs)+(k===first?25:0):0;DU.s[k]+=DU.g[k]});DU.phase='reveal';(DU.g[0]+DU.g[1]>0)?playPoints():playFail();dRender()}
@@ -973,7 +985,7 @@ function tSetup(){return `<a class="crumb" href="#play">‹ Play</a><h1>🏆 Tou
  <div class="row" style="margin-top:10px"><label>Questions from<br><select id="tsrc" style="max-width:420px">${pSrcOptions(TRN.src)}</select></label></div>
  <div class="row" style="margin-top:10px"><label>Questions per match <select id="tn">${[3,5,7,10].map(n=>`<option ${n===TRN.n?'selected':''}>${n}</option>`).join('')}</select></label><label>Seconds <select id="ts">${[10,15,20,30].map(n=>`<option ${n===TRN.secs?'selected':''}>${n}</option>`).join('')}</select></label></div>
  <div class="row" style="margin-top:14px"><button class="btn">Create bracket</button><span id="tmsg" class="muted"></span></div></form>`}
-function tBuild(list){TRN.R=SPKTOURNEY.build(shuffle(list));tAdvance()}
+function tBuild(list){TRN.introPlayed=false;TRN.R=SPKTOURNEY.build(shuffle(list));tAdvance()}
 function tAdvance(){TRN.phase=SPKTOURNEY.advance(TRN.R)?'done':'bracket'}
 function tBracket(){return `<div class="bracket">${TRN.R.map((r,ri)=>`<div class="bround"><h3>${ri===TRN.R.length-1?'Final':ri===TRN.R.length-2?'Semi-finals':'Round '+(ri+1)}</h3>${r.map((m,mi)=>`<div class="bm ${m.w?'done':''}"><div class="${m.w&&m.w===m.a?'w':''}">${esc(m.a||'—')}${m.sc?` <b>${m.sc[0]}</b>`:''}</div><div class="${m.w&&m.w===m.b?'w':''}">${esc(m.b||(m.bye?'bye':'—'))}${m.sc?` <b>${m.sc[1]}</b>`:''}</div>${!m.w&&m.a&&m.b?`<button class="btn sm" data-tm="${ri}-${mi}">▶ Play</button>`:''}</div>`).join('')}</div>`).join('')}</div>`}
 function tView(){if(TRN.phase==='setup'||!TRN.R)return tSetup();if(TRN.cur&&(DU.phase==='q'||DU.phase==='reveal'||DU.phase==='end'||DU.phase==='tiebreak')&&DU.tm)return tMatchWrap(duelView());
@@ -1725,7 +1737,7 @@ showSpeak=function(k){
  seen.push(q.q);store.set('seen',seen.slice(-1200));displaySpeakingQuestion(q,k);
 };
 function displaySpeakingQuestion(q,k){
- playNewQ();
+ playPracticePrompt('speaking-wheel');
  spLast={k,u:q.u,t:q.t,q:q.q,lv:q.lv};similarUsed=new Set([SPKEXP.norm(q.q)]);
  const u=SU().find(x=>x.id===q.u)||SU()[SU().length-1],secs=+document.getElementById('spt').value;
  document.getElementById('pcard').innerHTML='<span class="chip" style="background:'+u.color+';color:#fff">'+esc(q.t)+'</span> '+lvB(q.lv)+
@@ -1803,7 +1815,7 @@ const classopat=SPKCLASSOPATUI.create({app,esc,store,route:()=>route(),C:SPKCLAS
 const studioSources=SPKSTUDIOSOURCES.create({vocab:V,speaking:S,makeQuestions:src=>pPool(src,100),baseWords:SPKSTUDIO.words,trivia:triviaBank,escape:esc,language:GIT?'it':'en'});
 const studio=SPKSTUDIOUI.create({app,esc,store,route:()=>route(),units:U.concat(LU),speaking:S,fun:SPK.fun,engine:SPKSTUDIO,shuffle,
  sourceOptions:()=>'<option value="all">Tüm içerikler</option>'+pSrcOptions('')+studioSources.extraOptions(),
- sourceQuestions:src=>src.startsWith('multi:')?SPKMULTISOURCES.mixPools(SPKMULTISOURCES.unpack(src),studioSources.questions,5000):studioSources.questions(src),sourceWords:src=>src.startsWith('multi:')?SPKMULTISOURCES.mixPools(SPKMULTISOURCES.unpack(src),studioSources.words,5000):studioSources.words(src),sourceEngine:SPKSTUDIOSOURCES,playPoints,answerSound,playNewQ,playDuelQ});
+ sourceQuestions:src=>src.startsWith('multi:')?SPKMULTISOURCES.mixPools(SPKMULTISOURCES.unpack(src),studioSources.questions,5000):studioSources.questions(src),sourceWords:src=>src.startsWith('multi:')?SPKMULTISOURCES.mixPools(SPKMULTISOURCES.unpack(src),studioSources.words,5000):studioSources.words(src),sourceEngine:SPKSTUDIOSOURCES,playPoints,answerSound,playNewQ,playDuelQ,playStartQ});
 const featurePlay=playHub;
 playHub=function(){return '<div class="card sec"><h2>Classopat</h2><p>Sınıf yönetimi ve akıllı tahta araçları</p><a class="btn" href="#classopat">Classopat aç</a></div>'+'<div class="card sec"><h2>Game Studio</h2><p>LP Duel, card battles and traditional games</p><a class="btn" href="#game-studio">Open Game Studio</a></div>'+'<div class="card sec"><h2>'+(GIT?'Giochi orali':'Speaking games')+'</h2><p>'+(GIT?'Duello, torneo, squadre e Taboo':'Duel, tournament, team battle and Taboo')+'</p><a class="btn" href="#speaking-games">'+(GIT?'Apri giochi orali':'Open speaking games')+'</a></div>'+featurePlay.apply(this,arguments)};
 let browseSpeakingId=null,browseSpeakingPage=0;
@@ -1844,7 +1856,7 @@ document.addEventListener('click',e=>{
 });
 const featureSpeak=speakView;
 speakView=function(){const html=featureSpeak.apply(this,arguments);return '<div class="row sec"><a class="btn sm alt" href="#speaking-games">'+(GIT?'Giochi orali':'Speaking games')+'</a></div>'+html+speakingBrowser()};
-const classroom=SPKCLASS.create({app,esc,store,speaking:S,units:SU(),multi:SPKMULTISOURCES,lang:featureLang,tourney:SPKTOURNEY,playNewQ,playPoints});
+const classroom=SPKCLASS.create({app,esc,store,speaking:S,units:SU(),multi:SPKMULTISOURCES,lang:featureLang,tourney:SPKTOURNEY,playNewQ,playStartQ,playPoints});
 const featureRoute=route;
 route=function(){
  const h=location.hash;
@@ -1866,7 +1878,7 @@ const qualityQuestion=q=>SPKQUESTIONQUALITY.normalize(q,qualityDetector,GB.irr||
 for(const u of U.concat(LU))for(const t of u.topics||[])if(Array.isArray(t.q)&&!u.track)t.q=t.q.map(qualityQuestion).filter(Boolean);
 for(const t of PK)if(Array.isArray(t.q))t.q=t.q.map(qualityQuestion).filter(Boolean);
 const translator=SPKTRANSLATE.create({phrases:SPKPHRASES.phrases,vocab:V,language:GIT?'it':'en',esc});
-const phraseUI=SPKPHRASEUI.create({app,esc,phrases:SPKPHRASES.phrases,translator,refresh:()=>route(),sound:answerSound,questionSound:playNewQ});
+const phraseUI=SPKPHRASEUI.create({app,esc,phrases:SPKPHRASES.phrases,translator,refresh:()=>route(),sound:answerSound,questionSound:playNewQ,startSound:playStartQ});
 const creatorIdeas=SPKCREATORVARIANTS.expand(SPKCREATOR.ideas);
 const sources=SPKCREATORSOURCES.create({app,esc,store,refresh:()=>route(),engine:SPKCREATORVARIANTS});
 const generator=SPKGENERATORUI.create({app,esc,store,refresh:()=>route(),baseIdeas:SPKCREATOR.ideas,ideas:creatorIdeas,engine:SPKCREATORVARIANTS,extra:sources.generated});
@@ -1874,10 +1886,10 @@ const creator=SPKCREATORUI.create({app,esc,store,refresh:()=>route(),ideas:creat
 const previousRoute=route;
 route=function(){if(phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();return result;};
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;
-quizView=function(){if(Q&&Q.i<Q.pool.length&&(soundedQuiz!==Q||soundedIndex!==Q.i)){soundedQuiz=Q;soundedIndex=Q.i;playNewQ();}return renderQuiz.apply(this,arguments);};
+quizView=function(){if(Q&&Q.i<Q.pool.length&&(soundedQuiz!==Q||soundedIndex!==Q.i)){const opening=soundedQuiz!==Q&&Q.i===0;soundedQuiz=Q;soundedIndex=Q.i;opening?playStartQ():playNewQ();}return renderQuiz.apply(this,arguments);};
 SPKMULTISOURCES.install(app);
-Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playOk,playFail,playNewQ,playDuelQ,playPoints,playDone,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
-window.addEventListener('hashchange',()=>route());
+Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playOk,playFail,playNewQ,playDuelQ,playStartQ,playPoints,playDone,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
+window.addEventListener('hashchange',()=>{practicePromptKey=null;route()});
 loadSong();loadNotif();loadFail();loadPoints();
 route();
 if('serviceWorker' in navigator&&!window.Capacitor?.isNativePlatform?.()){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}

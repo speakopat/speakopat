@@ -17,7 +17,7 @@
   charades:['🎭','Charades','Kelimeyi konuşmadan canlandır.'],
   'tic-tac-toe':['❎','Quiz Tic-tac-toe','Doğru cevapla kare kazan.'],
   'quiz-bowl':['🏅','Quiz Bowl','Takımlar sırayla soruları yanıtlar.']};
- function create({app,esc,store,route,units,speaking,fun,engine,shuffle,sourceOptions,sourceQuestions,sourceWords,playPoints,sourceEngine,answerSound,playNewQ,playDuelQ}){
+ function create({app,esc,store,route,units,speaking,fun,engine,shuffle,sourceOptions,sourceQuestions,sourceWords,playPoints,sourceEngine,answerSound,playNewQ,playDuelQ,playStartQ}){
   const E=engine;let state=null;
   const pick=a=>a[Math.floor(Math.random()*a.length)];
   const mix=a=>shuffle(a.slice());
@@ -58,7 +58,7 @@
     word:pick(words)||['word',''],grid:E.createGrid(words.slice(0,8).map(w=>w[0])),found:[],memory:mix(words.slice(0,6).flatMap((w,i)=>[{pair:i,text:w[0]},{pair:i,text:w[1]}])),
     matched:[],open:[],chain:[],ladder,step:0,board:Array(9).fill(''),letter:letter==='random'?pick('BCDFGHLMPRST'.split('')):letter,exampleRound:0,showExamples:false,cards:['attack','shield','heal'],card:null,target:1};
    if(id==='word-chain')state.chain=[pick(words)[0]];
-   (['lp','grammar-cards','skills-cards','speaking-cards','tic-tac-toe','quiz-bowl'].includes(id)?playDuelQ:playNewQ)?.();route();
+   playStartQ?.();route();
   }
   const current=()=>state.players[state.turn];
   const alive=()=>state.players.map((p,i)=>p.lp>0?i:-1).filter(i=>i>=0);
