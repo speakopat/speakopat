@@ -1,0 +1,114 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {boot}=require('./features-harness.cjs');
+const tourney=require('../www/tournament-core.js');
+const games=require('../www/speaking-games.js');
+let apps={};
+for(const lang of ['en','it'])test(lang+' grammar, speaking and trivia banks',()=>{
+ const app=apps[lang]=boot(lang),{features:f,ctx}=app,exp=ctx.SPKEXP;
+ for(const u of f.U)for(const t of u.topics){
+  if(t.test)continue;
+  const bank=exp.grammarBank(t,f.GEN,lang,ctx.SPKITGRAM);
+  assert.equal(bank.length,400,t.id);
+  assert.equal(new Set(bank.map(q=>exp.norm(q[1]))).size,400,t.id);
+  for(const q of bank){
+   assert.ok(['mc','gap'].includes(q[0]),t.id);
+   assert.ok(Array.isArray(q[2])&&q[2].length,t.id);
+   if(q[0]==='mc')assert.ok(Number.isInteger(q[3])&&q[3]>=0&&q[3]<q[2].length,t.id);
+  }
+ }
+ const groups=new Map();
+ for(const q of f.S){const k=q.u+'|'+q.t;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(q);}
+ for(const [k,group] of groups){
+  const bank=exp.speakingFor(group,lang);
+  assert.equal(bank.length,400,k);
+  assert.equal(new Set(bank.map(q=>exp.norm(q.q))).size,400,k);
+ }
+ const categories=new Map();
+ for(const q of f.SPK.fun.trivia){
+  if(!categories.has(q[0]))categories.set(q[0],[]);
+  categories.get(q[0]).push(q);
+ }
+ const generatedPrefix=lang==='it'?'Quale serie di risposte corrisponde alle domande?':'Which set of answers matches these questions?';
+ for(const [k,rows] of categories){
+  const newRows=rows.filter(q=>q[2].startsWith(generatedPrefix));
+  assert.equal(newRows.length,400,k);
+  assert.equal(new Set(newRows.map(q=>exp.norm(q[2]))).size,400,k);
+  for(const q of newRows)assert.equal(new Set([q[3],...q[4]]).size,4,k);
+ }
+ for(const k of lang==='it'?['Calcio','Cinema','Serie TV','Videogiochi','Sport','Letteratura','Trivia per ragazzi']:['Football','Films','TV series','Video games','Sports','Literature','Teen trivia'])assert.ok(categories.has(k),k);
+ const base=f.S[0],used=new Set(),one=exp.similar(base,lang,used,5),two=exp.similar(base,lang,used,5);
+ assert.equal(one.length,5);assert.equal(two.length,5);assert.equal(new Set([...one,...two]).size,10);
+});
+test('single elimination advances every field size, including byes',()=>{
+ for(let n=2;n<=16;n++){
+  const names=Array.from({length:n},(_,i)=>'Player '+i),rounds=tourney.build(names);
+  let played=0;
+  while(!tourney.advance(rounds)){
+   let next=null;
+   for(let r=0;r<rounds.length&&!next;r++)for(let m=0;m<rounds[r].length;m++){
+    const match=rounds[r][m];if(match.a&&match.b&&!match.w){next=[r,m,match.a];break;}
+   }
+   assert.ok(next,'stalled with '+n);
+   assert.equal(tourney.complete(rounds,...next,[1,0]),true);
+   assert.equal(tourney.complete(rounds,...next,[1,0]),false);
+   assert.ok(++played<n);
+  }
+  assert.equal(played,n-1);
+  assert.ok(names.includes(rounds.at(-1)[0].w));
+ }
+});
+test('duel rounds include byes and repeat cycles when requested',()=>{
+ for(let n=2;n<=16;n++){
+  const names=Array.from({length:n},(_,i)=>'P'+i),cycle=n%2?n:n-1;
+  const matches=games.roundRobin(names,cycle*2);
+  assert.equal(matches.length,Math.floor(n/2)*cycle*2);
+  for(let r=1;r<=cycle*2;r++){
+   const players=matches.filter(m=>m.round===r).flatMap(m=>[m.a,m.b]);
+   assert.equal(new Set(players).size,players.length);
+  }
+  const pairs=matches.filter(m=>m.round<=cycle).map(m=>[m.a,m.b].sort().join('|'));
+  assert.equal(new Set(pairs).size,n*(n-1)/2);
+ }
+});
+test('Taboo cards have four forbidden words in both languages',()=>{
+ assert.ok(games.tabooWords.length>=30);
+ for(const card of games.tabooWords){assert.ok(card[0]&&card[1]);assert.equal(card[2].split(',').length,4);assert.equal(card[3].split(',').length,4);}
+});
+test('grammar quiz and speaking controls render',()=>{
+ const {features:f,document,ctx}=apps.en,t=f.U[0].topics.find(x=>!x.test);
+ assert.match(f.topic(t.id),/400 new grammar questions/);
+ assert.match(f.startQuiz('bank:'+t.id),/Question 1 of 10/);
+ f.speakView('all');f.showSpeak(0);
+ assert.match(document.getElementById('pcard').innerHTML,/Generate similar questions/);
+ ctx.location.hash='#speaking-games';f.route();
+ assert.match(document.getElementById('app').innerHTML,/Speaking team battle/);
+ assert.match(document.getElementById('app').innerHTML,/Taboo/);
+});
+
+
+test('classroom games complete through their controls',()=>{
+ const {features:f,ctx,document,listeners}=apps.en;
+ const click=listeners.click.find(x=>x.name==='click'),submit=listeners.submit.find(x=>x.name==='submit');
+ const action=id=>click({target:{closest:s=>s==='[data-sg]'?{dataset:{sg:id}}:null},preventDefault(){}});
+ const send=id=>submit({target:{id},preventDefault(){}});
+ const set=(id,v)=>{document.getElementById(id).value=String(v)};
+ const html=()=>document.getElementById('app').innerHTML;
+ ctx.location.hash='#speaking-games';f.route();
+ function setup(mode,names){
+  action('setup:'+mode);set('sg-names',names);set('sg-topic','all');set('sg-level','all');set('sg-secs',60);set('sg-rounds',2);send('sg-setup');
+ }
+ function score(n){
+  action('judge');for(const k of ['fluency','vocab','clarity'])set('sg-'+k,n);send('sg-judge');
+ }
+ setup('duel','Ada\nBen\nCem');action('duelnext');
+ score(3);score(2);assert.match(html(),/Turn complete/);action('next');assert.match(html(),/Next match/);
+ setup('tournament','Ada\nBen\nCem');action('match:0:0');score(2);score(2);
+ assert.match(html(),/Tie break/);action('winner:0');action('next');
+ assert.match(html(),/Start match/);
+ action('match:1:0');score(3);score(1);action('next');assert.match(html(),/Game complete/);
+ setup('team','Red | Ada, Ben\nBlue | Cem, Deniz');action('teamnext');score(3);action('next');
+ assert.match(html(),/Next team turn/);
+ setup('taboo','Red | Ada, Ben\nBlue | Cem, Deniz');action('teamnext');action('show');action('timer');action('correct');action('tabooend');action('next');
+ assert.match(html(),/Next team turn/);action('teamnext');assert.match(html(),/Blue/);
+});

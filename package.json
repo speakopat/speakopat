@@ -4,7 +4,9 @@
   "private": true,
   "description": "Speakopat English: learn English with Speakopat",
   "scripts": {
-    "test:rules": "firebase emulators:exec --only firestore --project demo-spk \"node tests/rules.test.mjs\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-spk \"node tests/rules.test.mjs\"",
+    "test:features": "node --test tests/features.test.cjs",
+    "serve": "node scripts/serve.cjs"
   },
   "devDependencies": {
     "@capacitor/android": "^6.1.2",

@@ -733,7 +733,7 @@ const FN=SPK.fun||{funny:[],twists:[],trivia:[],facts:[]},ID=SPK.idioms||[];
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const lvOK=(l,max)=>max==='all'||LVS.indexOf(l)<=LVS.indexOf(max);
 const lvSel=(id,val,label)=>`<label for="${id}"><b>${label||'Level'}</b></label><select id="${id}"><option value="all">All levels</option>${LVS.map(l=>`<option value="${l}" ${val===l?'selected':''}>${l}</option>`).join('')}</select>`;
-const funCat=q=>/^Would you rather/.test(q)?'wyr':/^(If |What would|You are stuck|You find|You can|You are a cat|Your )/.test(q)?'whatif':/^(Argue|Convince|Persuade|Sell|Defend|Pitch|Explain|Deliver|Debate|Make a speech|Write and perform|You are a lawyer|You are a news|You are the tour|Design|Plan)/.test(q)?'chal':'silly';
+const funCat=q=>SPKEXP.funType(q);
 const FCAT={all:'All',wyr:'Would you rather…',whatif:'What if…',chal:'Challenges & role-play',silly:'Silly questions'};
 const MODES=[['speak','🎡 Wheel'],['chaos','🌀 Chaos mode'],['funq','😂 Fun mode'],['trivia','🧠 Trivia talk']];window.SPKMODES=MODES;
 const modeBar=window.SPKMODEBAR=cur=>`<div class="row modebar" style="margin-bottom:12px">${MODES.map(([h,l])=>`<a class="btn sm ${cur===h?'':'alt'}" href="#${h}">${l}</a>`).join('')}</div>`;
@@ -895,15 +895,36 @@ function duelQ(){const q=DU.qs[DU.i];const rev=DU.phase==='reveal';
  const side=k=>`<div class="dpl" style="border-color:${k?'#1f6feb':'#e5383b'}"><h3 style="margin:.2em 0;color:${k?'#1f6feb':'#e5383b'}">${esc(DU.p[k])}${rev?` <span class="chip">+${DU.g[k]}</span>`:DU.pick[k]!=null?' <span class="chip">✔ locked</span>':''}</h3>${q[2].map((o,j)=>`<button class="dopt ${DU.pick[k]===j?'pick':''} ${rev&&j===q[3]?'right':''} ${rev&&DU.pick[k]===j&&j!==q[3]?'wrong':''}" data-dp="${k}" data-do="${j}" style="background:${AC[j%4]}" ${rev||DU.pick[k]!=null?'disabled':''}><span class="dk">${DK[k][j]||''}</span> ${esc(o)}</button>`).join('')}</div>`;
  return `<div class="duelwrap">${duelBoard()}<div class="qcard" style="margin:10px 0"><span class="chip">${DU.tm&&DU.sd?'Sudden death':'Question '+(DU.i+1)+' / '+DU.qs.length}</span> <span class="timer" id="dtm">${rev?'':DU.left}</span><div class="bar" style="height:8px;margin:6px 0"><i id="dbar" style="width:${rev?0:DU.left/DU.secs*100}%"></i></div>${pq(q[1])}${rev&&q[4]?`<p class="muted">${esc(q[4])}</p>`:''}</div><div class="duel">${side(0)}${side(1)}</div>
  ${rev?`<div class="row" style="margin-top:12px;justify-content:center"><button class="btn" id="dnext">${DU.i+1<DU.qs.length||DU.tie?'Next question':'See the winner'}</button></div>`:''}</div>`}
-function duelEnd(){const w=DU.s[0]===DU.s[1]?-1:DU.s[0]>DU.s[1]?0:1;const btns=DU.tm?'<button class="btn" id="tback2">Back to the bracket</button>':'<button class="btn" id="dagain">Rematch</button><button class="btn alt" id="dnew">New duel</button><a class="btn alt" href="#play">Play hub</a>';return `<div class="duelwrap">${duelBoard()}<h1 style="text-align:center">${w<0?'Berabere! It\'s a draw!':'🏆 '+esc(DU.p[w])+' wins!'}</h1><p style="text-align:center;font-size:1.3em">${esc(DU.p[0])} ${DU.s[0]} – ${DU.s[1]} ${esc(DU.p[1])}</p><div class="row" style="justify-content:center">${btns}</div></div>`}
-function duelView(){if(DU.phase==='q'||DU.phase==='reveal')return duelQ();if(DU.phase==='end')return duelEnd();return duelSetup()}
+function duelEnd(){const w=DU.winner!=null?DU.winner:DU.s[0]===DU.s[1]?-1:DU.s[0]>DU.s[1]?0:1;const btns=DU.tm?'<button class="btn" id="tback2">Back to the bracket</button>':'<button class="btn" id="dagain">Rematch</button><button class="btn alt" id="dnew">New duel</button><a class="btn alt" href="#play">Play hub</a>';return `<div class="duelwrap">${duelBoard()}<h1 style="text-align:center">${w<0?'Berabere! It\'s a draw!':'🏆 '+esc(DU.p[w])+' wins!'}</h1><p style="text-align:center;font-size:1.3em">${esc(DU.p[0])} ${DU.s[0]} – ${DU.s[1]} ${esc(DU.p[1])}</p><div class="row" style="justify-content:center">${btns}</div></div>`}
+function duelView(){if(DU.phase==='tiebreak')return '<div class="qcard"><h2>Sudden death</h2><p>Choose the winner after a final spoken answer.</p><button class="btn" data-tie-winner="0">'+esc(DU.p[0])+'</button> <button class="btn" data-tie-winner="1">'+esc(DU.p[1])+'</button></div>';if(DU.phase==='q'||DU.phase==='reveal')return duelQ();if(DU.phase==='end')return duelEnd();return duelSetup()}
 function dRender(){dSave();if(!/^#?(duel|tourney)/.test(location.hash.slice(1)))return;app.innerHTML=DU.tm?tMatchWrap(duelView()):duelView();dBind()}
-function dStart(){DU.qs=pPool(DU.src,DU.n);if(DU.qs.length<2){DU.phase='setup';return false}DU.s=[0,0];DU.i=0;DU.tie=0;DU.sd=0;dRound();return true}
-function dRound(){DU.phase='q';DU.left=DU.secs;DU.pick=[null,null];DU.at=[0,0];DU.g=[0,0];dRender();playNewQ();dStop();dT=setInterval(()=>{DU.left--;const t=document.getElementById('dtm'),b=document.getElementById('dbar');if(t)t.textContent=Math.max(0,DU.left);if(b)b.style.width=Math.max(0,DU.left/DU.secs*100)+'%';if(DU.left<=0)dReveal()},1000)}
+function dStart(){DU.winner=null;DU.sdRounds=0;DU.qs=pPool(DU.src,DU.n);if(DU.qs.length<2){DU.phase='setup';return false}DU.s=[0,0];DU.i=0;DU.tie=0;DU.sd=0;dRound();return true}
+function dTimer(){
+ dStop(); const update=()=>{if(DU.phase!=='q'){dStop();return}
+  DU.left=Math.max(0,Math.ceil((DU.deadline-Date.now())/1000));
+  const t=document.getElementById('dtm'),b=document.getElementById('dbar');
+  if(t)t.textContent=DU.left;if(b)b.style.width=Math.max(0,DU.left/DU.secs*100)+'%';
+  if(DU.left<=0){dStop();dReveal()}
+ };
+ dT=setInterval(update,250);update();
+}
+function dRound(){DU.phase='q';DU.left=DU.secs;DU.deadline=Date.now()+DU.secs*1000;
+ DU.pick=[null,null];DU.at=[0,0];DU.g=[0,0];dRender();playNewQ();dTimer()}
 function dPick(k,j){if(DU.phase!=='q'||DU.pick[k]!=null)return;DU.pick[k]=j;DU.at[k]=Math.max(0,DU.left);if(DU.pick[0]!=null&&DU.pick[1]!=null)dReveal();else dRender()}
 function dReveal(){dStop();if(DU.phase!=='q')return;const q=DU.qs[DU.i];const first=[0,1].filter(k=>DU.pick[k]===q[3]).sort((a,b)=>DU.at[b]-DU.at[a])[0];
  [0,1].forEach(k=>{DU.g[k]=DU.pick[k]===q[3]?100+Math.round(50*DU.at[k]/DU.secs)+(k===first?25:0):0;DU.s[k]+=DU.g[k]});DU.phase='reveal';(DU.g[0]+DU.g[1]>0)?playPoints():playFail();dRender()}
-function dNext(){DU.i++;if(DU.i<DU.qs.length)return dRound();if(DU.tm&&DU.s[0]===DU.s[1]){const more=pPool(DU.src,3);if(more.length){DU.qs=DU.qs.concat(more);DU.sd=1;return dRound()}}DU.phase='end';dRender();playDone();if(DU.s[0]!==DU.s[1])addXP(10);if(DU.tm)tDone()}
+function dNext(){
+ if(DU.phase!=='reveal')return;
+ DU.i++;
+ if(DU.i<DU.qs.length)return dRound();
+ if(DU.tm&&DU.s[0]===DU.s[1]){
+  const seen=new Set(DU.qs.map(q=>norm(q[1])));
+  const more=(DU.sdRounds||0)<3?pPool(DU.src,DU.n*3).filter(q=>!seen.has(norm(q[1]))):[];
+  if(more.length){DU.qs.push(more[0]);DU.sd=1;DU.sdRounds=(DU.sdRounds||0)+1;return dRound()}
+  DU.phase='tiebreak';dRender();return;
+ }
+ DU.phase='end';if(DU.tm)tDone();dRender();playDone();if(DU.s[0]!==DU.s[1])addXP(10);
+}
 function dBind(){const f=document.getElementById('duelf');if(f)f.onsubmit=e=>{e.preventDefault();DU.p=[document.getElementById('dp1').value.trim()||'Player 1',document.getElementById('dp2').value.trim()||'Player 2'];DU.src=document.getElementById('dsrc').value;DU.n=+document.getElementById('dn').value;DU.secs=+document.getElementById('ds').value;DU.tm=null;if(!dStart())document.getElementById('dmsg').textContent='Bu kaynakta yeterli soru yok.'};
  const n=document.getElementById('dnext');if(n)n.onclick=dNext;const a=document.getElementById('dagain');if(a)a.onclick=()=>dStart();const nw=document.getElementById('dnew');if(nw)nw.onclick=()=>{DU.phase='setup';dRender()};
  const tb2=document.getElementById('tback2');if(tb2)tb2.onclick=()=>{location.hash='tourney';route()};const tb=document.getElementById('tback');if(tb)tb.onclick=()=>{dStop();TRN.cur=null;tSave();location.hash='tourney';route()}}
@@ -917,19 +938,26 @@ function tSetup(){return `<a class="crumb" href="#play">‹ Play</a><h1>🏆 Tou
  <div class="row" style="margin-top:10px"><label>Questions from<br><select id="tsrc" style="max-width:420px">${pSrcOptions(TRN.src)}</select></label></div>
  <div class="row" style="margin-top:10px"><label>Questions per match <select id="tn">${[3,5,7,10].map(n=>`<option ${n===TRN.n?'selected':''}>${n}</option>`).join('')}</select></label><label>Seconds <select id="ts">${[10,15,20,30].map(n=>`<option ${n===TRN.secs?'selected':''}>${n}</option>`).join('')}</select></label></div>
  <div class="row" style="margin-top:14px"><button class="btn">Create bracket</button><span id="tmsg" class="muted"></span></div></form>`}
-function tBuild(list){let n=1;while(n<list.length)n*=2;const seeds=shuffle(list);const slots=[];for(let i=0;i<n;i++)slots.push(seeds[i]||null);
- const r0=[];for(let i=0;i<n;i+=2)r0.push({a:slots[i],b:slots[i+1],w:null});const R=[r0];let m=r0.length;while(m>1){m/=2;R.push(Array.from({length:m},()=>({a:null,b:null,w:null})))}TRN.R=R;tAdvance()}
-function tAdvance(){let changed=true;while(changed){changed=false;TRN.R.forEach((r,ri)=>r.forEach((m,mi)=>{if(!m.w&&ri===0&&((m.a&&!m.b)||(!m.a&&m.b))){m.w=m.a||m.b;m.bye=1;changed=true}
- if(m.w&&TRN.R[ri+1]){const nx=TRN.R[ri+1][Math.floor(mi/2)];const sl=mi%2?'b':'a';if(nx[sl]!==m.w){nx[sl]=m.w;changed=true}}}))}
- const f=TRN.R[TRN.R.length-1][0];if(f.w){TRN.phase='done'}}
+function tBuild(list){TRN.R=SPKTOURNEY.build(shuffle(list));tAdvance()}
+function tAdvance(){TRN.phase=SPKTOURNEY.advance(TRN.R)?'done':'bracket'}
 function tBracket(){return `<div class="bracket">${TRN.R.map((r,ri)=>`<div class="bround"><h3>${ri===TRN.R.length-1?'Final':ri===TRN.R.length-2?'Semi-finals':'Round '+(ri+1)}</h3>${r.map((m,mi)=>`<div class="bm ${m.w?'done':''}"><div class="${m.w&&m.w===m.a?'w':''}">${esc(m.a||'—')}${m.sc?` <b>${m.sc[0]}</b>`:''}</div><div class="${m.w&&m.w===m.b?'w':''}">${esc(m.b||(m.bye?'bye':'—'))}${m.sc?` <b>${m.sc[1]}</b>`:''}</div>${!m.w&&m.a&&m.b?`<button class="btn sm" data-tm="${ri}-${mi}">▶ Play</button>`:''}</div>`).join('')}</div>`).join('')}</div>`}
-function tView(){if(TRN.phase==='setup'||!TRN.R)return tSetup();if(TRN.cur&&(DU.phase==='q'||DU.phase==='reveal'||DU.phase==='end')&&DU.tm)return tMatchWrap(duelView());
+function tView(){if(TRN.phase==='setup'||!TRN.R)return tSetup();if(TRN.cur&&(DU.phase==='q'||DU.phase==='reveal'||DU.phase==='end'||DU.phase==='tiebreak')&&DU.tm)return tMatchWrap(duelView());
  const champ=TRN.phase==='done'?TRN.R[TRN.R.length-1][0].w:null;
  return `<a class="crumb" href="#play">‹ Play</a><h1>🏆 Tournament</h1><p class="muted">${esc(pSrcName(TRN.src))} · ${TRN.n} questions per match</p>${champ?`<div class="card" style="text-align:center;border:4px solid #e0a800"><h1>🏆 ${esc(champ)}</h1><p>Champion! Şampiyon!</p></div>`:''}${tBracket()}<div class="row sec"><button class="btn alt" id="treset">New tournament</button></div>`}
 function tMatchWrap(h){return `<div class="row" style="justify-content:space-between"><button class="btn sm alt" id="tback">‹ Bracket</button><b>🏆 Tournament match</b></div>`+h}
-function tPlay(ri,mi){const m=TRN.R[ri][mi];TRN.cur=[ri,mi];tSave();DU={phase:'setup',p:[m.a,m.b],src:TRN.src,n:TRN.n,secs:TRN.secs,tm:ri===TRN.R.length-1?'Final':'Round '+(ri+1)};if(!dStart()){alertNo()}}
+function tPlay(ri,mi){
+ const m=TRN.R[ri][mi];if(!m||m.w||!m.a||!m.b)return;
+ TRN.cur=[ri,mi];tSave();DU={phase:'setup',p:[m.a,m.b],src:TRN.src,n:TRN.n,secs:TRN.secs,tm:ri===TRN.R.length-1?'Final':'Round '+(ri+1)};
+ if(!dStart()){TRN.cur=null;DU.tm=null;dSave();tSave();alertNo();route()}
+}
 function alertNo(){notify('Bu kaynakta yeterli soru yok.')}
-function tDone(){if(!TRN.cur)return;const [ri,mi]=TRN.cur;const m=TRN.R[ri][mi];m.sc=DU.s.slice();m.w=DU.s[0]>=DU.s[1]?m.a:m.b;TRN.cur=null;tAdvance();tSave();if(TRN.phase==='done'){setTimeout(()=>{try{celebrate('🏆 '+TRN.R[TRN.R.length-1][0].w,'Tournament champion!')}catch(e){}},600)}}
+function tDone(){
+ if(!TRN.cur)return;
+ const [ri,mi]=TRN.cur, winner=DU.winner!=null?DU.p[DU.winner]:DU.s[0]>=DU.s[1]?DU.p[0]:DU.p[1];
+ if(!SPKTOURNEY.complete(TRN.R,ri,mi,winner,DU.s))return;
+ TRN.cur=null;tAdvance();tSave();
+ if(TRN.phase==='done')setTimeout(()=>{try{celebrate('🏆 '+TRN.R[TRN.R.length-1][0].w,'Tournament champion!')}catch(e){}},600);
+}
 function tBind(){const f=document.getElementById('tf');if(f)f.onsubmit=e=>{e.preventDefault();TRN.names=document.getElementById('tnames').value;const list=[...new Set(TRN.names.split('\n').map(x=>x.trim()).filter(Boolean))].slice(0,16);TRN.src=document.getElementById('tsrc').value;TRN.n=+document.getElementById('tn').value;TRN.secs=+document.getElementById('ts').value;
   if(list.length<2){document.getElementById('tmsg').textContent='En az 2 oyuncu yaz.';return}TRN.phase='bracket';TRN.cur=null;tBuild(list);tSave();route()};
  const r=document.getElementById('treset');if(r)r.onclick=()=>{TRN.phase='setup';TRN.R=null;tSave();route()};
@@ -1633,6 +1661,95 @@ document.addEventListener('click',e=>{if(Date.now()-justDragged<350&&e.target.cl
 document.addEventListener('dblclick',e=>{const i=e.target.closest('.gapw,.gapin');if(!i||!i.dataset.from)return;const box=i.closest('.gapbox,.qcard,.sec')||document;const c=[...box.querySelectorAll('[data-wb]')].find(c=>c.dataset.wb===i.dataset.from&&c.disabled);if(c)c.disabled=false;i.value='';delete i.dataset.from;i.classList.remove('filled','ok','no')});
 })();
 /* DRAGX END */
+/* Speakopat classroom and question expansion */
+const featureLang=GIT?'it':'en';
+GEN.forTopic=tid=>{const pair=topicById(tid);return pair[1]?genFor(pair[1].title):[]};
+const featureFacts={};
+for(const source of [SPKTRIVIAFACTS,SPKTRIVIAEXTRA])for(const [key,rows] of Object.entries(source))
+ (featureFacts[key] ||= []).push(...rows);
+SPKEXP.expandTrivia(SPK,featureLang,featureFacts);
+SPKEXP.expandOther(SPK,featureLang);
+let spLast=null,similarUsed=new Set();
+showSpeak=function(k){
+ const seg=SP.segs[k];if(!seg)return;
+ let pool=spPool().filter(seg.f);if(!pool.length)return;
+ if(spLast&&spLast.k===k){const same=pool.filter(x=>x.u===spLast.u&&x.t===spLast.t);if(same.length)pool=same}
+ const base=pool[Math.floor(Math.random()*pool.length)];
+ const group=S.filter(x=>x.u===base.u&&x.t===base.t);
+ const generated=SPKEXP.speakingFor(group,featureLang).filter(x=>SP.lv==='all'||x.lv===SP.lv);
+ const candidates=pool.filter(x=>x.u===base.u&&x.t===base.t).concat(generated);
+ const seen=store.get('seen',[]);let fresh=candidates.filter(x=>!seen.includes(x.q));if(!fresh.length)fresh=candidates;
+ const q=fresh[Math.floor(Math.random()*fresh.length)];if(!q)return;
+ seen.push(q.q);store.set('seen',seen.slice(-1200));spLast={k,u:q.u,t:q.t,q:q.q,lv:q.lv};similarUsed=new Set([SPKEXP.norm(q.q)]);
+ const u=SU().find(x=>x.id===q.u)||SU()[SU().length-1],secs=+document.getElementById('spt').value;
+ document.getElementById('pcard').innerHTML='<span class="chip" style="background:'+u.color+';color:#fff">'+esc(q.t)+'</span> '+lvB(q.lv)+
+ '<div class="big">'+esc(q.q)+'</div><button class="btn sm alt" data-similar="1">'+(GIT?'Genera domande simili':'Generate similar questions')+'</button><div id="similar-list"></div>'+
+ '<div class="row"><span class="timer" id="tm">'+secs+'</span><button class="btn sm" id="tgo">Start timer</button>'+sayBtn(q.q)+'<button class="btn sm alt" id="again2">Same topic, new question</button></div><div class="row" style="margin-top:10px"><button class="btn sm" id="spdone">I answered it (+10 XP)</button></div>';
+ SP.last=k;
+};
+document.addEventListener('click',e=>{
+ const b=e.target.closest&&e.target.closest('[data-similar]');if(!b||!spLast)return;
+ const box=document.getElementById('similar-list');if(!box)return;
+ const base=S.find(x=>x.u===spLast.u&&x.t===spLast.t&&spLast.q.includes(x.q))||spLast;
+ let list=SPKEXP.similar(base,featureLang,similarUsed,5);
+ if(!list.length){similarUsed=new Set([SPKEXP.norm(spLast.q)]);list=SPKEXP.similar(base,featureLang,similarUsed,5)}
+ box.innerHTML='<ol>'+list.map(q=>'<li>'+esc(q)+' '+sayBtn(q)+'</li>').join('')+'</ol>';
+});
+document.addEventListener('click',e=>{
+ const b=e.target.closest&&e.target.closest('[data-tie-winner]');if(!b||DU.phase!=='tiebreak')return;
+ DU.winner=+b.dataset.tieWinner;DU.phase='end';if(DU.tm)tDone();dRender();playDone();
+});
+const featureTopic=topic;
+topic=function(id){const h=featureTopic.apply(this,arguments),pair=topicById(id);
+ if(pair[1]&&U.includes(pair[0]))return h+'<div class="sec"><a class="btn" href="#q-bank:'+esc(id)+'">'+(GIT?'400 nuove domande di grammatica':'400 new grammar questions')+'</a></div>';
+ return h};
+const featureQuiz=startQuiz;
+startQuiz=function(key){
+ if(key&&key.startsWith('bank:')){
+  const id=key.slice(5),t=topicById(id)[1];if(!t)return featureQuiz.call(this,'g:mix');
+  let bank;
+  if(t.test){
+   const unit=U.find(u=>u.topics.includes(t)), seen=new Set();
+   bank=[];
+   if(unit)for(const sub of unit.topics.filter(x=>!x.test)){
+    for(const q of SPKEXP.grammarBank(sub,GEN,featureLang,SPKITGRAM)){
+     const key=SPKEXP.norm(q[1]);if(!seen.has(key)){seen.add(key);bank.push(q)}
+    }
+   }
+   bank=SPKEXP.shuffle(bank,SPKEXP.rng('unit:'+t.id)).slice(0,400);
+  }else bank=SPKEXP.grammarBank(t,GEN,featureLang,SPKITGRAM);
+  let used=store.get('bankSeen:'+id,[]),fresh=bank.filter(q=>!used.includes(SPKEXP.norm(q[1])));
+  if(fresh.length<10){used=[];fresh=bank}
+  const batch=shuffle(fresh).slice(0,10);used.push(...batch.map(q=>SPKEXP.norm(q[1])));store.set('bankSeen:'+id,used);
+  Q={key,title:'400 · '+t.title,pool:applyMode(batch.map(q=>({q,tid:id}))),i:0,res:[],answered:false,endless:1};return quizView();
+ }
+ return featureQuiz.apply(this,arguments);
+};
+const featurePractice=practiceMenu;
+practiceMenu=function(){
+ let html=featurePractice.apply(this,arguments);
+ for(const u of U)for(const t of u.topics)if(!t.test)
+  html=html.split('href="#q-'+t.id+'"').join('href="#q-bank:'+t.id+'"');
+ return html;
+};
+const featurePlay=playHub;
+playHub=function(){return '<div class="card sec"><h2>'+(GIT?'Giochi orali':'Speaking games')+'</h2><p>'+(GIT?'Duello, torneo, squadre e Taboo':'Duel, tournament, team battle and Taboo')+'</p><a class="btn" href="#speaking-games">'+(GIT?'Apri giochi orali':'Open speaking games')+'</a></div>'+featurePlay.apply(this,arguments)};
+const featureSpeak=speakView;
+speakView=function(){return '<div class="row sec"><a class="btn sm alt" href="#speaking-games">'+(GIT?'Giochi orali':'Speaking games')+'</a></div>'+featureSpeak.apply(this,arguments)};
+const classroom=SPKCLASS.create({app,esc,store,speaking:S,units:SU(),lang:featureLang,tourney:SPKTOURNEY});
+const featureRoute=route;
+route=function(){
+ const h=location.hash;
+ dStop();
+ if(classroom.route())return;
+ if(h==='#tourney'&&TRN.R){tAdvance();if(TRN.cur&&DU.tm&&DU.phase==='end'){tDone()}tSave()}
+ const result=featureRoute.apply(this,arguments);
+ if((h==='#duel'||h==='#tourney'&&TRN.cur)&&DU.phase==='q'){
+  if(!DU.deadline)DU.deadline=Date.now()+Math.max(0,DU.left||DU.secs)*1000;
+  dTimer();
+ }
+ return result;
+};
 Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playOk,playFail,playNewQ,playPoints,playDone,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
 window.addEventListener('hashchange',route);
 loadSong();loadNotif();loadFail();
