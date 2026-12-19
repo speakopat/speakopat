@@ -6,10 +6,10 @@ const A = window.SPKAPP;
 const { esc, notify, store, shuffle, U, PK, CLASSES } = A;
 const CLS = CLASSES.map(n => ({ id: n.replace('/', ''), name: n })); // 9A, 10A, 11A, 11B
 const clsName = id => (CLS.find(c => c.id === id) || { name: id || '' }).name;
-const ROUTES = ['login', 'class', 'rank', 'chat', 'dm', 'live', 'teacher', 'media'];
+const ROUTES = ['login', 'class', 'rank', 'chat', 'dm', 'live', 'teacher', 'media', 'profile', 'classstory'];
 const ready = !!(FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey);
 
-let fb = null, me = null, profile = null, isAdmin = false, unsub = [];
+let fb = null, me = null, profile = null, family = null, isAdmin = false, unsub = [];
 const S = { tclass: store.get('tclass', '9A'), chatCls: null, dmWith: null, game: null, pin: null };
 
 function weekId(d = new Date()) {
@@ -33,13 +33,21 @@ async function boot() {
     import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')]);
   const fapp = app.initializeApp(FIREBASE_CONFIG);
   fb = { ...auth, ...fs, auth: auth.getAuth(fapp), db: fs.initializeFirestore(fapp, { localCache: fs.persistentLocalCache() }) };
+  try {
+    const dir = await fb.getDocs(fb.collection(fb.db, 'classDirectory'));
+    dir.forEach(d => { const name = String(d.data().name || '').slice(0, 60);
+      if (/^C[A-F0-9]{12}$/.test(d.id) && name && !CLS.some(c => c.id === d.id)) { CLS.push({ id: d.id, name }); CLASSES.push(name); }
+    });
+  } catch (e) { }
   fb.onAuthStateChanged(fb.auth, async u => {
-    me = u; profile = null; isAdmin = false;
+    me = u; profile = null; family = null; isAdmin = false;
     if (u) {
       try { isAdmin = (await fb.getDoc(fb.doc(fb.db, 'admins', u.uid))).exists() } catch (e) { }
       try { const s = await fb.getDoc(fb.doc(fb.db, 'users', u.uid)); profile = s.exists() ? s.data() : null } catch (e) { }
+      if (!profile && !isAdmin) { try { const f = await fb.getDoc(fb.doc(fb.db,'families',u.uid)); family = f.exists()?f.data():null; } catch (e) {} }
       if (profile) unsub.push(fb.onSnapshot(fb.doc(fb.db, 'users', u.uid), s => { profile = s.data() || profile }));
     }
+    window.SPKCLASSOPATCLOUD = isAdmin ? schoolClassApi() : null;
     badge(); loadExtra(); loadSounds(); loadWatch(); A.route();
   });
 }
@@ -109,8 +117,11 @@ function view(h) {
   const r = h.split('-')[0];
   if (!me || r === 'login') return loginView();
   if (isAdmin && r === 'class') return teacherView();
+  if (family && !isAdmin) return familyView();
   if (!profile && !isAdmin) return `<h1>Almost there</h1><p>Hesabın oluşturuldu ama profilin bulunamadı. <button class="btn sm alt" id="signout">Sign out</button></p>`;
   if (!isAdmin && !profile.approved) return `<h1>Waiting for your teacher</h1><p>Merhaba ${esc(profile.name)}! Öğretmenin hesabını onaylayınca sıralama, sohbet ve canlı oyunlar açılacak. Bu sırada derslere ve alıştırmalara devam edebilirsin.</p><div class="row"><a class="btn" href="#learn">Keep learning</a><button class="btn alt" id="signout">Sign out</button></div>`;
+  if (r === 'classstory') return classStoryView();
+  if (r === 'profile') return profileView();
   if (r === 'rank') return rankView();
   if (r === 'chat') return chatView(h.split('-')[1]);
   if (r === 'dm') return dmView(h.split('-')[1]);
@@ -122,7 +133,7 @@ function view(h) {
 
 function loginView() {
   const mode = S.loginMode || 'join';
-  const tabs = `<div class="row" style="margin-bottom:14px">${[['join', 'Join my class'], ['in', 'Sign in'], ['teacher', 'Teacher']].map(([k, l]) => `<button class="btn sm ${mode === k ? '' : 'alt'}" data-lm="${k}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="row" style="margin-bottom:14px">${[['join', 'Join my class'], ['in', 'Sign in'], ['teacher', 'Teacher'], ['family', 'Family']].map(([k, l]) => `<button class="btn sm ${mode === k ? '' : 'alt'}" data-lm="${k}">${l}</button>`).join('')}</div>`;
   let form;
   if (mode === 'join') form = `<form id="joinf" class="qcard" style="max-width:520px">
    <p class="muted">Öğretmeninin verdiği sınıf kodunu kullan. Gerçek soyadını yazma: adın ve soyadının baş harfi yeterli (ör. Elif K.).</p>
@@ -137,20 +148,111 @@ function loginView() {
    <label>PIN<br><input class="namein" id="ipin" type="password" inputmode="numeric" maxlength="6" required autocomplete="current-password"></label>
    <div class="row" style="margin-top:12px"><button class="btn">Sign in</button><span id="lmsg" class="muted"></span></div></form>`;
   else form = `<form id="tf" class="qcard" style="max-width:520px">
-   <label>Email<br><input class="namein" id="temail" type="email" required autocomplete="email"></label>
+   <label>Account email<br><input class="namein" id="temail" type="email" required autocomplete="email"></label>
    <label>Password<br><input class="namein" id="tpass" type="password" minlength="8" required autocomplete="current-password"></label>
-   <div class="row" style="margin-top:12px"><button class="btn" data-tm="in">Sign in</button><button class="btn alt" data-tm="up">Create teacher account</button><span id="lmsg" class="muted"></span></div></form>`;
+   <div class="row" style="margin-top:12px"><button class="btn" data-tm="in">Sign in</button>${mode === 'family' ? '' : '<button class="btn alt" data-tm="up">Create teacher account</button>'}<span id="lmsg" class="muted"></span></div></form>`;
   return `<h1>${me ? 'Account' : 'Join Speakopat'}</h1>${me ? `<p>Signed in. <button class="btn sm alt" id="signout">Sign out</button></p>` : tabs + form}`;
 }
 
 function rowHtml(u, i, mine) {
   return `<div class="row1" style="${mine ? 'background:color-mix(in srgb,var(--sun) 35%,transparent);border-radius:10px;padding:2px 6px' : ''}"><b>${i + 1}. ${esc(u.name)}${mine ? ' (you)' : ''}</b><div class="bb" style="--c:${i === 0 ? '#ffd23f' : i === 1 ? '#c0c4d6' : i === 2 ? '#d99058' : 'var(--blue)'};width:${u.pct}%"></div><span style="font:800 18px 'Baloo 2';white-space:nowrap">${u.weekXP || 0} XP</span></div>`;
 }
+function schoolClassApi() {
+  const guard = () => { if (!fb || !isAdmin || !me) throw Error('Öğretmen girişi gerekli.'); };
+  const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(v => v.toString(16).padStart(2,'0')).join('').toUpperCase();
+  return {
+    find: name => CLS.find(c => c.name.toLocaleLowerCase('tr') === String(name).toLocaleLowerCase('tr')),
+    async createClass(name) {
+      guard(); name = clean(name).slice(0,60); if (!name) throw Error('Sınıf adı gerekli.');
+      if (CLS.some(c => c.name.toLocaleLowerCase('tr') === name.toLocaleLowerCase('tr'))) throw Error('Bu sınıf zaten var.');
+      const id = 'C' + hex(6), code = hex(4), batch = fb.writeBatch(fb.db);
+      batch.set(fb.doc(fb.db,'classes',id), {name,code,weeklyGoal:3000,chatOpen:true});
+      batch.set(fb.doc(fb.db,'classDirectory',id), {name}); await batch.commit();
+      CLS.push({id,name}); CLASSES.push(name); return {id,code};
+    },
+    async roster(id) { guard(); const q = await fb.getDocs(fb.query(fb.collection(fb.db,'users'),fb.where('cls','==',id)));
+      return q.docs.filter(d => d.data().approved && d.data().role === 'student').map(d => ({uid:d.id,name:d.data().name,avatar:SPKAVATAR.valid(d.data().avatar)?d.data().avatar:''})); },
+    async getBoard(id) { guard(); const d = await fb.getDoc(fb.doc(fb.db,'classBoards',id)); return d.exists()?{board:d.data().board,rev:d.data().rev}:{board:null,rev:0}; },
+    async putBoard(id, board, rev) {
+      guard(); const ref = fb.doc(fb.db,'classBoards',id);
+      const copy = JSON.parse(JSON.stringify(board)); copy.students.forEach(s => { if (s.avatar?.startsWith('data:')) s.avatar = ''; });
+      copy.drawn = []; copy.cloudId = id;
+      return fb.runTransaction(fb.db, async tx => { const old = await tx.get(ref), current = old.exists()?old.data().rev:0;
+        if (current !== rev) throw Error('Başka bir cihaz kaydı değiştirdi. Okul kaydını yeniden yükle.');
+        tx.set(ref,{board:copy,rev:current+1,updatedAt:fb.serverTimestamp()}); return current+1; });
+    },
+    async createFamily(cls, student, email, password) {
+      guard(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || password.length < 8) throw Error('Geçerli e-posta ve en az 8 karakterli parola gir.');
+      const mod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+      const secondary = mod.initializeApp(FIREBASE_CONFIG,'family-'+hex(8)), auth = fb.getAuth(secondary);
+      try {
+        await fb.setPersistence(auth,fb.inMemoryPersistence);
+        const cred = await fb.createUserWithEmailAndPassword(auth,email,password);
+        try { await fb.setDoc(fb.doc(fb.db,'families',cred.user.uid),{cls,studentId:student.id,studentName:student.name,email}); }
+        catch(e) { await cred.user.delete().catch(()=>{}); throw e; }
+        return cred.user.uid;
+      } finally { await mod.deleteApp(secondary).catch(()=>{}); }
+    },
+    async families(cls) { guard(); const s=await fb.getDocs(fb.query(fb.collection(fb.db,'families'),fb.where('cls','==',cls)));return s.docs.map(d=>({uid:d.id,...d.data()})); },
+    async familyReport(uid, student, attendance) { guard(); await fb.setDoc(fb.doc(fb.db,'familyReports',uid),{name:student.name,points:student.points,attendance:attendance||'unmarked',updatedAt:fb.serverTimestamp()}); },
+    async familyMessages(uid) { guard();const s=await fb.getDocs(fb.collection(fb.db,'familyThreads',uid,'messages'));return s.docs.map(d=>d.data()).sort((a,b)=>(a.at?.seconds||0)-(b.at?.seconds||0)); },
+    async familyMessage(uid,text) { guard(); await fb.addDoc(fb.collection(fb.db,'familyThreads',uid,'messages'),{text:clean(text).slice(0,500),teacher:true,at:fb.serverTimestamp()}); },
+    async publish(id, post) { guard(); await fb.setDoc(fb.doc(fb.db,'classStories',id,'posts',post.id),{text:post.text,at:post.at}); },
+    async unpublish(id, postId) { guard(); await fb.deleteDoc(fb.doc(fb.db,'classStories',id,'posts',postId)); }
+  };
+}
+function familyView() {
+  return '<h1>Family dashboard</h1><p>'+esc(family.studentName)+' · '+esc(clsName(family.cls))+'</p>'+
+    '<div id="family-report" class="qcard">Loading…</div><h2>Class story</h2><div id="story-list" class="qcard">Loading…</div>'+
+    '<h2>Teacher messages</h2><div id="family-messages" class="qcard"></div><form id="family-send" class="row"><input id="family-text" class="namein" maxlength="500" required><button class="btn">Send</button></form><p id="family-error" role="status"></p><button class="btn alt" id="signout">Sign out</button>';
+}
+function bindFamily() {
+  const uid=me.uid;
+  unsub.push(fb.onSnapshot(fb.doc(fb.db,'familyReports',uid),s=>{const x=s.data(),box=el('family-report');if(box)box.innerHTML=x?'<h2>'+esc(x.name)+'</h2><p>Puan: '+esc(x.points)+'</p><p>Son yoklama: '+esc(x.attendance||'—')+'</p>':'Öğretmen henüz rapor paylaşmadı.';}));
+  bindClassStory(family.cls);
+  unsub.push(fb.onSnapshot(fb.collection(fb.db,'familyThreads',uid,'messages'),s=>{const box=el('family-messages');if(box)box.innerHTML=s.docs.map(d=>d.data()).sort((a,b)=>(a.at?.seconds||0)-(b.at?.seconds||0)).map(m=>'<p><b>'+(m.teacher?'Teacher':'Family')+'</b> · '+esc(m.text)+'</p>').join('')||'Mesaj yok.';}));
+  const f=el('family-send');if(f)f.onsubmit=async e=>{e.preventDefault();const text=clean(el('family-text').value);if(!text)return;
+    try{await fb.addDoc(fb.collection(fb.db,'familyThreads',uid,'messages'),{text,teacher:false,at:fb.serverTimestamp()});el('family-text').value='';}
+    catch(err){el('family-error').textContent=err.code||err.message;}};
+}
+function classStoryView() {
+  return '<a class="crumb" href="#class">‹ My class</a><h1>Class story</h1><div id="story-list" class="qcard">Loading…</div>';
+}
+function bindClassStory(familyClass) {
+  const cls = familyClass || (isAdmin ? S.tclass : profile?.cls), box = el('story-list'); if (!cls || !box) return;
+  unsub.push(fb.onSnapshot(fb.collection(fb.db,'classStories',cls,'posts'), snap => {
+    const rows = snap.docs.map(d=>d.data()).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+    box.innerHTML = rows.map(p=>'<p><small>'+esc(String(p.at).slice(0,10))+'</small><br>'+esc(p.text)+'</p>').join('') || '<p>Henüz duyuru yok.</p>';
+  }, err => { box.textContent = 'Yüklenemedi: ' + (err.code || err.message); }));
+}
+let avatarDraft = null;
+function profileView() {
+  avatarDraft = SPKAVATAR.valid(profile?.avatar) ? profile.avatar : '';
+  return `<a class="crumb" href="#class">‹ My class</a><h1>My profile</h1>
+  <div class="qcard"><div id="avatar-preview">${SPKAVATAR.html(avatarDraft, profile?.name, 80)} <b>${esc(profile?.name || '')}</b></div>
+  <p class="muted">Fotoğrafını veya bir simgeyi seç. Onaylı sınıf üyeleri ve öğretmenin canlı oyunlarda görebilir. Fotoğraf isteğe bağlıdır.</p>
+  <div class="row">${Object.entries(SPKAVATAR.presets).map(([k,v]) => `<button class="btn alt" type="button" data-avatar="${k}" aria-label="${k}">${v}</button>`).join('')}</div>
+  <p><label>Fotoğraf yükle (JPG, PNG, WebP, en fazla 5 MB)<br><input id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp"></label></p>
+  <div class="row"><button class="btn" id="avatar-save">Save profile picture</button><button class="btn alt" id="avatar-clear">Remove picture</button></div><p id="avatar-msg" class="muted" role="status"></p></div>`;
+}
+function bindProfile() {
+  const preview = () => { el('avatar-preview').innerHTML = SPKAVATAR.html(avatarDraft, profile?.name, 80) + ' <b>' + esc(profile?.name || '') + '</b>'; };
+  const msg = t => { el('avatar-msg').textContent = t; };
+  document.querySelectorAll('[data-avatar]').forEach(b => b.onclick = () => { avatarDraft = 'preset:' + b.dataset.avatar; preview(); msg('Save to apply.'); });
+  el('avatar-clear').onclick = () => { avatarDraft = ''; preview(); msg('Save to remove.'); };
+  el('avatar-file').onchange = async e => { try { avatarDraft = await SPKAVATAR.resize(e.target.files[0]); preview(); msg('Save to apply.'); } catch (err) { msg(err.message); } };
+  el('avatar-save').onclick = async () => { const b = el('avatar-save'); b.disabled = true; try {
+    await fb.updateDoc(fb.doc(fb.db, 'users', me.uid), { avatar: avatarDraft || '', updatedAt: fb.serverTimestamp() });
+    msg('Profile picture saved.');
+  } catch (err) { msg('Kaydedilemedi: ' + (err.code || err.message)); } finally { b.disabled = false; } };
+}
 function classView() {
   const c = profile.cls;
   return `<h1>${esc(clsName(c))}</h1><p class="muted">Merhaba ${esc(profile.name)}! Bu haftaki XP'n: <b>${profile.weekId === weekId() ? profile.weekXP || 0 : 0}</b> · Toplam: <b>${profile.xpTotal || 0}</b></p>
   <div class="grid">
-   <a class="card" href="#rank"><b>Rankings</b><div class="muted">Sınıfında ve okulda kaçıncısın?</div></a>
+   <a class="card" href="#classstory"><b>Class story</b><div class="muted">Sınıf duyuruları</div></a>
+     <a class="card" href="#profile"><b>My profile</b><div class="muted">Profil fotoğrafını seç</div></a>
+     <a class="card" href="#rank"><b>Rankings</b><div class="muted">Sınıfında ve okulda kaçıncısın?</div></a>
    <a class="card" href="#chat"><b>Class chat</b><div class="muted">Sınıf arkadaşlarınla İngilizce konuş</div></a>
    <a class="card" href="#dm"><b>Message my teacher</b><div class="muted">Sadece öğretmeninle</div></a>
    <a class="card" href="#live"><b>Live game</b><div class="muted">Öğretmenin PIN'i verince katıl</div></a>
@@ -188,6 +290,7 @@ function teacherView() {
   return `<h1>Teacher panel</h1><p class="muted">Your user id: <code>${esc(me.uid)}</code></p>
   <div class="row" style="margin-bottom:12px">${CLS.map(x => `<button class="btn sm ${x.id === c ? '' : 'alt'}" data-tc="${x.id}">${x.name}</button>`).join('')}</div>
   <div class="grid">
+   <a class="card" href="#classopat"><b>Classopat</b><div class="muted">Puanlar, yoklama, gruplar ve sınıf araçları</div></a>
    <a class="card" href="#live"><b>Start a live game</b><div class="muted">Öğrenciler kendi telefonlarından katılır</div></a>
    <a class="card" href="#battle"><b>Team Battle</b><div class="muted">Projeksiyonda takım oyunu</div></a>
    <a class="card" href="#chat-${c}"><b>${clsName(c)} chat</b><div class="muted">Oku, gizle, sustur</div></a>
@@ -232,7 +335,11 @@ function hostView() {
      ${grp('🌍 Culture & fun', cb('x:facts', 'Facts about English') + cb('x:trivia', 'Trivia (general knowledge)') + cb('x:idioms', 'Idioms & expressions TR ↔ EN') + cb('x:literal', '😂 Literal translation game'))}
      <h2>2. Level</h2><div class="row">${LV.map(l => `<label><input type="checkbox" name="hlv" value="${l}" checked> ${l}</label>`).join('')}</div>
      <h2>3. Question types</h2><div class="row"><label><input type="checkbox" name="hty" value="mc" checked> Quiz (4 answers)</label><label><input type="checkbox" name="hty" value="tf"> True or false</label><label><input type="checkbox" name="hty" value="type"> Type the answer</label></div>
-     <h2>4. Mode</h2><div class="row"><label><input type="radio" name="hmode" value="classic" ${store.get('hmode', '') === 'royale' ? '' : 'checked'}> 🏆 Classic (points)</label><label><input type="radio" name="hmode" value="royale" ${store.get('hmode', '') === 'royale' ? 'checked' : ''}> 👑 Battle royale: yanlış cevap veren elenir, son kalan kazanır (en fazla 50 kişi)</label></div>
+     <h2>4. Mode</h2><div class="row"><label><input type="radio" name="hmode" value="classic" ${!['royale','lp','cards'].includes(store.get('hmode', '')) ? 'checked' : ''}> 🏆 Classic (points)</label><label><input type="radio" name="hmode" value="royale" ${store.get('hmode', '') === 'royale' ? 'checked' : ''}> 👑 Battle royale: yanlış cevap veren elenir, son kalan kazanır (en fazla 50 kişi)</label>
+     <label><input type="radio" name="hmode" value="lp" ${store.get('hmode', '') === 'lp' ? 'checked' : ''}> ❤️ LP Duel: yanlış cevapta 1000 LP gider</label>
+     <label><input type="radio" name="hmode" value="cards" ${store.get('hmode','') === 'cards' ? 'checked' : ''}> 🃏 Card Duel</label>
+     <label>Card deck <select id="hcardkind"><option value="grammar" ${store.get('hcardkind','grammar')==='grammar'?'selected':''}>Grammar</option><option value="skills" ${store.get('hcardkind','grammar')==='skills'?'selected':''}>English skills</option><option value="speaking" ${store.get('hcardkind','grammar')==='speaking'?'selected':''}>Speaking</option></select></label>
+     <label>Starting LP <select id="hlp"><option>2000</option><option selected>4000</option><option>8000</option></select></label></div>
      <h2>5. Classes & timing</h2><div class="row"><b>Classes</b>${CLS.map(c => `<label><input type="checkbox" name="hc" value="${c.id}" ${c.id === S.tclass ? 'checked' : ''}> ${c.name}</label>`).join('')}</div>
      <div class="row" style="margin-top:10px"><label>Rounds <select id="hn">${[5, 10, 15, 20, 30, 40, 50].map(n => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label>Seconds <select id="hs">${[10, 15, 20, 30, 45, 60].map(n => `<option ${n === 20 ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
      <div class="row" style="margin-top:14px"><button class="btn">Create game</button><span id="hmsg" class="muted"></span></div></form>`;
@@ -281,15 +388,19 @@ function toLive(raw, types, pool) {
   return null;
 }
 const normA = s => String(s || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[.,!?]/g, '').replace(/\s+/g, ' ').trim();
-async function createGame(srcs, classes, n, secs, types, lvs, mode) {
-  mode = mode === 'royale' ? 'royale' : 'classic'; store.set('hmode', '');
+async function createGame(srcs, classes, n, secs, types, lvs, mode, lpStart = 4000, cardKind = "grammar") {
+  mode = ['royale','lp','cards'].includes(mode) ? mode : 'classic'; lpStart = [2000,4000,8000].includes(lpStart) ? lpStart : 4000; store.set('hmode', mode); store.set('hcardkind',cardKind);
   const pin = String(Math.floor(100000 + Math.random() * 900000));
+  if(mode==='cards' && !srcs.length) {
+    srcs=cardKind==='grammar'?U.map(u=>'u:'+u.id):['x:trivia',...(window.SPK?.vocab||[]).map(v=>'v:'+(v.k||'c-'+v.lv))];
+  }
   const raw = [...new Map(srcs.flatMap(s => rawFrom(s, lvs)).map(r => [r[1], r])).values()];
-  const qs = []; for (const r of shuffle(raw)) { const q = toLive(r, types, raw); if (q) qs.push(q); if (qs.length >= n) break }
+  const qs = mode==='cards' && cardKind==='speaking' ? shuffle((window.SPK?.speaking||[]).filter(x=>x.q).slice()).slice(0,n).map(x=>({kind:'manual',text:x.q,opts:[]})) : [];
+  if(!qs.length) for (const r of shuffle(raw)) { const q = toLive(r, types, raw); if (q) qs.push(q); if (qs.length >= n) break }
   if (!qs.length) { notify('Bu seçimden soru çıkmadı. Başka konu ya da soru tipi seç.'); return }
-  S.game = { pin, qs, secs, classes, mode, alive: null };
-  const w = fb.setDoc(fb.doc(fb.db, 'games', pin), { host: me.uid, phase: 'lobby', qi: -1, total: qs.length, classes, secs, q: null, correct: null, endsAt: 0, board: [], classBoard: [], mode, alive: null, createdAt: fb.serverTimestamp() });
-  store.set('hostgame', { pin, n, secs, classes, qs, mode });
+  S.game = { pin, qs, secs, classes, mode, lpStart, cardKind, alive: null };
+  const w = fb.setDoc(fb.doc(fb.db, 'games', pin), { host: me.uid, phase: 'lobby', qi: -1, total: qs.length, classes, secs, q: null, correct: null, endsAt: 0, board: [], classBoard: [], mode, lpStart, cardKind, alive: null, createdAt: fb.serverTimestamp() });
+  store.set('hostgame', { pin, n, secs, classes, qs, mode, lpStart, cardKind });
   A.route();
   // the local write shows the lobby at once; a rules or network error comes back here
   w.catch(err => { notify('Oyun sunucuya kaydedilemedi: ' + (err.code || err.message)); S.game = null; store.set('hostgame', null); A.route() });
@@ -298,7 +409,7 @@ async function hostStep(action) {
   const g = S.game, ref = fb.doc(fb.db, 'games', g.pin);
   if (action === 'next') {
     g.qi = (g.qi ?? -1) + 1;
-    if (g.qi >= g.qs.length || (g.mode === 'royale' && g.alive != null && g.alive <= 1)) { g.qi--; return hostStep('end') }
+    if (g.qi >= g.qs.length || (['royale','lp','cards'].includes(g.mode) && g.alive != null && g.alive <= 1)) { g.qi--; return hostStep('end') }
     const q = g.qs[g.qi];
     await fb.updateDoc(ref, { phase: 'q', qi: g.qi, q: { text: q.text, opts: q.opts, kind: q.kind }, correct: null, answers: null, endsAt: Date.now() + g.secs * 1000 });
   } else if (action === 'reveal') {
@@ -308,18 +419,41 @@ async function hostStep(action) {
     const players = {}; pl.forEach(d => players[d.id] = { ...d.data() });
     const batch = fb.writeBatch(fb.db); const tally = q.opts.map(() => 0); let nOk = 0, nAns = 0; const royale = g.mode === 'royale', okIds = new Set();
     ans.forEach(d => { const a = d.data(), p = players[a.uid]; if (!p || (royale && p.out)) return; nAns++;
-      const ok = q.kind === 'type' ? q.answers.some(x => normA(x) === normA(a.a)) : a.a === q.correct; if (typeof a.a === 'number' && tally[a.a] != null) tally[a.a]++;
+      const ok = q.kind === 'manual' ? !!S.grades?.[a.uid] : q.kind === 'type' ? q.answers.some(x => normA(x) === normA(a.a)) : a.a === q.correct; if (typeof a.a === 'number' && tally[a.a] != null) tally[a.a]++;
+      if(q.kind==='manual') {p.lastCorrect=ok;batch.update(fb.doc(ref,'players',a.uid),{lastCorrect:ok});}
       if (ok) { okIds.add(a.uid); nOk++; const pts = 500 + Math.round(500 * Math.max(0, Math.min(1, a.left / g.secs))); p.score = (p.score || 0) + pts; p.streak = (p.streak || 0) + 1; batch.update(fb.doc(ref, 'players', a.uid), { score: p.score, streak: p.streak }) } else if (p.streak) { p.streak = 0; batch.update(fb.doc(ref, 'players', a.uid), { streak: 0 }) } });
     let outNow = 0, saved = false;
     if (royale) { const aliveIds = Object.keys(players).filter(id => !players[id].out);
       if (aliveIds.length && !aliveIds.some(id => okIds.has(id))) saved = true; // everybody missed: nobody is out this round
       else aliveIds.filter(id => !okIds.has(id)).forEach(id => { players[id].out = true; players[id].outQ = g.qi; outNow++; batch.update(fb.doc(ref, 'players', id), { out: true, outQ: g.qi }) });
       g.alive = Object.values(players).filter(p => !p.out).length }
-    const rank = (a, b) => royale ? ((a.out ? 1 : 0) - (b.out ? 1 : 0) || (b.out ? (b.outQ ?? -1) - (a.outQ ?? -1) : 0) || (b.score || 0) - (a.score || 0)) : (b.score || 0) - (a.score || 0);
+    if (g.mode === 'cards') {
+      for(const p of Object.values(players)) { p.lp=p.lp??g.lpStart??4000;p.shield=!!p.shield; }
+      for(const [id,p] of Object.entries(players)) if(!p.out&&!okIds.has(id)) {
+        if(p.shield)p.shield=false;else p.lp=Math.max(0,p.lp-1000);
+      }
+      ans.forEach(d=>{const a=d.data(),p=players[a.uid];if(!p||!okIds.has(a.uid)||p.lp<=0)return;
+        const target=Object.entries(players).find(([id,v])=>id!==a.uid&&v.lp>0)?.[1];
+        if(target&&['attack','shield','heal'].includes(a.card))SPKSTUDIO.cardEffect(a.card,p,target,g.lpStart||4000);
+      });
+      for(const [id,p] of Object.entries(players)){p.out=p.lp===0;if(p.out)outNow++;batch.update(fb.doc(ref,'players',id),{lp:p.lp,shield:p.shield,out:p.out});}
+      g.alive=Object.values(players).filter(p=>!p.out).length;
+    }
+    if (g.mode === 'lp') {
+      for (const [id, p] of Object.entries(players)) {
+        const before = p.lp ?? g.lpStart ?? 4000;
+        const lp = Math.max(0, before - (!p.out && !okIds.has(id) ? 1000 : 0));
+        p.lp = lp; p.out = lp === 0;
+        if (p.out && before > 0) outNow++;
+        batch.update(fb.doc(ref, 'players', id), { lp, out: p.out });
+      }
+      g.alive = Object.values(players).filter(p => !p.out).length;
+    }
+    const rank = (a, b) => ['lp','cards'].includes(g.mode) ? (b.lp || 0) - (a.lp || 0) : royale ? ((a.out ? 1 : 0) - (b.out ? 1 : 0) || (b.out ? (b.outQ ?? -1) - (a.outQ ?? -1) : 0) || (b.score || 0) - (a.score || 0)) : (b.score || 0) - (a.score || 0);
     const list = Object.values(players).sort(rank);
     const byCls = {}; list.forEach(p => { (byCls[p.cls] = byCls[p.cls] || { cls: p.cls, sum: 0, n: 0 }); byCls[p.cls].sum += p.score || 0; byCls[p.cls].n++ });
     const classBoard = Object.values(byCls).map(c => ({ cls: c.cls, avg: Math.round(c.sum / c.n), n: c.n })).sort((a, b) => b.avg - a.avg);
-    batch.update(ref, { phase: 'reveal', correct: q.kind === 'type' ? -1 : q.correct, answers: q.kind === 'type' ? q.answers : null, why: q.why || '', tally, nOk, nAns, board: list.slice(0, 10).map(p => ({ name: p.name, cls: p.cls, score: p.score || 0, out: !!p.out })), classBoard, ...(royale ? { alive: g.alive, outNow, saved, survivors: list.filter(p => !p.out).slice(0, 50).map(p => p.name), last: g.alive <= 1 } : {}) });
+    batch.update(ref, { phase: 'reveal', correct: ['type','manual'].includes(q.kind) ? -1 : q.correct, answers: q.kind === 'type' ? q.answers : null, why: q.why || '', tally, nOk, nAns, board: list.slice(0, 10).map(p => ({ name: p.name, cls: p.cls, avatar: p.avatar || '', score: p.score || 0, lp: p.lp ?? null, out: !!p.out })), classBoard, ...((royale || ['lp','cards'].includes(g.mode)) ? { alive: g.alive, outNow, saved, survivors: list.filter(p => !p.out).slice(0, 50).map(p => p.name), last: g.alive <= 1 } : {}) });
     await batch.commit();
   } else if (action === 'end') {
     await fb.updateDoc(ref, { phase: 'end' }); store.set('hostgame', null);
@@ -327,15 +461,15 @@ async function hostStep(action) {
 }
 function boardList(board, classBoard) {
   return `${classBoard && classBoard.length > 1 ? `<h3>Classes (average points)</h3>${classBoard.map((c, i) => `<div class="row1"><b>${i + 1}. ${esc(clsName(c.cls))}</b><div class="bb" style="--c:var(--coral);width:${Math.max(3, c.avg / Math.max(1, classBoard[0].avg) * 100)}%"></div><span>${c.avg}</span></div>`).join('')}` : ''}
-  <h3>Top players</h3>${(board || []).map((p, i) => `<div class="row1"><b>${i + 1}. ${esc(p.name)} <span class="muted">${esc(clsName(p.cls))}</span></b><div class="bb" style="--c:var(--blue);width:${Math.max(3, p.score / Math.max(1, board[0].score) * 100)}%"></div><span>${p.score}</span></div>`).join('') || '<p class="muted">No points yet.</p>'}`;
+  <h3>Top players</h3>${(board || []).map((p, i) => `<div class="row1"><b>${i + 1}. ${SPKAVATAR.html(p.avatar, p.name, 28)} ${esc(p.name)} <span class="muted">${esc(clsName(p.cls))}</span></b><div class="bb" style="--c:var(--blue);width:${Math.max(3, p.score / Math.max(1, board[0].score) * 100)}%"></div><span>${p.lp != null ? p.lp + " LP" : p.score}</span></div>`).join('') || '<p class="muted">No points yet.</p>'}`;
 }
 const AC = ['#e5383b', '#1f6feb', '#c98a00', '#1f9d55'], SH = ['▲', '◆', '●', '■'];
 function renderGame(g, host) {
   const box = el(host ? 'host' : 'play'); if (!box) return;
   const left = Math.max(0, Math.round((g.endsAt - Date.now()) / 1000));
   if (g.phase === 'lobby') { box.innerHTML = host ? `<h1>PIN: <span style="letter-spacing:.15em">${esc(S.game.pin)}</span></h1><p>Öğrenciler telefonlarında siteyi açıp <b>Class → Live game</b> (ya da 🎮 Play → Join with PIN) ile bu PIN'i girer. ${S.game.qs.length} soru · ${S.game.secs} saniye${S.game.mode === 'royale' ? ' · 👑 Battle royale (yanlış cevap veren elenir, en fazla 50 kişi)' : ''}.</p><div class="stat" id="pcount">0 players</div><div id="plist" class="muted"></div><div class="row"><button class="btn" data-host="next">Start</button><button class="btn alt" data-host="end">Cancel</button></div>` : `<div class="qcard"><h2>You're in!</h2><p>Öğretmen başlatınca soru burada görünecek.</p></div>`; return }
-  if (g.phase === 'end') { box.innerHTML = `<h1>Final results</h1>${g.mode === 'royale' && (g.survivors || []).length ? `<div class="qcard" style="text-align:center;font-size:1.3em">👑 <b>${g.survivors.length === 1 ? 'Winner' : 'Winners'}:</b> ${g.survivors.map(esc).join(', ')}</div>` : ''}${(g.board || []).length ? `<div class="podium">${g.board.slice(0, 3).map((p, i) => `<div class="pod p${i + 1}"><div class="pn">${esc(p.name)}</div><div class="pb">${['🥇', '🥈', '🥉'][i]}<br>${p.score}</div></div>`).join('')}</div>` : ''}${boardList(g.board, g.classBoard)}${host ? `<div class="row"><button class="btn" data-host="new">New game</button></div>` : ''}`; if (!S.endPlayed) { S.endPlayed = true; (A.playDone || A.playSong)() } return }
-  const q = g.q || { text: '', opts: [], kind: 'mc' }, kind = q.kind || 'mc', royale = g.mode === 'royale', iOut = royale && !host && S.meOut;
+  if (g.phase === 'end') { box.innerHTML = `<h1>Final results</h1>${g.mode === 'royale' && (g.survivors || []).length ? `<div class="qcard" style="text-align:center;font-size:1.3em">👑 <b>${g.survivors.length === 1 ? 'Winner' : 'Winners'}:</b> ${g.survivors.map(esc).join(', ')}</div>` : ''}${(g.board || []).length ? `<div class="podium">${g.board.slice(0, 3).map((p, i) => `<div class="pod p${i + 1}"><div class="pn">${SPKAVATAR.html(p.avatar, p.name, 36)} ${esc(p.name)}</div><div class="pb">${['🥇', '🥈', '🥉'][i]}<br>${p.score}</div></div>`).join('')}</div>` : ''}${boardList(g.board, g.classBoard)}${host ? `<div class="row"><button class="btn" data-host="new">New game</button></div>` : ''}`; if (!S.endPlayed) { S.endPlayed = true; (A.playDone || A.playSong)() } return }
+  const q = g.q || { text: '', opts: [], kind: 'mc' }, kind = q.kind || 'mc', royale = g.mode === 'royale', iOut = ['royale','lp','cards'].includes(g.mode) && !host && S.meOut;
   if (iOut && g.phase === 'reveal' && S.outShown !== true) { S.outShown = true; A.playFail && A.playFail() }
   if (g.phase === 'q' && S.fxQi !== g.qi) { S.fxQi = g.qi; A.playNewQ && A.playNewQ() }
   if (host && g.phase === 'reveal' && S.fxRev !== g.qi) { S.fxRev = g.qi; if (g.nOk && A.playPoints) A.playPoints() }
@@ -345,18 +479,21 @@ function renderGame(g, host) {
     const cls = g.phase === 'reveal' ? (k === g.correct ? 'win' : 'dim') : (mine === k ? 'win' : '');
     const col = kind === 'tf' ? (k ? '#e5383b' : '#1f6feb') : AC[k];
     const cnt = host && g.phase === 'reveal' && g.tally ? ` <span class="tcount">${g.tally[k] || 0}</span>` : '';
-    return host ? `<div class="tile ${cls}" style="background:${col}"><b>${kind === 'tf' ? (k ? '✗' : '✓') : SH[k]}</b>${esc(o)}${cnt}</div>` : `<button class="tile ${cls}" style="background:${col};text-align:left" data-ans="${k}" ${g.phase !== 'q' || mine != null || left <= 0 || iOut ? 'disabled' : ''}><b>${kind === 'tf' ? (k ? '✗' : '✓') : SH[k]}</b>${esc(o)}</button>`
+    return host ? `<div class="tile ${cls}" style="background:${col}"><b>${kind === 'tf' ? (k ? '✗' : '✓') : SH[k]}</b>${esc(o)}${cnt}</div>` : `<button class="tile ${cls}" style="background:${col};text-align:left" data-ans="${k}" ${g.phase !== 'q' || mine != null || left <= 0 || iOut || (g.mode==='cards'&&!S.myCard) ? 'disabled' : ''}><b>${kind === 'tf' ? (k ? '✗' : '✓') : SH[k]}</b>${esc(o)}</button>`
   }).join('');
   const typeBox = kind !== 'type' ? '' : host ? (g.phase === 'reveal' ? `<div class="tile win" style="background:#1f9d55">✓ ${esc((g.answers || []).join(' / '))}</div>` : `<p class="muted">Öğrenciler cevabı telefonlarına yazıyor…</p>`)
-    : g.phase === 'q' && mine == null && left > 0 && !iOut ? `<form id="typef" class="row"><input class="namein" id="typein" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer" style="font-size:22px"><button class="btn">Send</button></form>` : g.phase === 'reveal' ? `<div class="tile win" style="background:#1f9d55">✓ ${esc((g.answers || []).join(' / '))}</div>` : '';
-  const myOk = kind === 'type' ? (g.answers || []).some(x => normA(x) === normA(mine)) : mine === g.correct;
+    : g.phase === 'q' && mine == null && left > 0 && !iOut && (g.mode!=='cards'||S.myCard) ? `<form id="typef" class="row"><input class="namein" id="typein" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer" style="font-size:22px"><button class="btn">Send</button></form>` : g.phase === 'reveal' ? `<div class="tile win" style="background:#1f9d55">✓ ${esc((g.answers || []).join(' / '))}</div>` : '';
+  const myOk = kind === 'manual' ? !!S.myCorrect : kind === 'type' ? (g.answers || []).some(x => normA(x) === normA(mine)) : mine === g.correct;
+  const lpBar = ['lp','cards'].includes(g.mode) ? '<div class="qcard">❤️ LP · ' + (host ? (g.alive ?? '—') + ' alive' : (S.myLP ?? g.lpStart ?? 4000) + ' / ' + (g.lpStart ?? 4000)) + '</div>' : '';
   const royaleBar = !royale ? '' : `<div class="row" style="margin:6px 0"><span class="chip" style="background:#7b2d8e;color:#fff">👑 Battle royale · ${g.alive != null ? g.alive + ' alive' : 'everyone alive'}</span>${iOut ? '<span class="chip" style="background:#c62828;color:#fff">💀 Elendin, izlemeye devam et</span>' : ''}</div>`;
   const royaleRev = !royale || g.phase !== 'reveal' ? '' : `<div class="fb ${g.saved ? 'ok' : 'no'}">${g.saved ? '😅 Herkes yanıldı: bu turda kimse elenmedi!' : `💀 ${g.outNow || 0} kişi elendi. 👥 ${g.alive} kişi kaldı.`}</div>${(g.survivors || []).length ? `<p><b>${g.alive <= 1 ? '👑 Kazanan:' : 'Hâlâ oyunda:'}</b> ${g.survivors.map(esc).join(', ')}</p>` : ''}`;
-  box.innerHTML = `${royaleBar}<span class="chip">Question ${g.qi + 1} of ${g.total} · ${kind === 'tf' ? 'True or false' : kind === 'type' ? 'Type the answer' : 'Quiz'}</span><div class="qtext" style="font-size:clamp(22px,4vw,40px)">${qt}</div>
+  box.innerHTML = `${lpBar}${royaleBar}<span class="chip">Question ${g.qi + 1} of ${g.total} · ${kind === 'tf' ? 'True or false' : kind === 'type' ? 'Type the answer' : 'Quiz'}</span><div class="qtext" style="font-size:clamp(22px,4vw,40px)">${qt}</div>
    ${g.phase === 'q' ? `<div class="row"><span class="timer" data-ends="${g.endsAt}">${left}</span>${host ? `<span class="muted" id="acount"></span>` : mine != null ? '<b>Answer sent!</b>' : ''}</div>` : ''}
+   ${!host && g.mode==='cards' && g.phase==='q' && mine==null && !iOut ? '<div class="row">'+['attack','shield','heal'].map(c=>'<button class="btn '+(S.myCard===c?'':'alt')+'" data-live-card="'+c+'">'+c+'</button>').join('')+'</div>' : ''}
    <div class="tiles" style="margin-top:12px">${tiles}</div>${typeBox}
+   ${kind==='manual'&&!host&&g.phase==='q'&&mine==null&&!iOut ? '<button class="btn" data-spoken '+(g.mode==='cards'&&!S.myCard?'disabled':'')+'>Spoke / submit</button>' : ''}
    ${royaleRev}${g.phase === 'reveal' ? `${!host ? `<div class="fb ${myOk ? 'ok' : 'no'}">${myOk ? 'Correct!' : mine == null ? 'No answer.' : 'Not this time.'} ${esc(g.why || '')}</div>` : `<div class="fb ok">${g.nAns != null ? `<b>${g.nOk}/${g.nAns} correct.</b> ` : ''}${esc(g.why || '')}</div>`}<div class="sec board">${boardList(g.board, g.classBoard)}</div>` : ''}
-   ${host ? `<div class="row" style="margin-top:14px">${g.phase === 'q' ? `<button class="btn" data-host="reveal">Reveal answer</button>` : `<button class="btn" data-host="next">${g.qi + 1 < g.total && !(royale && g.last) ? 'Next question' : 'Final results'}</button>`}<button class="btn alt" data-host="end">End game</button></div>` : ''}`;
+   ${host ? `<div class="row" style="margin-top:14px">${g.phase === 'q' ? kind==='manual' ? '<button class="btn" data-host="review">Grade speaking</button>' : `<button class="btn" data-host="reveal">Reveal answer</button>` : `<button class="btn" data-host="next">${g.qi + 1 < g.total && !((royale || ['lp','cards'].includes(g.mode)) && g.last) ? 'Next question' : 'Final results'}</button>`}<button class="btn alt" data-host="end">End game</button></div>` : ''}`;
   if (!host) { const tf = el('typef'); if (tf) { el('typein').focus(); tf.onsubmit = e => { e.preventDefault(); const v = el('typein').value.trim(); if (v) S.sendAns && S.sendAns(v) } } }
   if (g.phase === 'reveal' && !host && S.notedQi !== g.qi) { S.notedQi = g.qi; if (myOk) (A.playPoints || A.playOk || A.playNotif)(); else if (A.playFail) A.playFail() }
 }
@@ -368,8 +505,11 @@ function bind(h) {
   const r = h.split('-')[0];
   document.querySelectorAll('#signout').forEach(b => b.onclick = () => { fb.signOut(fb.auth); location.hash = 'home' });
   if (!me || r === 'login') return bindLogin();
+  if (family && !isAdmin) return bindFamily();
   if (isAdmin && (r === 'class' || r === 'teacher')) return bindTeacher();
   if (!isAdmin && (!profile || !profile.approved)) return;
+  if (r === 'classstory') bindClassStory();
+  if (r === 'profile') bindProfile();
   if (r === 'class') bindClass();
   if (r === 'rank') bindRank();
   if (r === 'chat') bindChat();
@@ -498,28 +638,38 @@ function bindLive() {
   if (isAdmin) {
     const saved = store.get('hostgame', null); if (!S.game && saved) S.game = { ...saved, qi: undefined };
     const hf = el('hostf'); if (hf) { hf.onclick = e => { const b = e.target.closest('[data-all]'); if (!b) return; e.preventDefault(); const boxes = [...b.closest('details').querySelectorAll('input[type=checkbox]')]; const on = boxes.some(x => !x.checked); boxes.forEach(x => x.checked = on); b.closest('details').open = true };
-      hf.onsubmit = e => { e.preventDefault(); const pick = n => [...document.querySelectorAll(`[name=${n}]:checked`)].map(x => x.value); const classes = pick('hc'), srcs = pick('hsrc'), types = pick('hty'), lvs = pick('hlv'); if (!srcs.length) return notify('En az bir konu seç'); if (!types.length) return notify('En az bir soru tipi seç'); if (!lvs.length) return notify('En az bir seviye seç'); if (!classes.length) return notify('Pick at least one class'); const btn = hf.querySelector('button.btn:not([type=button])'), hm = el('hmsg'); if (btn) btn.disabled = true; if (hm) hm.textContent = 'Oyun kuruluyor…'; createGame(srcs, classes, +el('hn').value, +el('hs').value, types, lvs, (document.querySelector('[name=hmode]:checked') || {}).value).catch(err => { S.game = null; store.set('hostgame', null); notify('Oyun kurulamadı: ' + (err.code || err.message)); if (hm) hm.textContent = 'Hata: ' + (err.code || err.message) }).finally(() => { if (btn) btn.disabled = false }) } }
+      hf.onsubmit = e => { e.preventDefault(); const pick = n => [...document.querySelectorAll(`[name=${n}]:checked`)].map(x => x.value); const classes = pick('hc'), srcs = pick('hsrc'), types = pick('hty'), lvs = pick('hlv'); const mode=(document.querySelector('[name=hmode]:checked')||{}).value,cardKind=el('hcardkind').value; if (!srcs.length && mode!=='cards') return notify('En az bir konu seç'); if (!types.length) return notify('En az bir soru tipi seç'); if (!lvs.length) return notify('En az bir seviye seç'); if (!classes.length) return notify('Pick at least one class'); const btn = hf.querySelector('button.btn:not([type=button])'), hm = el('hmsg'); if (btn) btn.disabled = true; if (hm) hm.textContent = 'Oyun kuruluyor…'; createGame(srcs, classes, +el('hn').value, +el('hs').value, types, lvs, mode, +el('hlp').value, cardKind).catch(err => { S.game = null; store.set('hostgame', null); notify('Oyun kurulamadı: ' + (err.code || err.message)); if (hm) hm.textContent = 'Hata: ' + (err.code || err.message) }).finally(() => { if (btn) btn.disabled = false }) } }
     if (!S.game) return;
     const ref = fb.doc(fb.db, 'games', S.game.pin);
-    unsub.push(fb.onSnapshot(ref, s => { const g = s.data(); if (!g) return; S.game.qi = g.qi; renderGame(g, true) }));
-    unsub.push(fb.onSnapshot(fb.collection(ref, 'players'), s => { const pc = el('pcount'); if (pc) pc.textContent = s.size + ' players'; const pl = el('plist'); if (pl) { const by = {}; s.forEach(d => { const p = d.data(); (by[p.cls] = by[p.cls] || []).push(p.name) }); pl.textContent = Object.entries(by).map(([k, v]) => clsName(k) + ': ' + v.join(', ')).join(' · ') } }));
+    unsub.push(fb.onSnapshot(ref, s => { const g = s.data(); if (!g) return; S.game.qi = g.qi; S.game.alive=g.alive; renderGame(g, true) }));
+    unsub.push(fb.onSnapshot(fb.collection(ref, 'players'), s => { const pc = el('pcount'); if (pc) pc.textContent = s.size + ' players'; const pl = el('plist'); if (pl) { const by = {}; s.forEach(d => { const p = d.data(); (by[p.cls] = by[p.cls] || []).push(SPKAVATAR.html(p.avatar, p.name, 26) + ' ' + esc(p.name)) }); pl.innerHTML = Object.entries(by).map(([k, v]) => esc(clsName(k)) + ': ' + v.join(' · ')).join('<br>') } }));
     unsub.push(fb.onSnapshot(fb.collection(ref, 'answers'), s => { const a = el('acount'); if (a) a.textContent = s.docs.filter(d => d.data().qi === S.game.qi).length + ' answers' }));
-    const box = el('host'); box.onclick = async e => { const b = e.target.closest('[data-host]'); if (!b) return; b.disabled = true; const k = b.dataset.host; if (k === 'new') { S.game = null; S.endPlayed = false; A.route(); return } try { await hostStep(k) } catch (err) { notify('Error: ' + (err.code || err.message)) } b.disabled = false };
+    const box = el('host'); box.onclick = async e => {
+      if(e.target.closest('[data-grade-submit]')) { S.grades={};box.querySelectorAll('[data-grade-uid]').forEach(x=>S.grades[x.dataset.gradeUid]=x.checked);try{await hostStep('reveal');}catch(err){notify(err.message);}return; }
+      const b = e.target.closest('[data-host]'); if (!b) return; b.disabled = true; const k = b.dataset.host;
+      if(k==='review') { try{const snap=await fb.getDocs(fb.query(fb.collection(fb.doc(fb.db,'games',S.game.pin),'answers'),fb.where('qi','==',S.game.qi)));
+        const players=await fb.getDocs(fb.collection(fb.doc(fb.db,'games',S.game.pin),'players'));const names={};players.forEach(d=>names[d.id]=d.data().name);
+        const panel=document.createElement('div');panel.className='qcard';panel.innerHTML='<h2>Mark correct speaking responses</h2>'+snap.docs.map(d=>{const uid=d.data().uid;return '<label><input type="checkbox" data-grade-uid="'+esc(uid)+'"> '+esc(names[uid]||uid)+'</label>';}).join(' ')+'<button class="btn" data-grade-submit>Reveal results</button>';box.prepend(panel);
+      }catch(err){notify(err.message);}b.disabled=false;return; }
+      if (k === 'new') { S.game = null; S.endPlayed = false; A.route(); return } try { await hostStep(k) } catch (err) { notify('Error: ' + (err.code || err.message)) } b.disabled = false };
     return;
   }
   const pf = el('pinf'); if (pf) pf.onsubmit = async e => { e.preventDefault(); const pin = el('pinin').value.trim(); const m = el('pmsg');
     try { const g = await fb.getDoc(fb.doc(fb.db, 'games', pin)); if (!g.exists() || g.data().phase === 'end') return m.textContent = 'PIN bulunamadı.'; if (!g.data().classes.includes(profile.cls)) return m.textContent = 'Bu oyun senin sınıfın için değil.';
-      if (g.data().mode === 'royale') { const ex = await fb.getDoc(fb.doc(fb.db, 'games', pin, 'players', me.uid)); if (!ex.exists()) { if (g.data().phase !== 'lobby') return m.textContent = 'Battle royale başladı, artık katılamazsın.'; const ps = await fb.getDocs(fb.collection(fb.db, 'games', pin, 'players')); if (ps.size >= 50) return m.textContent = 'Oyun dolu (en fazla 50 kişi).' } }
+      if (['royale','lp','cards'].includes(g.data().mode)) { const ex = await fb.getDoc(fb.doc(fb.db, 'games', pin, 'players', me.uid)); if (!ex.exists()) { if (g.data().phase !== 'lobby') return m.textContent = 'Oyun başladı, artık katılamazsın.'; const ps = await fb.getDocs(fb.collection(fb.db, 'games', pin, 'players')); if (ps.size >= 50) return m.textContent = 'Oyun dolu (en fazla 50 kişi).' } }
       const mineP = await fb.getDoc(fb.doc(fb.db, 'games', pin, 'players', me.uid));
-      if (!mineP.exists()) await fb.setDoc(fb.doc(fb.db, 'games', pin, 'players', me.uid), { name: profile.name, cls: profile.cls, score: 0 }); S.pin = pin; S.endPlayed = false; A.route() } catch (err) { m.textContent = 'Katılamadın: ' + (err.code || err.message) } };
+      if (!mineP.exists()) await fb.setDoc(fb.doc(fb.db, 'games', pin, 'players', me.uid), { name: profile.name, cls: profile.cls, score: 0, avatar: SPKAVATAR.valid(profile.avatar) ? profile.avatar : '' }); S.pin = pin; S.endPlayed = false; A.route() } catch (err) { m.textContent = 'Katılamadın: ' + (err.code || err.message) } };
   if (!S.pin) return;
   const ref = fb.doc(fb.db, 'games', S.pin);
   S.meOut = false; S.outShown = false;
-  unsub.push(fb.onSnapshot(fb.doc(ref, 'players', me.uid), s => { const p = s.data(); S.meOut = !!(p && p.out); if (S.cur) renderGame(S.cur, false) }));
-  unsub.push(fb.onSnapshot(ref, s => { const g = s.data(); if (!g) return; if (g.phase === 'q' && (!S.myAns || S.myAns.qi !== g.qi)) S.myAns = { qi: g.qi, a: null }; renderGame(g, false); S.cur = g }));
-  S.sendAns = async a => { if (!S.cur || S.cur.phase !== 'q' || (S.cur.mode === 'royale' && S.meOut) || (S.myAns && S.myAns.qi === S.cur.qi && S.myAns.a != null)) return; S.myAns = { qi: S.cur.qi, a }; renderGame(S.cur, false);
-    try { await fb.setDoc(fb.doc(ref, 'answers', me.uid + '_' + S.cur.qi), { uid: me.uid, qi: S.cur.qi, a, left: Math.max(0, (S.cur.endsAt - Date.now()) / 1000) }) } catch (err) { notify('Answer not sent') } };
-  el('play').onclick = e => { const b = e.target.closest('[data-ans]'); if (!b) return; S.sendAns(+b.dataset.ans) };
+  unsub.push(fb.onSnapshot(fb.doc(ref, 'players', me.uid), s => { const p = s.data(); S.meOut = !!(p && p.out); S.myLP = p?.lp; S.myCorrect=p?.lastCorrect; if (S.cur) renderGame(S.cur, false) }));
+  unsub.push(fb.onSnapshot(ref, s => { const g = s.data(); if (!g) return; if (g.phase === 'q' && (!S.myAns || S.myAns.qi !== g.qi)) { S.myAns = { qi: g.qi, a: null }; S.myCard=null; } renderGame(g, false); S.cur = g }));
+  S.sendAns = async a => { if(S.cur?.mode==='cards'&&!S.myCard)return; if (!S.cur || S.cur.phase !== 'q' || (['royale','lp','cards'].includes(S.cur.mode) && S.meOut) || (S.myAns && S.myAns.qi === S.cur.qi && S.myAns.a != null)) return; S.myAns = { qi: S.cur.qi, a }; renderGame(S.cur, false);
+    try { await fb.setDoc(fb.doc(ref, 'answers', me.uid + '_' + S.cur.qi), { uid: me.uid, qi: S.cur.qi, a, card:S.myCard||'', left: Math.max(0, (S.cur.endsAt - Date.now()) / 1000) }) } catch (err) { notify('Answer not sent') } };
+  el('play').onclick = e => {
+    const card=e.target.closest('[data-live-card]');if(card){S.myCard=card.dataset.liveCard;renderGame(S.cur,false);return;}
+    if(e.target.closest('[data-spoken]')){S.sendAns('spoken');return;}
+    const b = e.target.closest('[data-ans]'); if (!b) return; S.sendAns(+b.dataset.ans) };
 }
 
 

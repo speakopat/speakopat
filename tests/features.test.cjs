@@ -24,19 +24,15 @@ for(const lang of ['en','it'])test(lang+' grammar, speaking and trivia banks',()
   assert.equal(bank.length,400,k);
   assert.equal(new Set(bank.map(q=>exp.norm(q.q))).size,400,k);
  }
- const categories=new Map();
- for(const q of f.SPK.fun.trivia){
-  if(!categories.has(q[0]))categories.set(q[0],[]);
-  categories.get(q[0]).push(q);
+ const bank=f.triviaBank;
+ assert.equal(bank.added,400);
+ assert.ok(bank.groups.find(g=>g.id==='common').indexes.length>=400);
+ for(const id of ['games','films','series','sports','football','literature','teen','anime','fashion']){
+  const g=bank.groups.find(x=>x.id===id);assert.ok(g&&g.indexes.length>0,id);
+  for(const i of g.indexes){const q=bank.rows[i];assert.equal(new Set([q[3],...q[4]]).size,4,id);assert.ok(!q[2].startsWith('['),id);}
  }
- const generatedPrefix=lang==='it'?'Quale serie di risposte corrisponde alle domande?':'Which set of answers matches these questions?';
- for(const [k,rows] of categories){
-  const newRows=rows.filter(q=>q[2].startsWith(generatedPrefix));
-  assert.equal(newRows.length,400,k);
-  assert.equal(new Set(newRows.map(q=>exp.norm(q[2]))).size,400,k);
-  for(const q of newRows)assert.equal(new Set([q[3],...q[4]]).size,4,k);
- }
- for(const k of lang==='it'?['Calcio','Cinema','Serie TV','Videogiochi','Sport','Letteratura','Trivia per ragazzi']:['Football','Films','TV series','Video games','Sports','Literature','Teen trivia'])assert.ok(categories.has(k),k);
+ for(const g of bank.groups)assert.equal(new Set(g.indexes.map(i=>exp.norm(bank.rows[i][2]))).size,g.indexes.length,g.id);
+ if(lang==='en')for(const id of ['games','films','series','sports','football','literature','teen'])assert.equal(bank.groups.find(g=>g.id===id).indexes.length,400,id);
  const base=f.S[0],used=new Set(),one=exp.similar(base,lang,used,5),two=exp.similar(base,lang,used,5);
  assert.equal(one.length,5);assert.equal(two.length,5);assert.equal(new Set([...one,...two]).size,10);
 });
@@ -120,7 +116,9 @@ test('multiple topic selection mixes only checked topics and persists',()=>{
  const change=listeners.change.find(x=>x.name==='change');
  const click=listeners.click.find(x=>x.name==='multiClick');
  const submit=listeners.submit.find(x=>x.name==='multiSubmit');
- assert.match(f.practiceMenu(),/Practice multiple topics/);
+ const menu=f.practiceMenu();assert.match(menu,/Practice multiple topics/);
+ assert.ok(menu.indexOf('id="multi-practice"')>menu.indexOf('Bir ünite ya da konu seç.'));
+ assert.ok(menu.indexOf('id="multi-practice"')<menu.indexOf('Endless practice'));
  for(const key of keys.slice(0,2))change({target:{dataset:{mpTopic:key},checked:true}});
  change({target:{id:'mp-count',value:'20',dataset:{}}});
  assert.equal(document.getElementById('mp-start').disabled,false);

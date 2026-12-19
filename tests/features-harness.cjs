@@ -5,15 +5,15 @@ function boot(lang){
  function element(id=''){return {id,innerHTML:'',textContent:'',value:'60',style:{},dataset:{},classList:{add(){},remove(){},toggle(){}},querySelectorAll(){return []},querySelector(){return null},setAttribute(){},addEventListener(){},appendChild(){},insertAdjacentHTML(){},remove(){},focus(){},contains(){return true}}}
  const document={createTreeWalker(){return {nextNode(){return null}}},body:element(),head:element(),documentElement:element(),getElementById(id){if(!elements.has(id))elements.set(id,element(id));return elements.get(id)},createElement(){return element()},querySelector(){return element()},querySelectorAll(){return []},addEventListener(k,f){(listeners[k]||=[]).push(f)}};
  const ctx={document,console,location:{hash:''},navigator:{},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},SPKLANG:lang,NodeFilter:{SHOW_TEXT:4},MutationObserver:class {observe(){} disconnect(){}},
- setTimeout:()=>0,clearTimeout(){},setInterval:()=>1,clearInterval(){},addEventListener(){},scrollTo(){},Date,Math:Object.create(Math)};
+ cancelAnimationFrame(){},requestAnimationFrame:()=>0,setTimeout:()=>0,clearTimeout(){},setInterval:()=>1,clearInterval(){},addEventListener(){},scrollTo(){},Date,Math:Object.create(Math)};
  ctx.window=ctx;vm.createContext(ctx);
  const run=(file)=>vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx,{filename:file});
  run(lang==='it'?'data-it.js':'data.js');if(lang!=='it')run('packs.js');
- for(const f of ['trivia-facts.js','trivia-extra.js','italian-grammar.js','question-expansion.js','tournament-core.js','speaking-games.js','multi-practice.js','multi-practice-ui.js','speaking-catalog.js'])run(f);
+ for(const f of ['trivia-open.js','trivia-extra-open.js','football-content.js','trivia-facts.js','trivia-extra.js','trivia-content.js','italian-grammar.js','question-expansion.js','tournament-core.js','roster-builder.js','speaking-games.js','multi-practice.js','multi-practice-ui.js','speaking-catalog.js','avatars.js','classopat-core.js','classopat-ui.js','drama-originals.js','game-studio.js','game-studio-ui.js'])run(f);
  let app=fs.readFileSync(path.join(root,'app.js'),'utf8');
  const end=app.indexOf('Object.assign(window.SPKAPP,{addXP,route');
  if(end<0)throw Error('Missing app test boundary');
- app=app.slice(0,end)+'globalThis.__features={U,LU,S,W,SPK,GEN,topicById,topic,startQuiz,showSpeak,speakView,practiceMenu,spCatalog,getQuiz:()=>Q,route,SP,DU,SPKEXP,TRN,tBuild,tAdvance,tDone};\n}';
+ app=app.slice(0,end)+'globalThis.__features={U,LU,S,W,SPK,GEN,topicById,topic,startQuiz,showSpeak,speakView,practiceMenu,spCatalog,getQuiz:()=>Q,route,SP,DU,SPKEXP,triviaBank,studio,TRN,tBuild,tAdvance,tDone};\n}';
  vm.runInContext(app,ctx,{filename:'app.js'});
  return {ctx,features:ctx.__features,document,listeners};
 }

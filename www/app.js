@@ -776,16 +776,22 @@ function funView(){const p=funPool();if(FQ.i==null||!p.some(x=>x.i===FQ.i))FQ.i=
 
 /* ---------- Trivia talk ---------- */
 let TV={cat:'all',lv:'all',i:null,ans:null};
-const tvPool=()=>FN.trivia.map((t,i)=>({t,i})).filter(x=>(TV.cat==='all'||x.t[0]===TV.cat)&&lvOK(x.t[1],TV.lv));
-function triviaView(){const p=tvPool();if(TV.i==null||!p.some(x=>x.i===TV.i)){TV.i=p.length?pick(p).i:null;TV.ans=null;TV.opts=null}
+const tvPool=()=>{const group=triviaBank.groups.find(g=>g.id===TV.cat);return (group?group.indexes:[]).map(i=>({t:FN.trivia[i],i})).filter(x=>lvOK(x.t[1],TV.lv));};
+function triviaView(){
+ const id=location.hash.startsWith('#trivia-')?location.hash.slice(8):null;
+ const group=triviaBank.groups.find(g=>g.id===id);
+ if(!group)return modeBar('trivia')+'<h1>🧠 Trivia</h1><p class="muted">Choose Common Trivia or a separate topic.</p><div class="grid">'+
+  triviaBank.groups.map(g=>'<a class="card unit" href="#trivia-'+g.id+'"><h2>'+esc(g.title)+'</h2><p>'+g.indexes.length+' questions</p></a>').join('')+'</div>';
+ if(TV.cat!==group.id){TV.cat=group.id;TV.i=null;TV.ans=null;TV.opts=null;}
+ const p=tvPool();if(TV.i==null||!p.some(x=>x.i===TV.i)){TV.i=p.length?pick(p).i:null;TV.ans=null;TV.opts=null;}
  const t=TV.i!=null?FN.trivia[TV.i]:null;if(t&&!TV.opts)TV.opts=shuffle([t[3],...t[4]]);
- const cats=[...new Set(FN.trivia.map(x=>x[0]))];
- return `${modeBar('trivia')}<h1>🧠 Trivia talk</h1><p class="muted">Genel kültür sorusu: önce tahmin et ve nedenini İngilizce söyle ("I think it's… because…"), sonra cevabı gör ve konuşma sorusunu cevapla.</p>
- <div class="row" style="margin-bottom:12px"><label for="tvcat"><b>Category</b></label><select id="tvcat"><option value="all">All (${FN.trivia.length})</option>${cats.map(c=>`<option value="${esc(c)}" ${TV.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>${lvSel('tvlv',TV.lv,'Max level')}<a class="btn sm alt" href="#q-trivia">Trivia quiz (10)</a></div>
- ${t?`<div class="prompt"><span class="chip" style="background:#1f6f8b;color:#fff">${esc(t[0])}</span> ${lvB(t[1])}<div class="big">${esc(t[2])}</div>
- <div class="opts">${TV.opts.map((o,k)=>`<button class="opt ${TV.ans!=null?(o===t[3]?'ok':k===TV.ans?'no':''):''}" data-fx="tvans" data-k="${k}" ${TV.ans!=null?'disabled':''}>${esc(o)}</button>`).join('')}</div>
- ${TV.ans!=null?`<div class="qcard" style="margin-top:10px"><b>${TV.opts[TV.ans]===t[3]?'✅ Correct!':'❌ The answer is:'}</b> ${esc(t[3])}<h3 style="margin:.6em 0 .2em">🗣 Talk more</h3><div class="big" style="font-size:1.2em">${esc(t[5])}</div>${timerRow(60,sayBtn(t[5]))}</div>`:''}
- <div class="row" style="margin-top:10px"><button class="btn" data-fx="tvnext">Next question</button>${TV.ans!=null?'<button class="btn sm" data-fx="done" data-k="trivia">I talked about it (+5 XP)</button>':''}</div></div>`:'<p>No questions for this choice.</p>'}`}
+ return modeBar('trivia')+'<a class="crumb" href="#trivia">‹ Trivia categories</a><h1>'+esc(group.title)+'</h1>'+
+ '<div class="row sec">'+lvSel('tvlv',TV.lv,'Max level')+' <a class="btn sm alt" href="#q-trivia:'+group.id+'">Trivia quiz (10)</a></div>'+
+ (t?'<div class="prompt">'+lvB(t[1])+'<div class="big">'+esc(t[2])+'</div><div class="opts">'+TV.opts.map((o,k)=>
+ '<button class="opt '+(TV.ans!=null?(o===t[3]?'ok':k===TV.ans?'no':''):'')+'" data-fx="tvans" data-k="'+k+'" '+(TV.ans!=null?'disabled':'')+'>'+esc(o)+'</button>').join('')+'</div>'+
+ (TV.ans!=null?'<div class="qcard sec"><b>'+ (TV.opts[TV.ans]===t[3]?'Correct!':'The answer is:')+' '+esc(t[3])+'</b><h3>Talk more</h3><p>'+esc(t[5]||'Explain your answer to a partner.')+'</p>'+timerRow(60,'')+'</div>':'')+
+ '<div class="row sec"><button class="btn" data-fx="tvnext">Next question</button>'+(TV.ans!=null?'<button class="btn sm" data-fx="done" data-k="trivia">I talked about it (+5 XP)</button>':'')+'</div></div>':'<p>No questions for this level.</p>');
+}
 
 /* ---------- English facts ---------- */
 function factsView(){return `<a class="crumb" href="#learn">‹ Learn</a><h1>💡 Amazing facts about English</h1><p class="muted">İngilizce hakkında ilginç bilgiler. Oku, dinle, sonra quiz ile kendini dene.</p>
@@ -830,7 +836,7 @@ const _unit=unit;unit=function(id){let h=_unit(id);const u=LU.find(x=>x.id===id)
 /* ---------- quizzes ---------- */
 const _sq2=startQuiz;startQuiz=function(key){let pool=null,title='';
  if(key==='facts'||key==='facts-all'){const f=key==='facts'?shuffle(FN.facts).slice(0,10):shuffle(FN.facts);pool=f.map(x=>{const o=shuffle([x[2],...x[3]]);return ['mc',x[1],o,o.indexOf(x[2]),x[0]]});title='Amazing facts about English'}
- else if(key==='trivia'){pool=shuffle(FN.trivia).slice(0,10).map(t=>{const o=shuffle([t[3],...t[4]]);return ['mc',`[${t[0]}] ${t[2]}`,o,o.indexOf(t[3]),'Talk more: '+t[5]]});title='Trivia quiz'}
+ else if(key==='trivia'||key.startsWith('trivia:')){const id=key.includes(':')?key.slice(7):'common',g=triviaBank.groups.find(x=>x.id===id)||triviaBank.groups[0];pool=shuffle(g.indexes).slice(0,10).map(i=>{const t=FN.trivia[i],o=shuffle([t[3],...t[4]]);return ['mc',t[2],o,o.indexOf(t[3]),'Talk more: '+(t[5]||'Explain your answer.')]});title=g.title+' quiz'}
  else if(key.startsWith('idm-')){const [,t,m]=key.split('-');pool=idmQ(t,m).slice(0,12);title={tr:'Turkish → English',en:'English → Turkish',lit:'Literal translation game',sit:'What do you say?',gap:'Complete the expression'}[m]+(t!=='all'?' · '+ITY[t].split(' (')[0]:'')}
  else if(key==='lhmix'){pool=shuffle(LIT.filter(u=>/^lh/.test(u.id)).flatMap(u=>u.topics.flatMap(t=>t.q.map(q=>({q,tid:t.id}))))).slice(0,15);title='History of English Literature: mixed quiz';Q={key,title,pool:applyMode(pool),i:0,res:[],answered:false};return quizView()}
  else if(key==='elmix'||key==='tlmix'){pool=shuffle((key==='elmix'?ELU:tlU()).flatMap(u=>u.topics.flatMap(t=>t.q.map(q=>({q,tid:t.id}))))).slice(0,15);title=key==='elmix'?'English Literature: mixed quiz':(tlTr()?'Türk Edebiyatı: karışık quiz':'Turkish Literature: mixed quiz');Q={key,title,pool:applyMode(pool),i:0,res:[],answered:false};return quizView()}
@@ -840,7 +846,7 @@ const _pm=practiceMenu;practiceMenu=function(){return _pm()+`<div class="sec"><h
 
 /* ---------- routing & events ---------- */
 const _rt2=route;route=function(){const h=(location.hash||'').slice(1);let html=null,tab='learn';
- if(h==='chaos'){html=chaosView();tab='speak'}else if(h==='funq'){html=funView();tab='speak'}else if(h==='trivia'){html=triviaView();tab='speak'}
+ if(h==='chaos'){html=chaosView();tab='speak'}else if(h==='funq'){html=funView();tab='speak'}else if(h==='trivia'||h.startsWith('trivia-')){html=triviaView();tab='speak'}
  else if(h==='facts')html=factsView();else if(h==='idioms')html=idiomsView();else if(h==='lit')html=litView();else if(h==='englit')html=courseView('el');else if(h==='turklit')html=courseView('tl');else if(h==='turklit-tr'||h==='turklit-en'){store.set('tllang',h.slice(8));location.replace('#turklit');return}
  if(html===null){const r=_rt2.apply(this,arguments);if(h==='learn'){const row=app.querySelector('a[href="#sounds"]');if(row&&!app.querySelector('a[href="#lit"]'))row.insertAdjacentHTML('afterend','<a class="btn alt" href="#lit">📚 Literature</a>'+(ELU.length?'<a class="btn alt" href="#englit">🎓 English Literature</a>':'')+(TLA.length?'<a class="btn alt" href="#turklit">🇹🇷 Turkish Literature</a>':'')+'<a class="btn alt" href="#idioms">🇹🇷↔🇬🇧 Idioms & expressions</a><a class="btn alt" href="#facts">💡 Facts about English</a>')}return r}
  stopTimer();app.innerHTML=html;document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));window.scrollTo(0,0);bind();pill()};
@@ -1483,7 +1489,7 @@ const _tpX=topic;topic=function(id){let h=_tpX.apply(this,arguments);const [u,t]
 /* GRAMX END */
 /* ROLEX START */
 /* ROLEX: Speak → Role-play (real-life dialogues), Drama scenes, Learn → Reading. Data: SPK.roles, SPK.drama, SPK.reading. */
-(function(){const RL=SPK.roles||[],DR=SPK.drama||[],RD=SPK.reading||[];if(!RL.length&&!DR.length&&!RD.length)return;
+(function(){const RL=SPK.roles||[],DR=[...(SPK.drama||[]),...SPKDRAMASTUDIO.create()],RD=SPK.reading||[];if(!RL.length&&!DR.length&&!RD.length)return;
 const rp=a=>a[Math.floor(Math.random()*a.length)];
 const LVO=l=>LVS.indexOf(l);
 const RS=store.get('rolest',{cat:'all',lv:'all',dcat:'all',rlv:'all'});const rsave=()=>store.set('rolest',RS);
@@ -1526,17 +1532,20 @@ function roleView(id){const r=RL.find(x=>x.id===id);if(!r)return rolesView();if(
 const DP=[...new Set(DR.map(d=>d.play))];
 let DS=null; // {id, me, hide}
 function dramaView(){const L=DR.filter(d=>RS.dcat==='all'||d.kind===RS.dcat);const byPlay={};L.forEach(d=>(byPlay[d.play]=byPlay[d.play]||[]).push(d));
- return `${modeBar('drama')}<h1>🎬 Drama scenes</h1><p class="muted">Ünlü oyunlardan sahneler: rolünü seç, kendi repliklerini oku, diğer rolleri uygulama seslendirsin. Telaffuz ve vurgu ipuçları, kelimeler ve tartışma soruları var. Shakespeare ve eski oyunlar orijinal dilinde (yanında modern İngilizcesi); Yunan ve çeviri oyunlar sade İngilizceye uyarlandı. ${DR.length} sahne, ${DP.length} oyun.</p>
- <div class="row" style="margin-bottom:12px"><label><b>Type</b> ${sel('dcat',RS.dcat,[['all','All'],['tragedy','Tragedy'],['comedy','Comedy'],['other','History, problem plays & more']])}</label><button class="btn" data-rx="drand">🎲 Random scene</button></div>
+ return `${modeBar('drama')}<h1>🎬 Drama scenes</h1><p class="muted">Klasik oyunlardan ve özgün stüdyo metinlerinden sahneler: rolünü seç, kendi repliklerini oku, diğer rolleri uygulama seslendirsin. Telaffuz ve vurgu ipuçları, kelimeler ve tartışma soruları var. Shakespeare ve eski oyunlar orijinal dilinde (yanında modern İngilizcesi); Yunan ve çeviri oyunlar sade İngilizceye uyarlandı. ${DR.length} sahne, ${DP.length} oyun.</p>
+ <div class="row" style="margin-bottom:12px"><label><b>Type</b> ${sel('dcat',RS.dcat,[['all','All'],['tragedy','Tragedy'],['comedy','Comedy'],['other','History, problem plays & more'],...SPKDRAMASTUDIO.genres])}</label><button class="btn" data-rx="drand">🎲 Random scene</button></div>
  ${Object.keys(byPlay).map(p=>{const xs=byPlay[p];const d0=xs[0];return `<div class="sec"><h3 style="margin-bottom:4px">${esc(p)} <span class="muted" style="font-weight:400">· ${esc(d0.author)}, ${esc(d0.year)}</span></h3><div class="row">${xs.map(d=>`<a class="btn sm alt" href="#scene-${d.id}">${esc(d.scene)} ${lvB(d.lv)}</a>`).join('')}</div></div>`}).join('')}`}
 function sceneView(id){const d=DR.find(x=>x.id===id);if(!d)return dramaView();if(!DS||DS.id!==id)DS={id,me:null,hide:false};
  const chars=[...new Set(d.lines.map(l=>l[0]).filter(c=>c!=='—'))];
  const lines=d.lines.map(([c,t,g])=>{const mine=c===DS.me;const col=c==='—'?'#888':['#1f6feb','#e5383b','#1f9d55','#c98a00','#7b2d8e'][chars.indexOf(c)%5];const shown=mine&&DS.hide?esc(t.split(' ').slice(0,2).join(' '))+' …':esc(t);
   return `<div class="dline ${mine?'mine':''}" style="border-left:5px solid ${col}">${c==='—'?`<i class="muted">${esc(t)}</i>`:`<b style="color:${col}">${esc(c)}:</b> ${mine?'':sayBtn(t)} <span style="white-space:pre-line">${shown}</span>${g?`<div class="muted" style="font-size:.9em">↳ ${esc(g)}</div>`:''}`}</div>`}).join('');
- return `<a class="crumb" href="#drama">‹ Drama scenes</a><h1>${esc(d.play)}: ${esc(d.scene)} ${lvB(d.lv)}</h1><p class="muted">${esc(d.author)}, ${esc(d.year)} · ${d.adapted?'Adapted into simple modern English':'Original text, with modern English help (↳)'}</p>
+ return `<a class="crumb" href="#drama">‹ Drama scenes</a><h1>${esc(d.play)}: ${esc(d.scene)} ${lvB(d.lv)}</h1><p class="muted">${esc(d.author)}, ${esc(d.year)} · ${d.original?'Original Speakopat Studio scene':d.adapted?'Adapted into simple modern English':'Original text, with modern English help (↳)'}</p>
  <div class="card"><b>The situation:</b> ${esc(d.ctx)}<br><span class="muted">${esc(d.tr||'')}</span></div>
  <div class="row sec"><b>Choose your role:</b>${chars.map(c=>`<button class="btn sm ${DS.me===c?'':'alt'}" data-dme="${esc(c)}">${esc(c)}</button>`).join('')}${DS.me?`<button class="btn sm alt" data-rx="dhide">${DS.hide?'Show my lines':'🙈 Hide my lines (rehearse)'}</button>`:''}<button class="btn sm" data-rx="dplay">▶ Listen to the scene</button><button class="btn sm alt" data-rx="dstop">■ Stop</button></div>
  <div class="sec dlg">${lines}</div>
+   <details class="sec card"><summary><b>Original rehearsal continuation</b></summary><p class="muted">Speakopat Studio improvisation practice. These lines are additional practice material.</p>
+   <div class="dlg">${SPKDRAMASTUDIO.continuation(d).map(([c,t])=>'<div class="dline"><b>'+esc(c)+':</b> '+sayBtn(t)+' '+esc(t)+'</div>').join('')}</div></details>
+   <div class="row sec">${DR.filter(x=>x.play===d.play&&x.id!==d.id).map(x=>'<a class="btn sm alt" href="#scene-'+esc(x.id)+'">'+esc(x.scene)+'</a>').join('')}</div>
  ${d.words&&d.words.length?`<div class="sec card"><h3 style="margin-top:0">📖 Words</h3><ul class="ex">${d.words.map(([w,m])=>`<li>${sayBtn(w)}<span><b>${esc(w)}</b> = ${esc(m)}</span></li>`).join('')}</ul></div>`:''}
  ${d.tips&&d.tips.length?`<div class="sec card"><h3 style="margin-top:0">🗣 Pronunciation & acting tips</h3><ul>${d.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:''}
  ${d.qs&&d.qs.length?`<div class="sec card"><h3 style="margin-top:0">💬 Talk about it</h3><ul class="ex">${d.qs.map(q=>`<li>${sayBtn(q)}<span>${esc(q)}</span></li>`).join('')}</ul></div>`:''}
@@ -1667,7 +1676,8 @@ GEN.forTopic=tid=>{const pair=topicById(tid);return pair[1]?genFor(pair[1].title
 const featureFacts={};
 for(const source of [SPKTRIVIAFACTS,SPKTRIVIAEXTRA])for(const [key,rows] of Object.entries(source))
  (featureFacts[key] ||= []).push(...rows);
-SPKEXP.expandTrivia(SPK,featureLang,featureFacts);
+const triviaBank=SPKTRIVIABANK.create(SPK.fun.trivia,featureFacts,featureLang,window.SPKOPEN||{},window.SPKOPENQA||{});
+SPK.fun.trivia=triviaBank.rows;
 SPKEXP.expandOther(SPK,featureLang);
 const spCatalog=SPKCATALOG.create(S,SPKEXP,featureLang);
 let spLast=null,similarUsed=new Set();
@@ -1751,10 +1761,13 @@ practiceMenu=function(){
  let html=featurePractice.apply(this,arguments);
  for(const u of U)for(const t of u.topics)if(!t.test)
   html=html.split('href="#q-'+t.id+'"').join('href="#q-bank:'+t.id+'"');
- return html.replace('</p>','</p>'+multiPractice.render());
+ const anchor='<p class="muted">Bir ünite ya da konu seç. Her soruda neden doğru olduğunu Türkçe açıklıyoruz.</p>';
+ return html.replace(anchor,anchor+multiPractice.render());
 };
+const classopat=SPKCLASSOPATUI.create({app,esc,store,route:()=>route(),C:SPKCLASSOPATCORE});
+const studio=SPKSTUDIOUI.create({app,esc,store,route:()=>route(),units:U.concat(LU),speaking:S,fun:SPK.fun,engine:SPKSTUDIO,shuffle});
 const featurePlay=playHub;
-playHub=function(){return '<div class="card sec"><h2>'+(GIT?'Giochi orali':'Speaking games')+'</h2><p>'+(GIT?'Duello, torneo, squadre e Taboo':'Duel, tournament, team battle and Taboo')+'</p><a class="btn" href="#speaking-games">'+(GIT?'Apri giochi orali':'Open speaking games')+'</a></div>'+featurePlay.apply(this,arguments)};
+playHub=function(){return '<div class="card sec"><h2>Classopat</h2><p>Sınıf yönetimi ve akıllı tahta araçları</p><a class="btn" href="#classopat">Classopat aç</a></div>'+'<div class="card sec"><h2>Game Studio</h2><p>LP Duel, card battles and traditional games</p><a class="btn" href="#game-studio">Open Game Studio</a></div>'+'<div class="card sec"><h2>'+(GIT?'Giochi orali':'Speaking games')+'</h2><p>'+(GIT?'Duello, torneo, squadre e Taboo':'Duel, tournament, team battle and Taboo')+'</p><a class="btn" href="#speaking-games">'+(GIT?'Apri giochi orali':'Open speaking games')+'</a></div>'+featurePlay.apply(this,arguments)};
 let browseSpeakingId=null,browseSpeakingPage=0;
 function speakingBrowser(){
  const groups=spCatalog.list(SP.u,SP.lv);
@@ -1798,6 +1811,8 @@ const featureRoute=route;
 route=function(){
  const h=location.hash;
  dStop();
+ if(classopat.route())return;
+ if(studio.route())return;
  if(classroom.route())return;
  if(h==='#tourney'&&TRN.R){tAdvance();if(TRN.cur&&DU.tm&&DU.phase==='end'){tDone()}tSave()}
  const result=featureRoute.apply(this,arguments);

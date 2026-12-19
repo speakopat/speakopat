@@ -2,6 +2,10 @@ rules_version = '2';
 // Speakopat English security rules. Paste into Firebase console → Firestore Database → Rules → Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
+    function validAvatar(a) {
+      return a is string && (a == '' || a.matches('preset:(fox|owl|cat|panda|lion|rocket|robot|star|frog|turtle|unicorn|penguin)')
+        || (a.size() <= 50000 && a.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}')));
+    }
     function signedIn() { return request.auth != null; }
     function isTeacher() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
     function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
@@ -16,13 +20,32 @@ service cloud.firestore {
       allow read: if isTeacher() || approved() || (signedIn() && request.auth.uid == uid);
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.role == 'student' && request.resource.data.approved == false && request.resource.data.muted == false
-        && request.resource.data.xpTotal == 0 && request.resource.data.cls in ['9A','10A','11A','11B']
+        && request.resource.data.xpTotal == 0 && request.resource.data.cls is string && exists(/databases/$(database)/documents/classes/$(request.resource.data.cls))
         && request.resource.data.name is string && request.resource.data.name.size() <= 24
         && request.resource.data.joinCode == get(/databases/$(database)/documents/classes/$(request.resource.data.cls)).data.code;
       allow update: if isTeacher() || (signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['xpTotal','weekXP','weekId','streak','todayXP','updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['xpTotal','weekXP','weekId','streak','todayXP','updatedAt','avatar'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['avatar']) || validAvatar(request.resource.data.avatar))
         && request.resource.data.weekXP <= 20000);
       allow delete: if isTeacher();
+    }
+
+    // Directory contains class names only. Join codes stay in the protected class documents.
+    match /classDirectory/{cls} { allow read: if true; allow write: if isTeacher(); }
+    match /classBoards/{cls} { allow read, write: if isTeacher(); }
+    function isFamily() { return signedIn() && exists(/databases/$(database)/documents/families/$(request.auth.uid)); }
+    function familyClass(cls) { return isFamily() && get(/databases/$(database)/documents/families/$(request.auth.uid)).data.cls == cls; }
+    match /families/{uid} { allow read: if isTeacher() || (signedIn() && request.auth.uid == uid); allow write: if isTeacher(); }
+    match /familyReports/{uid} { allow read: if isTeacher() || (isFamily() && request.auth.uid == uid); allow write: if isTeacher(); }
+    match /familyThreads/{uid}/messages/{id} {
+      allow read: if isTeacher() || (isFamily() && request.auth.uid == uid);
+      allow create: if (isTeacher() || (isFamily() && request.auth.uid == uid && request.resource.data.teacher == false))
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500;
+      allow update, delete: if isTeacher();
+    }
+    match /classStories/{cls}/posts/{id} {
+      allow read: if isTeacher() || inClass(cls) || familyClass(cls);
+      allow write: if isTeacher();
     }
 
     match /classes/{cls} {
@@ -67,12 +90,17 @@ service cloud.firestore {
       match /players/{uid} {
         allow read: if isTeacher() || approved();
         allow create: if approved() && request.auth.uid == uid && request.resource.data.score == 0
-          && me().cls in get(/databases/$(database)/documents/games/$(pin)).data.classes;
+          && request.resource.data.keys().hasOnly(['name','cls','score','avatar'])
+          && request.resource.data.name == me().name && request.resource.data.cls == me().cls
+          && me().cls in get(/databases/$(database)/documents/games/$(pin)).data.classes
+          && (!('avatar' in request.resource.data) || request.resource.data.avatar == me().get('avatar', ''));
         allow update, delete: if isTeacher();
       }
       match /answers/{aid} {
         allow read: if isTeacher();
         allow create: if approved() && request.resource.data.uid == request.auth.uid
+          && exists(/databases/$(database)/documents/games/$(pin)/players/$(request.auth.uid))
+          && (!('card' in request.resource.data) || request.resource.data.card in ['', 'attack', 'shield', 'heal'])
           && aid == request.auth.uid + '_' + string(request.resource.data.qi)
           && request.resource.data.qi == get(/databases/$(database)/documents/games/$(pin)).data.qi
           && get(/databases/$(database)/documents/games/$(pin)).data.phase == 'q';

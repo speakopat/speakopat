@@ -1,0 +1,36 @@
+const {spawn,execFileSync}=require('node:child_process'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
+const {createServer}=require('../scripts/serve.cjs');
+const base=fs.mkdtempSync(path.join(os.tmpdir(),'spk-smoke-')),server=createServer();
+const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
+(async()=>{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const url='http://127.0.0.1:'+server.address().port;
+ chrome=spawn(process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--disable-gpu','--disable-extensions','--disable-background-mode','--disable-sync','--no-first-run','--remote-debugging-port=0','--user-data-dir='+base,'about:blank'],{windowsHide:true,stdio:'ignore'});
+ let port;for(let i=0;i<100;i++){try{port=fs.readFileSync(path.join(base,'DevToolsActivePort'),'utf8').split('\n')[0];break;}catch{}await delay(200);}
+ if(!port)throw Error('Chrome did not start');
+ const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
+ await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});let id=0;const pending=new Map(),errors=[];
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);if(m.id&&pending.has(m.id)){pending.get(m.id)(m);pending.delete(m.id);}};
+ const send=(method,params={})=>new Promise(r=>{const n=++id;pending.set(n,r);ws.send(JSON.stringify({id:n,method,params}));});
+ const evalJS=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.result?.exceptionDetails)throw Error(r.result.exceptionDetails.text);return r.result?.result?.value;};
+ await send('Runtime.enable');await send('Page.enable');await send('Network.enable');await send('Network.setBypassServiceWorker',{bypass:true});
+ await send('Page.navigate',{url:url+'/#practice'});
+ for(let i=0;i<100;i++){if(await evalJS("!!document.querySelector('#multi-practice')"))break;await delay(200);}
+ const practice=await evalJS("(()=>{let c=document.querySelector('#multi-practice'),r=c?.getBoundingClientRect();return {visible:!!r&&r.width>0&&r.height>0,checks:c?.querySelectorAll('[data-mp-topic]').length,parent:c?.parentElement.id}})()");
+ assert.ok(practice.visible&&practice.checks>0,JSON.stringify(practice));
+ const nav=async h=>{await evalJS("location.hash="+JSON.stringify(h));await delay(400);};
+ await nav('trivia');assert.ok(await evalJS("!!document.querySelector('a[href=\"#trivia-football\"]')"));
+ await nav('classopat');assert.ok(await evalJS("document.body.innerText.includes('Classopat')"));
+ await evalJS("document.querySelector('#co-name').value='Smoke Student';document.querySelector('#co-add').requestSubmit()");
+ await delay(100);assert.ok(await evalJS("document.body.innerText.includes('Smoke Student')"));
+ await evalJS("document.querySelector('[data-co=plus]').click()");assert.ok(await evalJS("document.body.innerText.includes('1 puan')"));
+ await nav('studio-lp');assert.ok(await evalJS("!!document.querySelector('#studio-setup')"));
+ await evalJS("document.querySelector('#studio-setup').requestSubmit()");await delay(100);
+ assert.ok(await evalJS("document.body.innerText.includes('4000 LP')"));
+ await nav('scene-studio-the-last-bus-1');assert.ok(await evalJS("document.body.innerText.includes('The timetable')"));
+ assert.deepEqual(errors,[]);console.log('Browser smoke passed',JSON.stringify(practice));
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{
+ if(ws)ws.close();if(chrome?.pid){try{if(process.platform==='win32')execFileSync('taskkill',['/PID',String(chrome.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});else chrome.kill();}catch{}}server.close();
+ await delay(500);const resolved=path.resolve(base),parent=path.resolve(os.tmpdir());
+ if(path.dirname(resolved)===parent&&path.basename(resolved).startsWith('spk-smoke-'))try{fs.rmSync(resolved,{recursive:true,force:true});}catch{}
+});
