@@ -1833,7 +1833,9 @@ for(const u of U.concat(LU))for(const t of u.topics||[])if(Array.isArray(t.q))t.
 for(const t of PK)if(Array.isArray(t.q))t.q=t.q.map(qualityQuestion).filter(Boolean);
 const translator=SPKTRANSLATE.create({phrases:SPKPHRASES.phrases,vocab:V,language:GIT?'it':'en',esc});
 const phraseUI=SPKPHRASEUI.create({app,esc,phrases:SPKPHRASES.phrases,translator,refresh:()=>route()});
-const creator=SPKCREATORUI.create({app,esc,store,refresh:()=>route(),ideas:SPKCREATOR.ideas,plays:SPKFULLDRAMA.plays});
+const creatorIdeas=SPKCREATORVARIANTS.expand(SPKCREATOR.ideas);
+const generator=SPKGENERATORUI.create({app,esc,store,refresh:()=>route(),baseIdeas:SPKCREATOR.ideas,ideas:creatorIdeas,engine:SPKCREATORVARIANTS});
+const creator=SPKCREATORUI.create({app,esc,store,refresh:()=>route(),ideas:creatorIdeas,plays:SPKFULLDRAMA.plays,generator});
 const previousRoute=route;
 route=function(){if(phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();return result;};
 Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playOk,playFail,playNewQ,playPoints,playDone,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});

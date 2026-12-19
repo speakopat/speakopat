@@ -22,3 +22,13 @@ test('verb choices replace Turkish distractors with English forms',()=>{
  assert.equal(q[2][q[3]],'dealt');assert.ok(q[2].every(x=>!detector(x)));assert.ok(q[2].includes('deal'));
  assert.equal(normalize(['mc','Choose the word',['ilgilenmek','dealt'],1],detector),null);
 });
+
+const variants=require('../www/creator-variants.js');
+test('ESL Studio expands all ideas into distinct usable formats',()=>{
+ const expanded=variants.expand(ideas);
+ assert.equal(expanded.length,336);assert.equal(new Set(expanded.map(x=>String(x.id))).size,336);
+ assert.equal(new Set(expanded.map(x=>x.title)).size,336);
+ for(const x of expanded.slice(ideas.length)){assert.ok(x.source!==undefined&&x.context&&x.steps.length>=3);assert.ok(ideas.some(b=>b.id===x.source));}
+ const x=variants.generate(ideas[0],0,'school café','A2'),y=variants.generate(ideas[0],0,'school café','B1');
+ assert.notEqual(x.id,y.id);assert.equal(x.level,'A2');
+});

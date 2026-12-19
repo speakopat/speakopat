@@ -1,7 +1,8 @@
 (function(root,factory){const a=factory();if(typeof module==='object'&&module.exports)module.exports=a;if(root)root.SPKCREATORUI=a;})(typeof window!=='undefined'?window:null,function(){
 'use strict';
-function create({app,esc,store,refresh,ideas,plays}){
+function create({app,esc,store,refresh,ideas,plays,generator}){
  const types=['Classroom','Class reel','Personal reel','Pronunciation','Vlog','Challenge'];
+ let page=0,savedOnly=false;const pageSize=24;
  const key='creator-v1';let state=store.get(key,{entries:[],handle:'speakopat',people:[]}),filter='all',query='',month=new Date().toISOString().slice(0,7),selectedBoard='';
  const save=()=>store.set(key,state);
  const monthNow=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
@@ -10,14 +11,15 @@ function create({app,esc,store,refresh,ideas,plays}){
  const button=(label,action,extra='')=>'<button type="button" class="btn sm alt" data-cr="'+action+'" '+extra+'>'+label+'</button>';
  const link=(label,url)=>'<a class="btn sm alt" href="'+esc(url)+'">'+esc(label)+'</a>';
  function studio(){
- const list=ideas.filter(x=>(filter==='all'||x.type===filter)&&[x.title,x.prompt,x.type].join(' ').toLowerCase().includes(query.toLowerCase()));
+ const list=(savedOnly?generator.saved():ideas).filter(x=>(filter==='all'||x.type===filter)&&[x.title,x.prompt,x.type].join(' ').toLowerCase().includes(query.toLowerCase()));
+ const pages=Math.max(1,Math.ceil(list.length/pageSize));page=Math.min(page,pages-1);const visible=list.slice(page*pageSize,(page+1)*pageSize);
  const handle=/^[A-Za-z0-9._]{1,30}$/.test(state.handle)?state.handle:'speakopat';
  return '<a class="crumb" href="#">‹ Ana sayfa</a><h1>ESL Studio</h1><p class="muted">Sınıf oyunları, İngilizce vlog ve kısa video fikirleri. Her kartta uygulama adımları var.</p>'+
  '<div class="qcard"><div class="row">'+link('Instagram hesabı','https://www.instagram.com/'+handle+'/')+link('Instagram ESL fikirleri','https://www.instagram.com/explore/tags/learnenglish/')+link('TikTok ESL keşfet','https://www.tiktok.com/tag/learnenglish')+link('TikTok eğitim örnekleri','https://newsroom.tiktok.com/studytok-top-teachers-to-follow-this-exam-season?lang=en-IE')+link('Telaffuz etkinliği örnekleri','https://englishwithjennifer.wordpress.com/2025/03/28/tesol-2025-highlights-listening-and-pronunciation-on-instagram-and-beyond/')+'</div>'+
  '<form id="cr-handle" class="row"><label>Instagram kullanıcı adı <input class="namein" name="handle" maxlength="30" required value="'+esc(handle)+'"></label><button class="btn sm">Kaydet</button></form><p class="muted">Keşif bağlantıları güncel paylaşımları açar. Fikirlerin viral olacağı garanti edilmez.</p></div>'+
- '<div class="row sec">'+button('Ayın en iyi influencerı · puan tablosu','board')+
+ '<div class="row sec">'+link('✨ Benzer fikir generatoru','#esl-generator')+button(savedOnly?'Tüm fikirler':'★ Kaydedilen fikirler','saved')+button('Ayın en iyi influencerı · puan tablosu','board')+
  '</div><div class="row sec"><label>Tür <select id="cr-filter"><option value="all">Tümü</option>'+types.map(t=>'<option '+(filter===t?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label><form id="cr-search" class="row"><input class="namein" name="q" placeholder="Fikir ara" value="'+esc(query)+'"><button class="btn sm">Ara</button></form></div>'+
- '<p class="muted">'+list.length+' fikir</p><div class="grid">'+list.map(x=>'<article class="card"><span class="chip">'+esc(x.type)+' · '+esc(x.level)+' · '+x.minutes+' dk</span><h3>'+esc(x.title)+'</h3><p>'+esc(x.prompt)+'</p><details><summary>Uygulama adımları</summary><ol>'+x.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol></details></article>').join('')+'</div>'+
+ '<p class="muted">'+list.length+' fikir · '+(page+1)+' / '+pages+'</p><div class="grid">'+visible.map(x=>'<article class="card"><span class="chip">'+esc(x.type)+' · '+esc(x.level)+' · '+x.minutes+' dk</span><h3>'+esc(x.title)+'</h3><p>'+esc(x.prompt)+'</p><details><summary>Uygulama adımları</summary><ol>'+x.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol></details>'+generator.controls(x)+'</article>').join('')+'</div><div class="row sec">'+button('‹ Önceki','prev')+button('Sonraki ›','next')+'</div>'+
  '<p class="muted">Öğrenciler canlı sunum veya özel kayıtla da katılabilir. Paylaşım için okul kurallarını ve gerekli izinleri kontrol edin.</p>';
  }
  function leaderboard(){
@@ -52,6 +54,7 @@ function create({app,esc,store,refresh,ideas,plays}){
  }
  function route(){
  const h=location.hash.slice(1);
+ if(generator.route())return true;
  if(h==='esl-studio')app.innerHTML=studio();
  else if(h==='creator-board')app.innerHTML=leaderboard();
  else if(h==='full-drama'||h.startsWith('full-drama/'))app.innerHTML=full(h);
@@ -62,15 +65,15 @@ function create({app,esc,store,refresh,ideas,plays}){
  function enhance(){
  if(location.hash==='#drama'&&!app.querySelector('[data-cr-full]')){const h=app.querySelector('h1');if(h)h.insertAdjacentHTML('afterend','<div class="row sec" data-cr-full>'+link('Full Acts & Scripts','#full-drama')+'</div>');}
  }
- document.addEventListener('change',e=>{const t=e.target;if(t.id==='cr-filter'){filter=t.value;refresh();}if(t.id==='cr-month'){month=t.value||monthNow();refresh();}if(t.id==='cr-board'){selectedBoard=t.value;refresh();}});
+ document.addEventListener('change',e=>{const t=e.target;if(t.id==='cr-filter'){filter=t.value;page=0;refresh();}if(t.id==='cr-month'){month=t.value||monthNow();refresh();}if(t.id==='cr-board'){selectedBoard=t.value;refresh();}});
  document.addEventListener('submit',e=>{const f=e.target;if(!['cr-handle','cr-search','cr-person','cr-award'].includes(f.id))return;e.preventDefault();const d=new FormData(f);
  if(f.id==='cr-handle'){const h=String(d.get('handle')).replace(/^@/,'');if(!/^[A-Za-z0-9._]{1,30}$/.test(h))return;state.handle=h;}
- if(f.id==='cr-search')query=clean(d.get('q'));
+ if(f.id==='cr-search'){query=clean(d.get('q'));page=0;}
  if(f.id==='cr-person'){const name=clean(d.get('name'));if(!name)return;state.people.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2),name,board:selectedBoard});}
  if(f.id==='cr-award'){const points=Number(d.get('points'));if(!Number.isInteger(points)||!points||Math.abs(points)>5)return;state.entries.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2),person:String(d.get('person')),reason:clean(d.get('reason')),points,month,board:selectedBoard});}
  save();refresh();
  });
- document.addEventListener('click',e=>{const b=e.target.closest('[data-cr]');if(!b)return;const a=b.dataset.cr;if(a==='board'){location.hash='creator-board';return;}if(a==='remove'){state.entries=state.entries.filter(x=>x.id!==b.dataset.id);save();refresh();return;}if(a==='print'){window.print();return;}
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-cr]');if(!b)return;const a=b.dataset.cr;if(a==='saved'){savedOnly=!savedOnly;page=0;refresh();return;}if(a==='prev'||a==='next'){const total=(savedOnly?generator.saved():ideas).filter(x=>(filter==='all'||x.type===filter)&&[x.title,x.prompt,x.type].join(' ').toLowerCase().includes(query.toLowerCase())).length;page=Math.max(0,Math.min(Math.max(0,Math.ceil(total/pageSize)-1),page+(a==='next'?1:-1)));refresh();return;}if(a==='board'){location.hash='creator-board';return;}if(a==='remove'){state.entries=state.entries.filter(x=>x.id!==b.dataset.id);save();refresh();return;}if(a==='print'){window.print();return;}
  if(a==='read'||a==='stop'){if(!window.speechSynthesis)return;speechSynthesis.cancel();if(a==='read'){const lines=[...app.querySelectorAll('.cr-script p')].map(p=>p.querySelector('span').textContent);if(lines.length){const u=new SpeechSynthesisUtterance(lines.join(' '));u.lang='en-GB';u.rate=.9;speechSynthesis.speak(u);}}}
  });
  return {route,enhance};

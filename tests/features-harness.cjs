@@ -9,7 +9,7 @@ function boot(lang){
  ctx.window=ctx;vm.createContext(ctx);
  const run=(file)=>vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx,{filename:file});
  run(lang==='it'?'data-it.js':'data.js');if(lang!=='it')run('packs.js');
- for(const f of ['trivia-open.js','trivia-extra-open.js','football-content.js','trivia-facts.js','trivia-extra.js','trivia-content.js','italian-grammar.js','question-expansion.js','tournament-core.js','roster-builder.js','speaking-games.js','multi-practice.js','multi-practice-ui.js','speaking-catalog.js','avatars.js','classopat-core.js','classopat-ui.js','drama-originals.js','game-studio.js','game-studio-ui.js','common-phrases.js','translate-widget.js','phrase-ui.js','question-quality.js','full-drama.js','creator-ideas.js','creator-ui.js'])run(f);
+ for(const f of ['trivia-open.js','trivia-extra-open.js','football-content.js','trivia-facts.js','trivia-extra.js','trivia-content.js','italian-grammar.js','question-expansion.js','tournament-core.js','roster-builder.js','speaking-games.js','multi-practice.js','multi-practice-ui.js','speaking-catalog.js','avatars.js','classopat-core.js','classopat-ui.js','drama-originals.js','game-studio.js','game-studio-ui.js','common-phrases.js','translate-widget.js','phrase-ui.js','question-quality.js','full-drama.js','creator-ideas.js','creator-variants.js','creator-generator-ui.js','creator-ui.js'])run(f);
  let app=fs.readFileSync(path.join(root,'app.js'),'utf8');
  const end=app.indexOf('Object.assign(window.SPKAPP,{addXP,route');
  if(end<0)throw Error('Missing app test boundary');
