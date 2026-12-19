@@ -8,6 +8,23 @@
   let familyList=[],familyMessages=[],familyUid='';
   let tab='class',picked='',groupList=null,timer={left:60,end:0},audio=null,stream=null,raf=0,ctx=null,musicUrl=null,msg='',rev=new Map();
   const save=()=>store.set(key,data),b=()=>data.boards.find(x=>x.id===data.active)||data.boards[0];
+  let feedbackTimer=0,feedbackAudio=null;
+  function pointFeedback(name,amount){
+   if(!amount)return;
+   const positive=amount>0;
+   let toast=document.getElementById('co-feedback');
+   if(!toast){toast=document.createElement('div');toast.id='co-feedback';toast.setAttribute('role','status');toast.setAttribute('aria-live','polite');document.body.appendChild(toast);}
+   toast.className='co-feedback '+(positive?'positive':'negative');
+   toast.textContent=(positive?'✦ ':'− ')+name+' · '+(positive?'+':'')+amount+' puan';
+   clearTimeout(feedbackTimer);feedbackTimer=setTimeout(()=>toast.remove(),2200);
+   if(!store.get('co-point-sound',true))return;
+   try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;feedbackAudio||=new AC();const c=feedbackAudio;if(c.state==='suspended')c.resume().catch(()=>{});
+    const notes=positive?[523.25,659.25,783.99]:[392,293.66];
+    notes.forEach((hz,i)=>{const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+i*.085;o.type='sine';o.frequency.value=hz;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.10,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.17);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.18);});
+   }catch(e){}
+  }
+  function awardPoint(x,id,amount,reason){const ok=C.award(x,id,amount,reason);if(ok&&reason!=='Sınıf puanı'&&reason!=='Sıfırlama')pointFeedback(x.students.find(s=>s.id===id)?.name||'Öğrenci',amount);return ok;}
+
   const cloud=()=>window.SPKCLASSOPATCLOUD;
   const button=(label,action,extra='',cls='alt')=>'<button type="button" class="btn sm '+cls+'" data-co="'+action+'" '+extra+'>'+label+'</button>';
   const tabs=[['class','👥 Sınıf'],['attendance','📋 Yoklama'],['random','🎲 Rastgele'],['groups','🧩 Gruplar'],['teams','🏆 Takımlar'],['seats','🪑 Oturma düzeni'],['timer','⏱️ Zamanlayıcı'],['noise','🎙️ Ses seviyesi'],['board','📌 Tahta'],['music','🎵 Müzik'],['reports','📊 Raporlar'],['story','📰 Sınıf hikâyesi'],['family','👪 Aileler'],['settings','⚙️ Ayarlar']];
@@ -70,7 +87,7 @@
      familyMessages.map(m=>'<p><b>'+(m.teacher?'Öğretmen':'Aile')+'</b> · '+esc(m.text)+'</p>').join('')+
      '<form id="co-familymsg" class="row">'+field('co-ftext','Mesaj')+'<button class="btn sm">Gönder</button></form>':''):'<p>Öğretmen hesabıyla giriş yaparak okul özelliklerini aç.</p>');}
   async function schoolId(x){const id=x.cloudId||cloud()?.find(x.name)?.id;if(!id)throw Error('Önce okul sınıfını bağla.');return id;}
-  function settings(){const x=b();return '<form id="co-goal" class="row">'+field('co-goalval','Sınıf hedefi',String(x.goal),'number')+'<button class="btn sm">Hedefi kaydet</button></form><h2>Özel beceriler</h2><form id="co-skillform" class="row">'+field('co-skillname','Beceri adı')+field('co-skillvalue','Puan (+/−)','1','number')+'<button class="btn sm">Ekle</button></form>'+
+  function settings(){const x=b();return '<label><input type="checkbox" id="co-sound" '+(store.get('co-point-sound',true)?'checked':'')+'> Puan ses efektleri</label>'+'<form id="co-goal" class="row">'+field('co-goalval','Sınıf hedefi',String(x.goal),'number')+'<button class="btn sm">Hedefi kaydet</button></form><h2>Özel beceriler</h2><form id="co-skillform" class="row">'+field('co-skillname','Beceri adı')+field('co-skillvalue','Puan (+/−)','1','number')+'<button class="btn sm">Ekle</button></form>'+
    x.skills.map(([n,v],i)=>'<p>'+esc(n)+' · '+v+' '+button('Sil','delskill','data-i="'+i+'"')+'</p>').join('')+
    '<h2>Yeni sınıf</h2><form id="co-new" class="row">'+field('co-newname','Sınıf adı','12/A')+'<button class="btn sm">Bu cihaza ekle</button></form>'+
    (cloud()?'<form id="co-school" class="row">'+field('co-schoolname','Okul sınıfı adı','12/A')+'<button class="btn sm">Okul sınıfı oluştur</button></form>':'');}
@@ -84,6 +101,7 @@
   function changed(){save();refresh();}
   function addClass(name,cloudId){const x=C.board(name);x.cloudId=cloudId||null;data.boards.push(x);data.active=x.id;picked='';tab='class';msg='Sınıf eklendi.';changed();}
   document.addEventListener('change',e=>{const t=e.target;if(t.id==='co-class'){data.active=t.value;picked='';groupList=null;familyList=[];familyUid='';familyMessages=[];msg='';changed();}
+   if(t.id==='co-sound'){store.set('co-point-sound',t.checked);return;}
    if(t.id==='co-cols'){b().seatCols=+t.value;changed();}
    if(t.id==='co-music'&&t.files[0]){if(musicUrl)URL.revokeObjectURL(musicUrl);musicUrl=URL.createObjectURL(t.files[0]);audio=document.getElementById('co-audio');audio.src=musicUrl;audio.play().catch(()=>{});}});
   document.addEventListener('click',async e=>{
@@ -97,15 +115,15 @@
       if(!s)throw Error('Öğrenci bu panoda bulunamadı.');await cloud().familyReport(f.uid,s,x.attendance[C.today()]?.[s.id]);msg='Çocuk raporu paylaşıldı.';}
     }catch(err){msg=err.message;}
    }
-   if(d.co==='teamplus'||d.co==='teamminus')x.teams[+d.i].points+=d.co==='teamplus'?1:-1;
+   if(d.co==='teamplus'||d.co==='teamminus'){const team=x.teams[+d.i],v=d.co==='teamplus'?1:-1;if(team){team.points+=v;pointFeedback(team.name||'Takım',v);}}
    if(d.co==='teamdel'&&confirm('Takım silinsin mi?'))x.teams.splice(+d.i,1);
    if(d.co==='seatmove'){x.seats=[...new Set([...x.seats,...x.students.map(s=>s.id)])].filter(id=>x.students.some(s=>s.id===id));const i=+d.i,j=i+(+d.d);if(j>=0&&j<x.seats.length)[x.seats[i],x.seats[j]]=[x.seats[j],x.seats[i]];}
    if(d.co==='pick')picked=d.id;
-   if(d.co==='plus'||d.co==='minus')C.award(x,d.id,d.co==='plus'?1:-1,'Quick point');
-   if(d.co==='skill'){if(!picked)msg='Önce bir öğrenci seç.';else {const [n,v]=x.skills[+d.i];C.award(x,picked,v,n);}}
-   if(d.co==='undo'){if(!C.undo(x))msg='Geri alınacak işlem yok.';}
+   if(d.co==='plus'||d.co==='minus')awardPoint(x,d.id,d.co==='plus'?1:-1,'Quick point');
+   if(d.co==='skill'){if(!picked)msg='Önce bir öğrenci seç.';else {const [n,v]=x.skills[+d.i];awardPoint(x,picked,v,n);}}
+   if(d.co==='undo'){const h=x.history[0];if(!C.undo(x))msg='Geri alınacak işlem yok.';else if(h)pointFeedback(x.students.find(s=>s.id===h.sid)?.name||'Öğrenci',-h.amount);}
    if(d.co==='remove'&&confirm('Öğrenci bu sınıf panosundan silinsin mi?')){x.students=x.students.filter(s=>s.id!==d.id);x.drawn=x.drawn.filter(i=>i!==d.id);x.avoid=x.avoid.filter(p=>!p.includes(d.id));x.history=x.history.filter(h=>h.sid!==d.id);Object.values(x.attendance).forEach(a=>delete a[d.id]);if(picked===d.id)picked='';}
-   if(d.co==='allplus'||d.co==='allminus')x.students.forEach(s=>C.award(x,s.id,d.co==='allplus'?1:-1,'Sınıf puanı'));
+   if(d.co==='allplus'||d.co==='allminus'){x.students.forEach(s=>awardPoint(x,s.id,d.co==='allplus'?1:-1,'Sınıf puanı'));if(x.students.length)pointFeedback('Tüm sınıf',d.co==='allplus'?1:-1);}
    if(d.co==='att'){const day=C.today();(x.attendance[day]||={})[d.id]=d.v;}
    if(d.co==='presentall'){const day=C.today();x.attendance[day]={};x.students.forEach(s=>x.attendance[day][s.id]='present');}
    if(d.co==='draw'){const s=C.draw(x);picked=s?.id||'';if(!s)msg='Seçilebilecek öğrenci yok.';}
@@ -118,7 +136,7 @@
    if(d.co==='timeradd'){timer.left+=10;if(timer.end)timer.end+=10000;}
    if(d.co==='timerreset'){timer.end=0;timer.left=60;}
    if(d.co==='mic'){await mic();return;}if(d.co==='micstop')stopMic();
-   if(d.co==='resetpoints'&&confirm('Tüm öğrenci puanları sıfırlansın mı?')){x.students.forEach(s=>{if(s.points)C.award(x,s.id,-Math.max(-100,Math.min(100,s.points)),'Sıfırlama');});if(x.students.some(s=>s.points))msg='100 üzerindeki puanları sıfırlamak için işlemi tekrarla.';}
+   if(d.co==='resetpoints'&&confirm('Tüm öğrenci puanları sıfırlansın mı?')){x.students.forEach(s=>{if(s.points)awardPoint(x,s.id,-Math.max(-100,Math.min(100,s.points)),'Sıfırlama');});if(x.students.some(s=>s.points))msg='100 üzerindeki puanları sıfırlamak için işlemi tekrarla.';}
    if(d.co==='publish'||d.co==='unpublish'){
     try{const cls=x.cloudId||cloud()?.find(x.name)?.id,post=x.posts.find(p=>p.id===d.id);if(!cls||!post)throw Error('Önce okul sınıfını bağla.');
      if(d.co==='publish'){await cloud().publish(cls,post);post.published=true;}else{await cloud().unpublish(cls,post.id);post.published=false;}msg='Sınıf hikâyesi güncellendi.';
@@ -146,7 +164,7 @@
    if(f.id==='co-teamform'){const name=C.clean(val('co-teamname')),members=[...f.querySelectorAll('[name=co-team-member]:checked')].map(t=>t.value);
     if(name&&members.length)x.teams.push({name,members,points:0});else msg='Takım adı ve en az bir öğrenci seç.';}
    if(f.id==='co-add'){const n=C.clean(val('co-name'));if(n&&!x.students.some(s=>s.name.toLowerCase()===n.toLowerCase()))x.students.push(C.student(n));else msg='Farklı bir öğrenci adı gir.';}
-   if(f.id==='co-points'){if(!C.award(x,picked,+val('co-amount'),val('co-reason')||'Özel puan'))msg='−100 ile 100 arasında sıfırdan farklı tam sayı gir.';}
+   if(f.id==='co-points'){if(!awardPoint(x,picked,+val('co-amount'),val('co-reason')||'Özel puan'))msg='−100 ile 100 arasında sıfırdan farklı tam sayı gir.';}
    if(f.id==='co-new'){const n=C.clean(val('co-newname'));if(n&&!data.boards.some(z=>z.name.toLowerCase()===n.toLowerCase())){addClass(n);return;}msg='Farklı bir sınıf adı gir.';}
    if(f.id==='co-school'){try{const n=C.clean(val('co-schoolname'));if(!n)throw Error('Sınıf adı gerekli.');const r=await cloud().createClass(n);addClass(n,r.id);msg='Sınıf kodu · '+r.code;}catch(err){msg=err.message;}}
    if(f.id==='co-goal'){const n=+val('co-goalval');if(Number.isInteger(n)&&n>0&&n<=100000)x.goal=n;else msg='Geçerli hedef gir.';}

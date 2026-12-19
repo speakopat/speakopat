@@ -67,13 +67,16 @@ const vClean=w=>w.replace(/\s*\(v\)$/,'');
 function vQs(s){const L=V.find(x=>x.sets.includes(s))||{sets:[s]};const all=[].concat(...L.sets.map(x=>x.w));const out=[];
  s.w.forEach((w,i)=>{const en=vClean(w[0]),others=k=>shuffle(s.w.filter(x=>x!==w)).concat(shuffle(all.filter(x=>x!==w))).slice(0,2).map(x=>k===0?vClean(x[0]):x[1]);const why=`${en} = ${w[1]}. Örnek: ${w[2]}`;
   const tgt=en.includes('→')?en.split('→')[1].trim():en;const re=new RegExp('\\b'+tgt.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i');
-  if(i%3===2&&!tgt.includes('/')&&re.test(w[2]))out.push(['gap',w[2].replace(re,'___')+(en.includes('→')?' ('+en.split('→')[0].trim()+')':' ('+w[1]+')'),[tgt.toLowerCase()],why]);
+  if(i%3===2&&!tgt.includes('/')&&re.test(w[2]))out.push(['gap',w[2].replace(re,'___'),[tgt.toLowerCase()],why]);
   else if(i%3===1){const o=shuffle([en,...others(0)]);out.push(['mc',`Which word means "${w[1]}"?`,o,o.indexOf(en),why])}
   else{const o=shuffle([w[1],...others(1)]);out.push(['mc',`What does "${en}" mean?`,o,o.indexOf(w[1]),why])}});return out}
 function vPct(s){return scores()['v:'+s.id]||0}
 const vk=L=>L.k||L.lv,vL=k=>V.find(x=>vk(x)===k),vT=w=>{const e=vClean(w[0]);return e.includes('→')?e.split('→')[1].trim():e};
-function vSpell(s){return s.w.filter(w=>!vT(w).includes('/')).map(w=>{const t=vT(w);return ['gap',`Type the English word: "${w[1]}" (${t[0]}${' _'.repeat(Math.max(t.length-1,1))})`,[t.toLowerCase()],`${t} = ${w[1]}. Örnek: ${w[2]}`]})}
-function vSent(s){return s.w.map(w=>{const t=vT(w);if(t.includes('/'))return null;const re=new RegExp('\\b'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[a-z]{0,3}\\b','i'),m=w[2].match(re);if(!m)return null;const o=shuffle([m[0],...shuffle(s.w.filter(x=>x!==w&&!vT(x).includes('/'))).slice(0,3).map(vT)]);return ['mc',w[2].replace(re,'___'),o,o.indexOf(m[0]),`${t} = ${w[1]}`]}).filter(Boolean)}
+function wordInExample(w){const t=vT(w);if(!t||t.includes('/'))return null;const re=new RegExp('\\b'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i');const m=String(w[2]).match(re);return m?{t,re,word:m[0]}:null;}
+function vSpell(s){return s.w.flatMap(w=>{const m=wordInExample(w);if(!m)return [];return [['gap','Complete the sentence: '+w[2].replace(m.re,'___'),[m.t.toLowerCase()],m.t+' = '+w[1]+'. Örnek: '+w[2]]];});}
+function vSent(s){return s.w.flatMap(w=>{const m=wordInExample(w);if(!m)return [];const pool=s.w.filter(x=>x!==w&&wordInExample(x)).map(vT).filter(x=>x!==m.t);
+ const opts=shuffle([m.word,...shuffle([...new Set(pool)]).slice(0,3)]);if(opts.length<3)return [];
+ return [['mc',w[2].replace(m.re,'___'),opts,opts.indexOf(m.word),m.t+' = '+w[1]]];});}
 let FC=null,MT=null;
 function flashView(id){const r=vSet(id);if(!r)return vocabHome();const [L,s]=r;if(!FC||FC.id!==id)FC={id,i:0,flip:false,ord:s.w.map((_,i)=>i),known:0};const w=s.w[FC.ord[FC.i]];
  return `<a class="crumb" href="#vs-${s.id}">‹ ${esc(s.title)}</a><h1>Flashcards ${lvB(L.lv)}</h1><p class="muted">Karta dokun: çevir. ${FC.i+1} / ${s.w.length}</p>
@@ -153,7 +156,7 @@ function startQuiz(key){
  else if(u){u.topics.forEach(tp=>tp.q.forEach(q=>pool.push({q,tid:tp.id})));pool=shuffle(pool).slice(0,12);title='Unit '+u.n+': '+u.title}
  else if(t){pool=shuffle(t.q.map(q=>({q,tid:t.id})));title=t.title}
  else return practiceMenu();
- pool=applyMode(pool);Q={key,title,pool,i:0,res:[],answered:false};return quizView();
+ pool=pool.map(p=>({...p,q:qualityQuestion(p.q)})).filter(p=>p.q);pool=applyMode(pool);if(!pool.length)return `<a class="crumb" href="#practice">‹ Practice</a><p>Bu seçimde uygun cümle bulunamadı. Başka bir kelime seti seç.</p>`;Q={key,title,pool,i:0,res:[],answered:false};return quizView();
 }
 /* answer type setting: both / multiple choice only / typing only (cog on practice screens) */
 const QM={both:'Both',mc:'Multiple choice only',type:'Typing only'};
@@ -187,7 +190,7 @@ function quizView(){
  const body=it[0]==='mc'?`<div class="opts">${it[2].map((o,k)=>`<button class="opt" data-k="${k}">${esc(o)}</button>`).join('')}</div>`
  :`<form id="gapf" class="row"><input class="gapin" id="gapin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cevabını yaz"><button class="btn">Check</button></form>`;
  return `<div class="quiz"><div class="row" style="justify-content:space-between"><a class="crumb" href="#practice">‹ Practice</a>${qsetBar()}</div><h2>${esc(Q.title)}</h2><div class="prog">${prog}</div>
- <div class="qcard"><span class="chip">Question ${i+1} of ${pool.length}</span><div class="qtext">${qt}</div>${body}<div id="fb"></div></div></div>`;
+ <div class="qcard"><span class="chip">Question ${i+1} of ${pool.length}</span><div class="qtext">${qt}</div>${translator.widget()}${body}<div id="fb"></div></div></div>`;
 }
 const norm=s=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/[.,!?]/g,'').replace(/\s+/g,' ').trim();
 function answer(ok,why,right){
@@ -1078,12 +1081,12 @@ const GEN_EN=(()=>{if(GIT||!GB.verbs)return null;
  function prepItem(){const [e,p]=gpick(GB.ptime);return gmc(`I'll see you ___ ${e}.`,p,['in','on','at'],'at: saat/an; on: gün/tarih; in: ay/yıl/mevsim/uzun dönem',3)}
  function plurItem(){const [s,p]=gpick(GB.plur);const w=[s+'s',s+'es',p+'s',s];return Math.random()<.5?ggap(`Plural of “${s}”?`,[p],`${s} → ${p}`):gmc(`Plural of “${s}”?`,p,w,`${s} → ${p}`)}
  function mmItem(){const [n,c]=gpick(GB.mm);return gmc(`How ___ ${n} do you have?`,c?'many':'much',['much','many'].filter(x=>x!==(c?'many':'much')),c?'Sayılabilir çoğul → many':'Sayılamaz → much',2)}
- function irrItem(){const ks=Object.keys(GB.irr).filter(k=>k!=='be');const b=gpick(ks);const [p,pp]=GB.irr[b];const tr=GB.irrTr[b]||'';const ty=gpick(['v2','v3','tr','triple','v2t']);
+ function irrItem(){const ks=Object.keys(GB.irr).filter(k=>k!=='be');const b=gpick(ks);const [p,pp]=GB.irr[b];const tr=GB.irrTr[b]||'';const ty=gpick(['v2','v3','triple','v2t']);
   const reg=b.replace(/e$/,'')+'ed';const others=shuffle(ks).slice(0,6).map(k=>GB.irr[k]);
   if(ty==='v2')return ggap(`Past simple (V2) of “${b}” (${tr})?`,p.split('/'),`${b} – ${p} – ${pp}`);
   if(ty==='v3')return gmc(`Past participle (V3) of “${b}”?`,pp,[reg,p===pp?b+'en':p,others[0][1],others[1][1]],`${b} – ${p} – ${pp}`);
-  if(ty==='tr')return gmc(`“${b}” means…`,tr,shuffle(ks).slice(0,5).map(k=>GB.irrTr[k]).filter(x=>x!==tr),`${b} – ${p} – ${pp}`);
-  if(ty==='v2t')return gmc(`Yesterday I ___ (${b}) …`,p.split('/')[0],[reg,pp===p?b:pp,b+'s'],`${b} – ${p} – ${pp}`);
+
+  if(ty==='v2t')return gmc(`Yesterday I ___ (${b}) …`,p.split('/')[0],[b,pp.split('/')[0],b+'s',...others.map(x=>x[0].split('/')[0])],`${b} – ${p} – ${pp}`);
   return gmc('Which verb forms are correct?',`${b} – ${p} – ${pp}`,[`${b} – ${reg} – ${reg}`,`${b} – ${p} – ${p===pp?reg:p}`,`${b} – ${pp} – ${p}`].filter(x=>x!==`${b} – ${p} – ${pp}`),`${b} – ${p} – ${pp}`)}
  return {T,TK,KS,item,passiveItem,condItem,relItem,compItem,aanItem,prepItem,plurItem,mmItem,irrItem}})();
 const GEN_IT=(()=>{if(!GIT||!GB.verbs||GB.lang!=='it')return null;
@@ -1824,8 +1827,17 @@ route=function(){
  }
  return result;
 };
+const qualityDetector=SPKQUESTIONQUALITY.makeDetector(V,Object.values(GB.irrTr||{}));
+const qualityQuestion=q=>SPKQUESTIONQUALITY.normalize(q,qualityDetector,GB.irr||{});
+for(const u of U.concat(LU))for(const t of u.topics||[])if(Array.isArray(t.q))t.q=t.q.map(qualityQuestion).filter(Boolean);
+for(const t of PK)if(Array.isArray(t.q))t.q=t.q.map(qualityQuestion).filter(Boolean);
+const translator=SPKTRANSLATE.create({phrases:SPKPHRASES.phrases,vocab:V,language:GIT?'it':'en',esc});
+const phraseUI=SPKPHRASEUI.create({app,esc,phrases:SPKPHRASES.phrases,translator,refresh:()=>route()});
+const creator=SPKCREATORUI.create({app,esc,store,refresh:()=>route(),ideas:SPKCREATOR.ideas,plays:SPKFULLDRAMA.plays});
+const previousRoute=route;
+route=function(){if(phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();return result;};
 Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playOk,playFail,playNewQ,playPoints,playDone,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
-window.addEventListener('hashchange',route);
+window.addEventListener('hashchange',()=>route());
 loadSong();loadNotif();loadFail();
 route();
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
