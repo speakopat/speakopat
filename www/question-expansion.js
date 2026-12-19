@@ -68,11 +68,12 @@
     if (!items.length) return [];
     const key = lang + ':' + items[0].u + ':' + items[0].t;
     if (speakingCache.has(key)) return speakingCache.get(key);
-    const seeds = items.map(x => x.q), texts = prompts(seeds, lang, key);
-    const result = texts.map(q => {
-      const base = items.find(x => q.includes(x.q)) || items[0];
-      return {u: base.u, t: base.t, q, lv: base.lv, src: 'practice'};
-    });
+    const it = lang === 'it' ? 1 : 0, random = rng(key), result = [];
+    for (const n of shuffle(Array.from({length:400}, (_,i)=>i),random)) {
+      const base = items[Math.floor(n/20) % items.length];
+      const q = contexts[Math.floor(n/20)][it] + (it ? ', rispondi. ' : ', answer this. ') + base.q + ' ' + tasks[n%20][it];
+      result.push({u:base.u,t:base.t,q,lv:base.lv,src:'practice'});
+    }
     if (speakingCache.size >= 24) speakingCache.delete(speakingCache.keys().next().value);
     speakingCache.set(key, result);
     return result;

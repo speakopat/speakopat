@@ -233,8 +233,8 @@ function speakView(uid){
  const segs=SP.u==='all'?SU().filter(u=>pool.some(x=>x.u===u.id)).map(u=>({l:(u.id==='gen'?'★ ':'U'+u.n+' ')+u.title,f:x=>x.u===u.id})):[...new Set(pool.map(x=>x.t))].map(t=>({l:t,f:x=>x.t===t}));
  SP.segs=segs;
  return `<h1>Speaking wheel</h1><p class="muted">Çarkı çevir, gelen soruyu sayaç bitene kadar cevapla. Sınıfta projeksiyonda kullanmak için "Big screen" moduna geç.</p>
- <div class="row" style="margin-bottom:16px"><label for="spu"><b>Unit</b></label><select id="spu"><option value="all">All units (${S.length})</option>${SU().filter(u=>S.some(x=>x.u===u.id)).map(u=>`<option value="${u.id}" ${SP.u===u.id?'selected':''}>${esc(suName(u))} (${S.filter(x=>x.u===u.id).length})</option>`).join('')}</select>
- <label for="splv"><b>Level</b></label><select id="splv"><option value="all">All levels</option>${LVS.map(l=>{const n=S.filter(x=>x.lv===l&&(SP.u==='all'||x.u===SP.u)).length;return n?`<option value="${l}" ${SP.lv===l?'selected':''}>${l} (${n})</option>`:''}).join('')}</select>
+ <div class="row" style="margin-bottom:16px"><label for="spu"><b>Unit</b></label><select id="spu"><option value="all">All units (${spCatalog.count('all',SP.lv)})</option>${SU().filter(u=>S.some(x=>x.u===u.id)).map(u=>`<option value="${u.id}" ${SP.u===u.id?'selected':''}>${esc(suName(u))} (${spCatalog.count(u.id,SP.lv)})</option>`).join('')}</select>
+ <label for="splv"><b>Level</b></label><select id="splv"><option value="all">All levels</option>${LVS.map(l=>{const n=spCatalog.count(SP.u,l);return n?`<option value="${l}" ${SP.lv===l?'selected':''}>${l} (${n})</option>`:''}).join('')}</select>
  <label for="spt"><b>Timer</b></label><select id="spt">${[30,60,90,120].map(s=>`<option ${s===store.get('timer',60)?'selected':''} value="${s}">${s} sec</option>`).join('')}</select><button class="btn sm alt" id="bigb">Big screen</button></div>
  <div class="spin">${wheelSvg(segs.map(s=>s.l))}<div class="prompt" id="pcard"><span class="chip">Ready</span><div class="big">Spin the wheel to get a speaking question.</div><p class="muted">Tip: answer in at least three sentences and give a reason (because, so, although).</p></div></div>`;
 }
@@ -1669,6 +1669,7 @@ for(const source of [SPKTRIVIAFACTS,SPKTRIVIAEXTRA])for(const [key,rows] of Obje
  (featureFacts[key] ||= []).push(...rows);
 SPKEXP.expandTrivia(SPK,featureLang,featureFacts);
 SPKEXP.expandOther(SPK,featureLang);
+const spCatalog=SPKCATALOG.create(S,SPKEXP,featureLang);
 let spLast=null,similarUsed=new Set();
 showSpeak=function(k){
  const seg=SP.segs[k];if(!seg)return;
@@ -1680,13 +1681,16 @@ showSpeak=function(k){
  const candidates=pool.filter(x=>x.u===base.u&&x.t===base.t).concat(generated);
  const seen=store.get('seen',[]);let fresh=candidates.filter(x=>!seen.includes(x.q));if(!fresh.length)fresh=candidates;
  const q=fresh[Math.floor(Math.random()*fresh.length)];if(!q)return;
- seen.push(q.q);store.set('seen',seen.slice(-1200));spLast={k,u:q.u,t:q.t,q:q.q,lv:q.lv};similarUsed=new Set([SPKEXP.norm(q.q)]);
+ seen.push(q.q);store.set('seen',seen.slice(-1200));displaySpeakingQuestion(q,k);
+};
+function displaySpeakingQuestion(q,k){
+ spLast={k,u:q.u,t:q.t,q:q.q,lv:q.lv};similarUsed=new Set([SPKEXP.norm(q.q)]);
  const u=SU().find(x=>x.id===q.u)||SU()[SU().length-1],secs=+document.getElementById('spt').value;
  document.getElementById('pcard').innerHTML='<span class="chip" style="background:'+u.color+';color:#fff">'+esc(q.t)+'</span> '+lvB(q.lv)+
  '<div class="big">'+esc(q.q)+'</div><button class="btn sm alt" data-similar="1">'+(GIT?'Genera domande simili':'Generate similar questions')+'</button><div id="similar-list"></div>'+
  '<div class="row"><span class="timer" id="tm">'+secs+'</span><button class="btn sm" id="tgo">Start timer</button>'+sayBtn(q.q)+'<button class="btn sm alt" id="again2">Same topic, new question</button></div><div class="row" style="margin-top:10px"><button class="btn sm" id="spdone">I answered it (+10 XP)</button></div>';
  SP.last=k;
-};
+}
 document.addEventListener('click',e=>{
  const b=e.target.closest&&e.target.closest('[data-similar]');if(!b||!spLast)return;
  const box=document.getElementById('similar-list');if(!box)return;
@@ -1751,8 +1755,44 @@ practiceMenu=function(){
 };
 const featurePlay=playHub;
 playHub=function(){return '<div class="card sec"><h2>'+(GIT?'Giochi orali':'Speaking games')+'</h2><p>'+(GIT?'Duello, torneo, squadre e Taboo':'Duel, tournament, team battle and Taboo')+'</p><a class="btn" href="#speaking-games">'+(GIT?'Apri giochi orali':'Open speaking games')+'</a></div>'+featurePlay.apply(this,arguments)};
+let browseSpeakingId=null,browseSpeakingPage=0;
+function speakingBrowser(){
+ const groups=spCatalog.list(SP.u,SP.lv);
+ if(!groups.length)return '';
+ if(!groups.some(g=>g.id===browseSpeakingId)){browseSpeakingId=groups[0].id;browseSpeakingPage=0;}
+ const options=groups.map(g=>{
+  const unit=SU().find(u=>u.id===g.u);
+  const label=(SP.u==='all'?(unit?unit.title:g.u)+' · ':'')+g.t;
+  return '<option value="'+g.id+'" '+(g.id===browseSpeakingId?'selected':'')+'>'+esc(label)+' ('+spCatalog.countGroup(g,SP.lv)+')</option>';
+ }).join('');
+ return '<details class="card sec" id="speaking-browser"><summary><b>'+(GIT?'Sfoglia le domande':'Browse speaking questions')+'</b></summary>'+
+ '<p class="muted">'+(GIT?'Scegli una categoria per vedere tutte le domande.':'Choose a category to see every available question, including the 400 new variations.')+'</p>'+
+ '<label>'+(GIT?'Categoria':'Category')+' <select id="sp-browse-group">'+options+'</select></label><div id="sp-browse-content">'+speakingBrowserPage()+'</div></details>';
+}
+function speakingBrowserPage(){
+ const rows=spCatalog.rows(browseSpeakingId,SP.lv),size=10;
+ const pages=Math.max(1,Math.ceil(rows.length/size));browseSpeakingPage=Math.min(browseSpeakingPage,pages-1);
+ const from=browseSpeakingPage*size;
+ return '<ol start="'+(from+1)+'">'+rows.slice(from,from+size).map((q,i)=>'<li>'+esc(q.q)+' '+sayBtn(q.q)+
+ ' <button class="btn sm alt" data-sp-use="'+(from+i)+'">'+(GIT?'Esercitati':'Practise')+'</button></li>').join('')+'</ol>'+
+ '<div class="row"><button class="btn sm alt" data-sp-page="-1" '+(browseSpeakingPage===0?'disabled':'')+'>‹</button> '+
+ (browseSpeakingPage+1)+' / '+pages+' <button class="btn sm alt" data-sp-page="1" '+(browseSpeakingPage>=pages-1?'disabled':'')+'>›</button></div>';
+}
+function refreshSpeakingBrowser(){const el=document.getElementById('sp-browse-content');if(el)el.innerHTML=speakingBrowserPage();}
+document.addEventListener('change',e=>{
+ if(e.target.id!=='sp-browse-group')return;
+ browseSpeakingId=+e.target.value;browseSpeakingPage=0;refreshSpeakingBrowser();
+});
+document.addEventListener('click',e=>{
+ const page=e.target.closest&&e.target.closest('[data-sp-page]');
+ if(page){e.preventDefault();browseSpeakingPage=Math.max(0,browseSpeakingPage+Number(page.dataset.spPage));refreshSpeakingBrowser();return;}
+ const use=e.target.closest&&e.target.closest('[data-sp-use]');if(!use)return;
+ e.preventDefault();const q=spCatalog.rows(browseSpeakingId,SP.lv)[+use.dataset.spUse];if(!q)return;
+ const k=SP.segs.findIndex(seg=>seg.f(q));displaySpeakingQuestion(q,k<0?0:k);
+ const card=document.getElementById('pcard');if(card&&card.scrollIntoView)card.scrollIntoView({behavior:'smooth',block:'center'});
+});
 const featureSpeak=speakView;
-speakView=function(){return '<div class="row sec"><a class="btn sm alt" href="#speaking-games">'+(GIT?'Giochi orali':'Speaking games')+'</a></div>'+featureSpeak.apply(this,arguments)};
+speakView=function(){const html=featureSpeak.apply(this,arguments);return '<div class="row sec"><a class="btn sm alt" href="#speaking-games">'+(GIT?'Giochi orali':'Speaking games')+'</a></div>'+html+speakingBrowser()};
 const classroom=SPKCLASS.create({app,esc,store,speaking:S,units:SU(),lang:featureLang,tourney:SPKTOURNEY});
 const featureRoute=route;
 route=function(){

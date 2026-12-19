@@ -142,3 +142,24 @@ test('topic sampling handles duplicates, short banks and empty selections',()=>{
  assert.equal(result.length,3);
  assert.equal(selectQuestions([],10,()=>[]).length,0);
 });
+
+test('speaking catalog counts match browsable questions, including Cambridge style',()=>{
+ for(const lang of ['en','it']){
+  const {features:f}=apps[lang];
+  const cat=f.spCatalog;
+  for(const unit of ['all','gen']){
+   for(const level of ['all','Pre-A1','A1','A2','B1','B2','C1','C2']){
+    const groups=cat.list(unit,level);
+    let actual=0;
+    for(const g of groups)actual+=cat.rows(g.id,level).length;
+    assert.equal(cat.count(unit,level),actual,lang+' '+unit+' '+level);
+   }
+  }
+  const cambridge=cat.list('gen','all');
+  assert.ok(cambridge.length>0);
+  for(const g of cambridge)assert.equal(cat.rows(g.id,'all').length,g.items.length+400);
+  const html=f.speakView('gen');
+  assert.match(html,lang==='it'?/Sfoglia le domande/:/Browse speaking questions/);
+  assert.match(html,/data-sp-use=/);
+ }
+});
