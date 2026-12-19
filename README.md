@@ -22,3 +22,5 @@ Yerel önizleme için Node.js kurulu bir ortamda proje kökünde `npm run serve`
 Yeni soruların bir bölümü mevcut soruların bağlam, sözcük ve görev değişimleriyle, trivia sorularının bir bölümü ise birden fazla bilgiyi eşleştirme yoluyla üretilir. Havuzdaki 400 soru, 400 bağımsız ve elle yazılmış bilgi anlamına gelmez. Sınıf oyunları aynı ekranda çalışır ve yerel tarayıcı belleğine kaydedilir. Cihazlar arası eşleştirme içermez.
 
 Windows ve mobil uygulamaların mevcut yapılandırması barındırılan siteyi açar. Güncellemelerin bu uygulamalarda görünmesi için `www/` içeriğinin mevcut yayın iş akışıyla dağıtılması gerekir. Bu kaynak paketi herhangi bir canlı ortama yayımlanmamıştır.
+
+Practice ekranındaki **Practice multiple topics** bölümünde konuları veya tüm üniteyi işaretleyip 10, 20, 30 ya da 50 soruluk karma test başlatabilirsiniz. Seçimler cihazda saklanır.

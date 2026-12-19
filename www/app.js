@@ -1705,6 +1705,19 @@ topic=function(id){const h=featureTopic.apply(this,arguments),pair=topicById(id)
  return h};
 const featureQuiz=startQuiz;
 startQuiz=function(key){
+ if(key==='custom'){
+  const cfg=multiPractice.config(), topics=cfg.ids.map(id=>({id})).filter(x=>multiTopics.has(x.id));
+  if(!topics.length)return practiceMenu();
+  const pool=SPKMULTI.selectQuestions(topics,cfg.count,key=>{
+   const {unit,t}=multiTopics.get(key);
+   if(!U.includes(unit))return t.q;
+   const generator={forTopic:()=>genFor(t.title),make:GEN.make};
+   return SPKEXP.grammarBank(t,generator,featureLang,SPKITGRAM,key);
+  }).map(({q,tid})=>({q,tid:multiTopics.get(tid).t.id}));
+  if(!pool.length)return practiceMenu();
+  Q={key,title:GIT?'Argomenti selezionati':'Selected topics',pool:applyMode(pool),i:0,res:[],answered:false,endless:1};
+  return quizView();
+ }
  if(key&&key.startsWith('bank:')){
   const id=key.slice(5),t=topicById(id)[1];if(!t)return featureQuiz.call(this,'g:mix');
   let bank;
@@ -1725,12 +1738,16 @@ startQuiz=function(key){
  }
  return featureQuiz.apply(this,arguments);
 };
+const multiTopics=new Map();
+for(const unit of U.concat(LU))for(const t of unit.topics)if(!t.test)
+ multiTopics.set(SPKMULTI.topicKey(unit.id,t.id),{unit,t});
+const multiPractice=SPKMULTIUI.create({units:U.concat(LU),esc,store,lang:featureLang,route:()=>route()});
 const featurePractice=practiceMenu;
 practiceMenu=function(){
  let html=featurePractice.apply(this,arguments);
  for(const u of U)for(const t of u.topics)if(!t.test)
   html=html.split('href="#q-'+t.id+'"').join('href="#q-bank:'+t.id+'"');
- return html;
+ return html.replace('</p>','</p>'+multiPractice.render());
 };
 const featurePlay=playHub;
 playHub=function(){return '<div class="card sec"><h2>'+(GIT?'Giochi orali':'Speaking games')+'</h2><p>'+(GIT?'Duello, torneo, squadre e Taboo':'Duel, tournament, team battle and Taboo')+'</p><a class="btn" href="#speaking-games">'+(GIT?'Apri giochi orali':'Open speaking games')+'</a></div>'+featurePlay.apply(this,arguments)};
@@ -1744,6 +1761,7 @@ route=function(){
  if(classroom.route())return;
  if(h==='#tourney'&&TRN.R){tAdvance();if(TRN.cur&&DU.tm&&DU.phase==='end'){tDone()}tSave()}
  const result=featureRoute.apply(this,arguments);
+ if(h==='#practice')multiPractice.refresh();
  if((h==='#duel'||h==='#tourney'&&TRN.cur)&&DU.phase==='q'){
   if(!DU.deadline)DU.deadline=Date.now()+Math.max(0,DU.left||DU.secs)*1000;
   dTimer();

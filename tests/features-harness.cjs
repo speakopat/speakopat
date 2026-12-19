@@ -9,11 +9,11 @@ function boot(lang){
  ctx.window=ctx;vm.createContext(ctx);
  const run=(file)=>vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx,{filename:file});
  run(lang==='it'?'data-it.js':'data.js');if(lang!=='it')run('packs.js');
- for(const f of ['trivia-facts.js','trivia-extra.js','italian-grammar.js','question-expansion.js','tournament-core.js','speaking-games.js'])run(f);
+ for(const f of ['trivia-facts.js','trivia-extra.js','italian-grammar.js','question-expansion.js','tournament-core.js','speaking-games.js','multi-practice.js','multi-practice-ui.js'])run(f);
  let app=fs.readFileSync(path.join(root,'app.js'),'utf8');
  const end=app.indexOf('Object.assign(window.SPKAPP,{addXP,route');
  if(end<0)throw Error('Missing app test boundary');
- app=app.slice(0,end)+'globalThis.__features={U,LU,S,W,SPK,GEN,topicById,topic,startQuiz,showSpeak,speakView,route,SP,DU,SPKEXP,TRN,tBuild,tAdvance,tDone};\n}';
+ app=app.slice(0,end)+'globalThis.__features={U,LU,S,W,SPK,GEN,topicById,topic,startQuiz,showSpeak,speakView,practiceMenu,getQuiz:()=>Q,route,SP,DU,SPKEXP,TRN,tBuild,tAdvance,tDone};\n}';
  vm.runInContext(app,ctx,{filename:'app.js'});
  return {ctx,features:ctx.__features,document,listeners};
 }

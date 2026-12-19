@@ -184,8 +184,8 @@
     ['la studentessa','la docente','la collega','la cliente','la vicina'],
     ['lo studente','il docente','il collega','il cliente','il vicino']
   ];
-  function grammarBank(topic, generator, lang, italian) {
-    const key = lang + ':' + topic.id;
+  function grammarBank(topic, generator, lang, italian, cacheKey) {
+    const key = lang + ':' + (cacheKey || topic.id);
     if (grammarCache.has(key)) return grammarCache.get(key);
     const random = rng('grammar:' + key), out = [], used = new Set((topic.q || []).map(q => norm(q[1])));
     function add(q) {

@@ -112,3 +112,33 @@ test('classroom games complete through their controls',()=>{
  setup('taboo','Red | Ada, Ben\nBlue | Cem, Deniz');action('teamnext');action('show');action('timer');action('correct');action('tabooend');action('next');
  assert.match(html(),/Next team turn/);action('teamnext');assert.match(html(),/Blue/);
 });
+
+test('multiple topic selection mixes only checked topics and persists',()=>{
+ const {features:f,ctx,document,listeners}=apps.en;
+ const topics=f.U.flatMap(u=>u.topics).filter(t=>!t.test).slice(0,3);
+ const keys=topics.map(t=>ctx.SPKMULTI.topicKey(f.U.find(u=>u.topics.includes(t)).id,t.id));
+ const change=listeners.change.find(x=>x.name==='change');
+ const click=listeners.click.find(x=>x.name==='multiClick');
+ const submit=listeners.submit.find(x=>x.name==='multiSubmit');
+ assert.match(f.practiceMenu(),/Practice multiple topics/);
+ for(const key of keys.slice(0,2))change({target:{dataset:{mpTopic:key},checked:true}});
+ change({target:{id:'mp-count',value:'20',dataset:{}}});
+ assert.equal(document.getElementById('mp-start').disabled,false);
+ assert.deepEqual(JSON.parse(ctx.localStorage.getItem('spk.multiPractice')).ids,Array.from(keys.slice(0,2)));
+ submit({target:{id:'multi-practice-form'},preventDefault(){}});
+ assert.equal(ctx.location.hash.replace(/^#/,''),'q-custom');
+ f.startQuiz('custom');
+ const quiz=f.getQuiz();assert.equal(quiz.pool.length,20);
+ assert.deepEqual(new Set(quiz.pool.map(x=>x.tid)),new Set(topics.slice(0,2).map(t=>t.id)));
+ assert.equal(quiz.pool.filter(x=>x.tid===topics[0].id).length,10);
+ click({target:{closest:()=>({dataset:{mpAction:'clear'}})},preventDefault(){}});
+ assert.equal(document.getElementById('mp-start').disabled,true);
+});
+test('topic sampling handles duplicates, short banks and empty selections',()=>{
+ const {selectQuestions}=require('../www/multi-practice.js');
+ const topics=[{id:'a'},{id:'b'},{id:'empty'}];
+ const banks={a:[['mc',' Same  question '],['mc','A']],b:[['mc','same question'],['mc','B']],empty:[]};
+ const result=selectQuestions(topics,50,id=>banks[id],()=>0.5);
+ assert.equal(result.length,3);
+ assert.equal(selectQuestions([],10,()=>[]).length,0);
+});
