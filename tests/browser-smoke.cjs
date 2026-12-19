@@ -20,7 +20,7 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  assert.ok(practice.visible&&practice.checks>0,JSON.stringify(practice));
  const nav=async h=>{await evalJS("location.hash="+JSON.stringify(h));await delay(400);};
  await nav('trivia');assert.ok(await evalJS("!!document.querySelector('a[href=\"#trivia-football\"]')"));
- await nav('classopat');assert.ok(await evalJS("document.body.innerText.includes('Classopat')"));
+ assert.ok(await evalJS("!!document.querySelector('#tabs a[href=\"#classopat\"]')"));await evalJS("document.querySelector('#tabs a[href=\"#classopat\"]').click()");await delay(400);assert.ok(await evalJS("document.body.innerText.includes('Classopat') && !!document.querySelector('#tabs a.on[data-t=\"classopat\"]')"));
  await evalJS("document.querySelector('#co-name').value='Smoke Student';document.querySelector('#co-add').requestSubmit()");
  await delay(100);assert.ok(await evalJS("document.body.innerText.includes('Smoke Student')"));
  await evalJS("document.querySelector('[data-co=plus]').click()");assert.ok(await evalJS("document.body.innerText.includes('1 puan')"));

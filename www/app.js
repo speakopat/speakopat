@@ -23,6 +23,7 @@ function home(){
  ${heroArt()}</section>
  ${goalCard()}
  <div class="grid">
+ <a class="card" href="#classopat"><div class="stat">Class tools</div><b>Classopat</b><div class="muted">Manage classes, students and points</div></a>
  <a class="card" href="#learn"><div class="stat">${U.length} units</div><b>Grammar library</b><div class="muted">${total} topics, kurallar Türkçe</div></a>
  <a class="card" href="#practice"><div class="stat">${U.reduce((a,u)=>a+u.topics.reduce((b,t)=>b+t.q.length,0),0)}</div><b>Practice questions</b><div class="muted">Anında geri bildirim</div></a>
  <a class="card" href="#speak"><div class="stat">${S.length}</div><b>Speaking questions</b><div class="muted">Çarkıfelek ve sayaç</div></a>
@@ -1811,7 +1812,7 @@ const featureRoute=route;
 route=function(){
  const h=location.hash;
  dStop();
- if(classopat.route())return;
+ if(classopat.route()){document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on",a.dataset.t==="classopat"));window.scrollTo(0,0);return;}
  if(studio.route())return;
  if(classroom.route())return;
  if(h==='#tourney'&&TRN.R){tAdvance();if(TRN.cur&&DU.tm&&DU.phase==='end'){tDone()}tSave()}

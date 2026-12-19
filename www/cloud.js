@@ -136,11 +136,11 @@ function loginView() {
   const tabs = `<div class="row" style="margin-bottom:14px">${[['join', 'Join my class'], ['in', 'Sign in'], ['teacher', 'Teacher'], ['family', 'Family']].map(([k, l]) => `<button class="btn sm ${mode === k ? '' : 'alt'}" data-lm="${k}">${l}</button>`).join('')}</div>`;
   let form;
   if (mode === 'join') form = `<form id="joinf" class="qcard" style="max-width:520px">
-   <p class="muted">Öğretmeninin verdiği sınıf kodunu kullan. Gerçek soyadını yazma: adın ve soyadının baş harfi yeterli (ör. Elif K.).</p>
-   <label>Name<br><input class="namein" id="jname" maxlength="24" required placeholder="Elif K."></label>
+   <p class="muted">Öğretmeninin verdiği sınıf kodunu kullan. Gerçek soyadını yazma: adın ve soyadının baş harfi yeterli (ör. Ozan K.).</p>
+   <label>Name<br><input class="namein" id="jname" maxlength="24" required placeholder="Ozan K."></label>
    <label>Class<br><select id="jcls">${CLS.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}</select></label>
    <label>Class code<br><input class="namein" id="jcode" maxlength="12" required autocomplete="off"></label>
-   <label>Username<br><input class="namein" id="juser" maxlength="20" required autocomplete="username" placeholder="elifk9a"></label>
+   <label>Username<br><input class="namein" id="juser" maxlength="20" required autocomplete="username" placeholder="ozank9a"></label>
    <label>PIN (6 digits)<br><input class="namein" id="jpin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="new-password"></label>
    <div class="row" style="margin-top:12px"><button class="btn">Join</button><span id="lmsg" class="muted"></span></div></form>`;
   else if (mode === 'in') form = `<form id="inf" class="qcard" style="max-width:520px">
