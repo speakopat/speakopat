@@ -232,15 +232,18 @@ function spinTo(n,cb){
  const done=()=>cb(k);const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;setTimeout(done,reduce?50:4300);
 }
 let SP={u:'all',lv:'all'};
-const spPool=()=>S.filter(x=>(SP.u==='all'||x.u===SP.u)&&(SP.lv==='all'||x.lv===SP.lv));
+const spMatch=(v,x)=>SPKMULTISOURCES.unpack(v).some(s=>s==='all'||s===x.u||s==='s:'+x.u+'~'+x.t);
+const spPool=()=>S.filter(x=>spMatch(SP.u,x)&&(SP.lv==='all'||x.lv===SP.lv));
+const spGroups=(v,lv)=>spCatalog.list('all',lv).filter(g=>spMatch(v,{u:g.u,t:g.t}));
+const spCount=(v,lv)=>spGroups(v,lv).reduce((n,g)=>n+spCatalog.countGroup(g,lv),0);
 function speakView(uid){
- if(uid)SP.u=uid;
+ if(uid&&uid!=='all')SP.u=uid;
  let pool=spPool();if(!pool.length){SP.lv='all';pool=spPool()}
  const segs=SP.u==='all'?SU().filter(u=>pool.some(x=>x.u===u.id)).map(u=>({l:(u.id==='gen'?'★ ':'U'+u.n+' ')+u.title,f:x=>x.u===u.id})):[...new Set(pool.map(x=>x.t))].map(t=>({l:t,f:x=>x.t===t}));
  SP.segs=segs;
  return `<h1>Speaking wheel</h1><p class="muted">Çarkı çevir, gelen soruyu sayaç bitene kadar cevapla. Sınıfta projeksiyonda kullanmak için "Big screen" moduna geç.</p>
- <div class="row" style="margin-bottom:16px"><label for="spu"><b>Unit</b></label><select id="spu"><option value="all">All units (${spCatalog.count('all',SP.lv)})</option>${SU().filter(u=>S.some(x=>x.u===u.id)).map(u=>`<option value="${u.id}" ${SP.u===u.id?'selected':''}>${esc(suName(u))} (${spCatalog.count(u.id,SP.lv)})</option>`).join('')}</select>
- <label for="splv"><b>Level</b></label><select id="splv"><option value="all">All levels</option>${LVS.map(l=>{const n=spCatalog.count(SP.u,l);return n?`<option value="${l}" ${SP.lv===l?'selected':''}>${l} (${n})</option>`:''}).join('')}</select>
+ <div class="row" style="margin-bottom:16px"><label for="spu"><b>Unit</b></label><select id="spu"><option value="all">All units (${spCatalog.count('all',SP.lv)})</option>${SU().filter(u=>S.some(x=>x.u===u.id)).map(u=>`<option value="${u.id}" ${SP.u===u.id?'selected':''}>${esc(suName(u))} (${spCatalog.count(u.id,SP.lv)})</option>`).join('')}<optgroup label="Speaking topics">${[...new Map(S.map(x=>[x.u+"~"+x.t,x])).entries()].map(([k,x])=>`<option value="s:${esc(k)}">${esc(x.t)} · ${esc(x.u)}</option>`).join('')}</optgroup></select>
+ <label for="splv"><b>Level</b></label><select id="splv"><option value="all">All levels</option>${LVS.map(l=>{const n=spCount(SP.u,l);return n?`<option value="${l}" ${SP.lv===l?'selected':''}>${l} (${n})</option>`:''}).join('')}</select>
  <label for="spt"><b>Timer</b></label><select id="spt">${[30,60,90,120].map(s=>`<option ${s===store.get('timer',60)?'selected':''} value="${s}">${s} sec</option>`).join('')}</select><button class="btn sm alt" id="bigb">Big screen</button></div>
  <div class="spin">${wheelSvg(segs.map(s=>s.l))}<div class="prompt" id="pcard"><span class="chip">Ready</span><div class="big">Spin the wheel to get a speaking question.</div><p class="muted">Tip: answer in at least three sentences and give a reason (because, so, although).</p></div></div>`;
 }
@@ -374,10 +377,19 @@ function logBattle(){const l=store.get('blog',[]);const s=B.teams.slice().sort((
 function battleView(){if(B.phase==='q'||B.phase==='reveal')return battleQ();if(B.phase==='end')return battleEnd();return battleSetup()}
 function bRender(){app.innerHTML=battleView();store.set('battle',B)}
 function bTick(){bStop();bTimer=setInterval(()=>{B.left--;const t=document.getElementById('btm'),b=document.getElementById('bbar');if(t)t.textContent=B.left>0?B.left:"Time's up!";if(b)b.style.width=Math.max(0,B.left/B.secs*100)+'%';if(B.left<=0){bStop();if(B.phase==='q'){B.picksAt=B.picksAt||{}}}},1000)}
+function battleSourcePool(src){
+ if(src.startsWith('multi:'))return SPKMULTISOURCES.mixPools(SPKMULTISOURCES.unpack(src),battleSourcePool,1000);
+ const pk=PK.find(p=>p.id===src),[,tp]=topicById(src);
+ if(pk){const [,lt]=topicById({'p-psc':'present','p-pspc':'past','p-fut':'future','p-comp':'comparison','p-modal':'obligation'}[pk.id]||'');return pk.q.concat(lt?lt.q:[]).filter(q=>q[0]==='mc')}
+ if(tp){let qs=tp.q.slice();PK.forEach(p=>{if({'present':'p-psc','past':'p-pspc','future':'p-fut','comparison':'p-comp','obligation':'p-modal'}[tp.id]===p.id)qs=qs.concat(p.q)});return qs.filter(q=>q[0]==='mc')}
+ return U.filter(u=>src==='mixed'||u.id===src).flatMap(u=>u.topics.flatMap(t=>t.q.filter(q=>q[0]==='mc')));
+}
 function bStart(){let pool=[];const pk=PK.find(p=>p.id===B.src),[,tp]=topicById(B.src);
- if(pk){pool=pk.q.slice();const [,lt]=topicById({'p-psc':'present','p-pspc':'past','p-fut':'future','p-comp':'comparison','p-modal':'obligation'}[pk.id]||'');if(lt)lt.q.forEach(q=>{if(q[0]==='mc')pool.push(q)})}
+ if(B.src.startsWith('multi:'))pool=battleSourcePool(B.src);
+ else if(pk){pool=pk.q.slice();const [,lt]=topicById({'p-psc':'present','p-pspc':'past','p-fut':'future','p-comp':'comparison','p-modal':'obligation'}[pk.id]||'');if(lt)lt.q.forEach(q=>{if(q[0]==='mc')pool.push(q)})}
  else if(tp){pool=tp.q.filter(q=>q[0]==='mc');PK.forEach(p=>{if({'present':'p-psc','past':'p-pspc','future':'p-fut','comparison':'p-comp','obligation':'p-modal'}[tp.id]===p.id)pool=pool.concat(p.q)})}
  else (B.src==='mixed'?U:U.filter(u=>u.id===B.src)).forEach(u=>u.topics.forEach(t=>t.q.forEach(q=>{if(q[0]==='mc')pool.push(q)})));
+ if(!pool.length){notify('Bu seçimde uygun soru yok. Başka konu seçin.');return false;}
  B.qs=shuffle(pool).slice(0,B.nq);B.teams=TC.slice(0,B.nteams).map((t,k)=>({n:(B.names[k]||'Team '+t[0]).trim()||'Team '+t[0],c:t[1],s:0,pick:null,gain:0,at:0}));B.i=0;bRound()}
 function bRound(){B.phase='q';B.left=B.secs;B.teams.forEach(t=>{t.pick=null;t.gain=0;t.at=0});bRender();bTick();playNewQ()}
 function bReveal(){bStop();const q=B.qs[B.i];B.teams.forEach(t=>{t.gain=t.pick===q[3]?100+Math.round(50*Math.max(0,t.at)/B.secs):0;t.s+=t.gain});B.phase='reveal';bRender();B.teams.some(t=>t.gain>0)?playPoints():playFail()}
@@ -467,7 +479,7 @@ app.addEventListener('change',e=>{
  if(e.target.id==='bsrc'){B.src=e.target.value;store.set('battle',B)}
  if(e.target.id==='bnq'){B.nq=+e.target.value;store.set('battle',B)}
  if(e.target.id==='bsec'){B.secs=+e.target.value;store.set('battle',B)}
- if(e.target.id==='spu'){location.hash=e.target.value==='all'?'speak':'speak-'+e.target.value}
+ if(e.target.id==='spu'){SP.u=e.target.value;location.hash='speak';route()}
  if(e.target.id==='spt'){store.set('timer',+e.target.value)}
  if(e.target.id==='wlv'){WR.lv=e.target.value;route()}
  if(e.target.id==='wflv'){WF.lv=e.target.value;route()}
@@ -779,7 +791,7 @@ function chaosView(){if(!CH.cur)chaosNew();const c=CH.cur;
 
 /* ---------- Fun mode ---------- */
 let FQ={lv:'all',cat:'all',i:null};
-const funPool=()=>FN.funny.map((x,i)=>({i,lv:x[0],q:x[1],c:funCat(x[1])})).filter(x=>lvOK(x.lv,FQ.lv)&&(FQ.cat==='all'||x.c===FQ.cat));
+const funPool=()=>FN.funny.map((x,i)=>({i,lv:x[0],q:x[1],c:funCat(x[1])})).filter(x=>lvOK(x.lv,FQ.lv)&&SPKMULTISOURCES.includes(FQ.cat,x.c));
 function funView(){const p=funPool();if(FQ.i==null||!p.some(x=>x.i===FQ.i))FQ.i=p.length?pick(p).i:null;const x=FQ.i!=null?FN.funny[FQ.i]:null;
  return `${modeBar('funq')}<h1>😂 Fun mode</h1><p class="muted">Komik ve hayal gücü isteyen sorular: "Would you rather…", "What if…", rol yapma görevleri. En az 3 cümle ve bir sebep (because) ile cevapla.</p>
  <div class="row" style="margin-bottom:12px">${lvSel('fqlv',FQ.lv,'Max level')}<label for="fqcat"><b>Type</b></label><select id="fqcat">${Object.entries(FCAT).map(([k,l])=>`<option value="${k}" ${FQ.cat===k?'selected':''}>${l}</option>`).join('')}</select><span class="muted">${p.length} questions</span></div>
@@ -883,11 +895,15 @@ const PIT=window.SPKLANG==='it';
 const DK=[['1','2','3','4'],['7','8','9','0']];
 function pSrcOptions(sel){const G=window.GEN;const o=(v,l)=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(l)}</option>`;let h='';
  if(G){const by={};G.cats.forEach(c=>{(by[c.grp]=by[c.grp]||[]).push(c)});Object.keys(by).forEach(g=>{h+=`<optgroup label="♾ ${esc(g)}">${by[g].map(c=>o('g:'+c.id,c.title)).join('')}</optgroup>`})}
- h+=`<optgroup label="📘 Units">${U.concat(LU).map(u=>o('u:'+u.id,(u.ling?'':'Unit ')+u.n+': '+u.title)).join('')}</optgroup>`;
+ h+='<optgroup label="Trivia Talk">'+triviaBank.groups.map(g=>o('tv:'+g.id,g.title)).join('')+'</optgroup>';
+ h+=`<optgroup label="Units">${U.concat(LU).map(u=>o('u:'+u.id,(u.ling?'':'Unit ')+u.n+': '+u.title)).join('')}</optgroup>`;
  h+=U.concat(LU).map(u=>`<optgroup label="${esc((u.ling?'':'Unit ')+u.n+': '+u.title)}">${u.topics.filter(t=>t.q&&t.q.length).map(t=>o('t:'+t.id,t.title)).join('')}</optgroup>`).join('');return h}
-function pSrcName(src){if(!src)return '';const [k,id]=[src.slice(0,src.indexOf(':')),src.slice(src.indexOf(':')+1)];if(k==='g'){const c=(window.GEN?GEN.cats:[]).find(x=>x.id===id);return c?c.title:id}if(k==='u'){const u=U.concat(LU).find(x=>x.id===id);return u?u.title:id}const [,t]=topicById(id);return t?t.title:id}
+function pSrcName(src){if(!src)return '';if(src.startsWith('multi:'))return SPKMULTISOURCES.unpack(src).map(pSrcName).join(' + ');const [k,id]=[src.slice(0,src.indexOf(':')),src.slice(src.indexOf(':')+1)];if(k==='g'){const c=(window.GEN?GEN.cats:[]).find(x=>x.id===id);return c?c.title:id}if(k==='u'){const u=U.concat(LU).find(x=>x.id===id);return u?u.title:id}const [,t]=topicById(id);return t?t.title:id}
 function toMC(q,sib){if(q[0]==='mc')return q;const right=String(q[2][0]);const d=sib.map(x=>x[0]==='mc'?x[2][x[3]]:String(x[2][0])).filter(a=>norm(a)!==norm(right));if(d.length<2)return null;const u=[...new Set(shuffle(d))].slice(0,3);const o=shuffle([right,...u]);return ['mc',q[1],o,o.indexOf(right),q[3]]}
-function pPool(src,n){const [k,id]=[src.slice(0,src.indexOf(':')),src.slice(src.indexOf(':')+1)];let raw=[];
+function pPool(src,n){
+ if(src.startsWith('multi:'))return SPKMULTISOURCES.mixPools(SPKMULTISOURCES.unpack(src),s=>pPool(s,n),n);
+ if(src.startsWith('tv:')||src.startsWith('w:'))return shuffle(studioSources.questions(src)).filter(q=>q.opts&&q.opts.length>=2).slice(0,n).map(q=>['mc',q.text,q.opts,q.right,'']);
+ const [k,id]=[src.slice(0,src.indexOf(':')),src.slice(src.indexOf(':')+1)];let raw=[];
  if(k==='g'&&window.GEN)raw=GEN.make(id,n*3);
  else{const ts=k==='u'?((U.concat(LU).find(x=>x.id===id)||{topics:[]}).topics):[topicById(id)[1]].filter(Boolean);const base=ts.flatMap(t=>t.q||[]);raw=shuffle(base.concat(base.map(q=>window.GEN?GEN.variant(q,base):q)))}
  const out=[],seen=new Set();for(const q of raw){const m=toMC(q,raw);if(!m||m[2].length<2||seen.has(m[1]))continue;seen.add(m[1]);if(m[2].length>4){const r=m[2][m[3]];const w=shuffle(m[2].filter((_,i)=>i!==m[3])).slice(0,3);const o=shuffle([r,...w]);out.push(['mc',m[1],o,o.indexOf(r),m[4]])}else out.push(m);if(out.length>=n)break}return out}
@@ -1787,12 +1803,12 @@ const classopat=SPKCLASSOPATUI.create({app,esc,store,route:()=>route(),C:SPKCLAS
 const studioSources=SPKSTUDIOSOURCES.create({vocab:V,speaking:S,makeQuestions:src=>pPool(src,100),baseWords:SPKSTUDIO.words,trivia:triviaBank,escape:esc,language:GIT?'it':'en'});
 const studio=SPKSTUDIOUI.create({app,esc,store,route:()=>route(),units:U.concat(LU),speaking:S,fun:SPK.fun,engine:SPKSTUDIO,shuffle,
  sourceOptions:()=>'<option value="all">Tüm içerikler</option>'+pSrcOptions('')+studioSources.extraOptions(),
- sourceQuestions:studioSources.questions,sourceWords:studioSources.words,sourceEngine:SPKSTUDIOSOURCES,playPoints,answerSound,playNewQ});
+ sourceQuestions:src=>src.startsWith('multi:')?SPKMULTISOURCES.mixPools(SPKMULTISOURCES.unpack(src),studioSources.questions,5000):studioSources.questions(src),sourceWords:src=>src.startsWith('multi:')?SPKMULTISOURCES.mixPools(SPKMULTISOURCES.unpack(src),studioSources.words,5000):studioSources.words(src),sourceEngine:SPKSTUDIOSOURCES,playPoints,answerSound,playNewQ});
 const featurePlay=playHub;
 playHub=function(){return '<div class="card sec"><h2>Classopat</h2><p>Sınıf yönetimi ve akıllı tahta araçları</p><a class="btn" href="#classopat">Classopat aç</a></div>'+'<div class="card sec"><h2>Game Studio</h2><p>LP Duel, card battles and traditional games</p><a class="btn" href="#game-studio">Open Game Studio</a></div>'+'<div class="card sec"><h2>'+(GIT?'Giochi orali':'Speaking games')+'</h2><p>'+(GIT?'Duello, torneo, squadre e Taboo':'Duel, tournament, team battle and Taboo')+'</p><a class="btn" href="#speaking-games">'+(GIT?'Apri giochi orali':'Open speaking games')+'</a></div>'+featurePlay.apply(this,arguments)};
 let browseSpeakingId=null,browseSpeakingPage=0;
 function speakingBrowser(){
- const groups=spCatalog.list(SP.u,SP.lv);
+ const groups=spGroups(SP.u,SP.lv);
  if(!groups.length)return '';
  if(!groups.some(g=>g.id===browseSpeakingId)){browseSpeakingId=groups[0].id;browseSpeakingPage=0;}
  const options=groups.map(g=>{
@@ -1828,7 +1844,7 @@ document.addEventListener('click',e=>{
 });
 const featureSpeak=speakView;
 speakView=function(){const html=featureSpeak.apply(this,arguments);return '<div class="row sec"><a class="btn sm alt" href="#speaking-games">'+(GIT?'Giochi orali':'Speaking games')+'</a></div>'+html+speakingBrowser()};
-const classroom=SPKCLASS.create({app,esc,store,speaking:S,units:SU(),lang:featureLang,tourney:SPKTOURNEY,playNewQ,playPoints});
+const classroom=SPKCLASS.create({app,esc,store,speaking:S,units:SU(),multi:SPKMULTISOURCES,lang:featureLang,tourney:SPKTOURNEY,playNewQ,playPoints});
 const featureRoute=route;
 route=function(){
  const h=location.hash;
@@ -1859,6 +1875,7 @@ const previousRoute=route;
 route=function(){if(phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();return result;};
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;
 quizView=function(){if(Q&&Q.i<Q.pool.length&&(soundedQuiz!==Q||soundedIndex!==Q.i)){soundedQuiz=Q;soundedIndex=Q.i;playNewQ();}return renderQuiz.apply(this,arguments);};
+SPKMULTISOURCES.install(app);
 Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playOk,playFail,playNewQ,playPoints,playDone,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
 window.addEventListener('hashchange',()=>route());
 loadSong();loadNotif();loadFail();loadPoints();

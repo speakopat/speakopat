@@ -208,7 +208,8 @@
   ]
 ];
   function create(context) {
-    const {app, esc, store, speaking, units, lang, tourney, playNewQ, playPoints} = context;
+    const {app, esc, store, speaking, units, lang, tourney, playNewQ, playPoints, multi} = context;
+    const matches=(v,x)=>(multi?multi.unpack(v):[v]).some(t=>t==='all'||t===x.u||t==='s:'+x.u+'~'+x.t);
     const it = lang === 'it', tr = (a,b) => it ? b : a;
     const labels = {duel:tr('Speaking duel','Duello orale'), tournament:tr('Speaking tournament','Torneo orale'),
       team:tr('Speaking team battle','Sfida a squadre'), taboo:'Taboo'};
@@ -273,7 +274,9 @@
       mode=k;initDraft(k); const teams=isTeam(k);
       const hint=teams?tr('One team per line. Use Team name | student, student.','Una squadra per riga. Usa Nome squadra | studente, studente.'):tr('One student name per line, 2 to 16.','Un nome per riga, da 2 a 16.');
       const opts=Array.from(new Map(speaking.map(x=>[x.u,units.find(u=>u.id===x.u)||{id:x.u,title:x.u}])).values());
-      wrap('<h1>'+esc(labels[k])+'</h1><form id="sg-setup" class="qcard"><p class="muted">'+tr('Build your roster below. Press Enter to add a student.','Crea il gruppo qui sotto. Premi Invio per aggiungere uno studente.')+'</p><div id="sg-roster">'+rosterHtml()+'</div><details class="sec"><summary>'+tr('Paste names in bulk','Incolla più nomi')+'</summary><p>'+esc(hint)+'</p><textarea id="sg-names" rows="4" style="width:100%"></textarea></details><div class="row sec"><label>'+tr('Topic','Argomento')+' <select id="sg-topic"><option value="all">'+tr('All units','Tutte le unità')+'</option>'+opts.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.title)+'</option>').join('')+'</select></label><label>'+tr('Level','Livello')+' <select id="sg-level">'+['all','Pre-A1','A1','A2','B1','B2','C1','C2'].map(x=>'<option value="'+x+'">'+x+'</option>').join('')+'</select></label><label>'+tr('Seconds','Secondi')+' <select id="sg-secs">'+[30,60,90,120].map(x=>'<option '+(x===60?'selected':'')+'>'+x+'</option>').join('')+'</select></label><label>'+tr('Rounds','Turni')+' <select id="sg-rounds">'+[1,2,3,4,5].map(x=>'<option '+(x===3?'selected':'')+'>'+x+'</option>').join('')+'</select></label></div><p id="sg-error" role="alert"></p><button class="btn">'+tr('Start game','Inizia')+'</button> '+btn('menu',tr('Back','Indietro'),true)+'</form>');
+      const topics=[...new Map(speaking.map(x=>[x.u+'~'+x.t,x])).entries()];
+      const topicOptions='<optgroup label="Topics">'+topics.map(([id,x])=>'<option value="s:'+esc(id)+'">'+esc(x.t)+'</option>').join('')+'</optgroup>';
+      wrap('<h1>'+esc(labels[k])+'</h1><form id="sg-setup" class="qcard"><p class="muted">'+tr('Build your roster below. Press Enter to add a student.','Crea il gruppo qui sotto. Premi Invio per aggiungere uno studente.')+'</p><div id="sg-roster">'+rosterHtml()+'</div><details class="sec"><summary>'+tr('Paste names in bulk','Incolla più nomi')+'</summary><p>'+esc(hint)+'</p><textarea id="sg-names" rows="4" style="width:100%"></textarea></details><div class="row sec"><label>'+tr('Topic','Argomento')+' <select id="sg-topic"><option value="all">'+tr('All units','Tutte le unità')+'</option>'+opts.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.title)+'</option>').join('')+topicOptions+'</select></label><label>'+tr('Level','Livello')+' <select id="sg-level">'+['all','Pre-A1','A1','A2','B1','B2','C1','C2'].map(x=>'<option value="'+x+'">'+x+'</option>').join('')+'</select></label><label>'+tr('Seconds','Secondi')+' <select id="sg-secs">'+[30,60,90,120].map(x=>'<option '+(x===60?'selected':'')+'>'+x+'</option>').join('')+'</select></label><label>'+tr('Rounds','Turni')+' <select id="sg-rounds">'+[1,2,3,4,5].map(x=>'<option '+(x===3?'selected':'')+'>'+x+'</option>').join('')+'</select></label></div><p id="sg-error" role="alert"></p><button class="btn">'+tr('Start game','Inizia')+'</button> '+btn('menu',tr('Back','Indietro'),true)+'</form>');
     }
     function start(form) {
       const team=isTeam(mode), bulk=document.getElementById('sg-names').value.trim();
@@ -283,7 +286,7 @@
       const error=SPKROSTER.validate(entries,team);
       if(error){document.getElementById('sg-error').textContent=tr('Add 2–6 teams or 2–16 players. Every team needs a name and at least one unique student.','Aggiungi 2–6 squadre o 2–16 giocatori. Ogni squadra deve avere un nome e almeno uno studente unico.');return;}
       const topic=document.getElementById('sg-topic').value, level=document.getElementById('sg-level').value;
-      if(mode!=='taboo'&&!speaking.some(x=>(topic==='all'||x.u===topic)&&(level==='all'||x.lv===level))){document.getElementById('sg-error').textContent=tr('No prompts for this selection. Choose another level or topic.','Nessuna domanda per questa selezione. Scegli un altro livello o argomento.');return;}
+      if(mode!=='taboo'&&!speaking.some(x=>matches(topic,x)&&(level==='all'||x.lv===level))){document.getElementById('sg-error').textContent=tr('No prompts for this selection. Choose another level or topic.','Nessuna domanda per questa selezione. Scegli un altro livello o argomento.');return;}
       state={mode,entries,topic,level,secs:+document.getElementById('sg-secs').value,rounds:+document.getElementById('sg-rounds').value,
         phase:'ready',scores:Object.fromEntries(entries.map(x=>[x.name,0])),turn:0,used:[],deadline:0,match:null};
       const names=entries.map(x=>x.name);
@@ -292,7 +295,7 @@
       save(); render();
     }
     function pickPrompt() {
-      const pool=speaking.filter(x=>(state.topic==='all'||x.u===state.topic)&&(state.level==='all'||x.lv===state.level));
+      const pool=speaking.filter(x=>matches(state.topic,x)&&(state.level==='all'||x.lv===state.level));
       const fresh=pool.filter(x=>!state.used.includes(x.q)), base=(fresh.length?fresh:pool)[Math.floor(Math.random()*(fresh.length||pool.length))];
       if(!base) return tr('Describe a skill you would like to learn.','Descrivi un’abilità che vorresti imparare.');
       state.used.push(base.q); return base.q;

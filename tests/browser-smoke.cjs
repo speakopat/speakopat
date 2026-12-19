@@ -25,6 +25,17 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  await delay(100);assert.ok(await evalJS("document.body.innerText.includes('Smoke Student')"));
  await evalJS("document.querySelector('[data-co=plus]').click()");assert.ok(await evalJS("document.body.innerText.includes('1 puan') && document.querySelector('#co-feedback').textContent.includes('+1')"));
  await evalJS("document.querySelector('[data-co=minus]').click()");assert.ok(await evalJS("document.querySelector('#co-feedback').classList.contains('negative')"));
+ for(const [page,id] of [['duel','dsrc'],['tourney','tsrc'],['battle','bsrc'],['studio-lp','studio-source'],['speaking-games','sg-topic']]){
+  if(page==='speaking-games'){await nav(page);await evalJS("document.querySelector('[data-sg^=setup]').click()");await delay(100);}
+  else await nav(page);
+  const ok=await evalJS("(()=>{let s=document.getElementById("+JSON.stringify(id)+");return !!s&&s.hidden&&document.querySelectorAll('.multi-source-picker input[type=checkbox]').length>2})()");
+  assert.ok(ok,page+' multiple source picker');
+ }
+ await nav('duel');
+ await evalJS("(()=>{let p=document.querySelector('.multi-source-picker'),b=[...p.querySelectorAll('input[type=checkbox]')].filter(x=>!['all','mixed','g:mix'].includes(x.value));b[0].click();b[1].click();})()");
+ assert.ok(await evalJS("document.querySelector('#dsrc').value.startsWith('multi:')"));
+ await evalJS("document.querySelector('#duelf').requestSubmit()");await delay(100);
+ assert.ok(await evalJS("!!document.querySelector('[data-dp]')"));
  await nav('studio-lp');assert.ok(await evalJS("!!document.querySelector('#studio-setup')"));
  await evalJS("document.querySelector('#studio-setup').requestSubmit()");await delay(100);
  assert.ok(await evalJS("document.body.innerText.includes('4000 LP')"));
