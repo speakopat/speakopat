@@ -208,7 +208,7 @@
   ]
 ];
   function create(context) {
-    const {app, esc, store, speaking, units, lang, tourney} = context;
+    const {app, esc, store, speaking, units, lang, tourney, playNewQ, playPoints} = context;
     const it = lang === 'it', tr = (a,b) => it ? b : a;
     const labels = {duel:tr('Speaking duel','Duello orale'), tournament:tr('Speaking tournament','Torneo orale'),
       team:tr('Speaking team battle','Sfida a squadre'), taboo:'Taboo'};
@@ -298,6 +298,7 @@
       state.used.push(base.q); return base.q;
     }
     function prepareMatch(a,b,ref) {
+      playNewQ?.();
       state.match={a,b,ref,prompt:pickPrompt(),speaker:0,marks:[],deadline:0};
       state.phase='speak'; save(); render();
     }
@@ -315,7 +316,7 @@
       if(!state || state.phase!=='judge' || !state.match)return;
       const m=state.match, fields=['fluency','vocab','clarity'];
       const marks=fields.map(k=>Math.max(0,Math.min(3,+document.getElementById('sg-'+k).value||0)));
-      m.marks.push(marks.reduce((a,b)=>a+b,0)); m.deadline=0;
+      m.marks.push(marks.reduce((a,b)=>a+b,0)); m.deadline=0;if(m.marks.at(-1)>0)playPoints?.();
       if(m.a && m.b && m.speaker===0){m.speaker=1;state.phase='speak';save();render();return;}
       if(m.a && m.b){
         const a=m.marks[0], b=m.marks[1];
@@ -334,6 +335,7 @@
       m.winner=winner; state.phase='result';save();render();
     }
     function teamTurn() {
+      playNewQ?.();
       const ix=state.turn%state.entries.length, team=state.entries[ix];
       state.match={a:team.name,b:null,member:team.members[Math.floor(state.turn/state.entries.length)%team.members.length],prompt:pickPrompt(),marks:[],deadline:0};
       state.phase=state.mode==='taboo'?'taboo':'speak'; state.turn++;
@@ -414,7 +416,7 @@
       else if(k==='winner')finishMatch(a==='0'?state.match.a:state.match.b);
       else if(k==='next')next();
       else if(k==='show'){state.match.show=!state.match.show;save();render();}
-      else if(['correct','skip','forbidden'].includes(k)){const m=state.match;if(k==='correct')m.points++;if(k==='forbidden')m.points--;m.pos++;m.show=true;save();render();}
+      else if(['correct','skip','forbidden'].includes(k)){const m=state.match;if(k==='correct'){m.points++;playPoints?.();}else playNewQ?.();if(k==='forbidden')m.points--;m.pos++;m.show=true;save();render();}
       else if(k==='tabooend'){state.match.deadline=0;state.scores[state.match.a]+=state.match.points;state.phase='result';save();render();}
     }
     function click(e){const b=e.target.closest('[data-sg]');if(b&&app.contains(b)){e.preventDefault();handle(b.dataset.sg);}}

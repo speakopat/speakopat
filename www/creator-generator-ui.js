@@ -1,9 +1,9 @@
 (function(root,factory){const a=factory();if(typeof module==='object'&&module.exports)module.exports=a;if(root)root.SPKGENERATORUI=a;})(typeof window!=='undefined'?window:null,function(){
 'use strict';
-function create({app,esc,store,refresh,baseIdeas,ideas,engine}){
+function create({app,esc,store,refresh,baseIdeas,ideas,engine,extra=()=>[]}){
  const key='creator-saved-v1';let saved=store.get(key,[]),results=[],config=null;
  const all=new Map(ideas.map(x=>[String(x.id),x]));
- const find=id=>all.get(String(id))||results.find(x=>x.id===id)||saved.find(x=>x.id===id);
+ const find=id=>all.get(String(id))||extra().find(x=>String(x.id)===String(id))||results.find(x=>x.id===id)||saved.find(x=>x.id===id);
  const isSaved=id=>saved.some(x=>String(x.id)===String(id));
  const save=()=>store.set(key,saved);
  const link=(label,hash)=>'<a class="btn sm alt" href="#'+esc(hash)+'">'+esc(label)+'</a>';

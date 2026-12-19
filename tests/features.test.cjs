@@ -8,6 +8,8 @@ for(const lang of ['en','it'])test(lang+' grammar, speaking and trivia banks',()
  const app=apps[lang]=boot(lang),{features:f,ctx}=app,exp=ctx.SPKEXP;
  for(const u of f.U)for(const t of u.topics){
   if(t.test)continue;
+  if(u.track){assert.ok(t.q.length>=5,t.id);for(const q of t.q)assert.ok(q[0]==='mc'&&q[2][q[3]]!=null,t.id);continue;}
+  if(u.foundation){assert.ok(t.q.length>=300,t.id);continue;}
   const bank=exp.grammarBank(t,f.GEN,lang,ctx.SPKITGRAM);
   assert.equal(bank.length,400,t.id);
   assert.equal(new Set(bank.map(q=>exp.norm(q[1]))).size,400,t.id);

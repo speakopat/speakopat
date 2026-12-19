@@ -332,6 +332,8 @@ function hostView() {
      ${lit.length ? grp('📚 Literature', lit.map(unitBlock).join('')) : ''}
      ${exam.length ? grp('🎓 Exams (YDS, YDT, Cambridge, IELTS)', exam.map(unitBlock).join('')) : ''}
      ${window.GEN ? grp('♾ Endless (new questions every game)', GEN.cats.filter(c => !/^i?vs:(?!all)/.test(c.id)).map(c => cb('g:' + c.id, esc(c.title), esc(c.grp))).join(''), true) + grp('⚖️ Tense comparisons (every pair)', GEN.cats.filter(c => /^i?vs:(?!all)/.test(c.id)).map(c => cb('g:' + c.id, esc(c.title))).join('')) : ''}
+     ${grp('🗣 Speaking topics', [...new Map((K.speaking||[]).map(x=>[String(x.u)+'~'+String(x.t),x])).entries()].map(([id,x])=>cb('s:'+id,esc(x.t),esc(x.u))).join(''))}
+     ${grp('🧠 Trivia Talk', (K.triviaGroups||[]).map(g=>cb('x:trivia:'+g.id,esc(g.title),g.indexes.length+' questions')).join(''))}
      ${grp('🌍 Culture & fun', cb('x:facts', 'Facts about English') + cb('x:trivia', 'Trivia (general knowledge)') + cb('x:idioms', 'Idioms & expressions TR ↔ EN') + cb('x:literal', '😂 Literal translation game'))}
      <h2>2. Level</h2><div class="row">${LV.map(l => `<label><input type="checkbox" name="hlv" value="${l}" checked> ${l}</label>`).join('')}</div>
      <h2>3. Question types</h2><div class="row"><label><input type="checkbox" name="hty" value="mc" checked> Quiz (4 answers)</label><label><input type="checkbox" name="hty" value="tf"> True or false</label><label><input type="checkbox" name="hty" value="type"> Type the answer</label></div>
@@ -354,12 +356,13 @@ function rawFrom(src, lvs) {
   if (k === 'p') { const p = PK.find(x => x.id === id); if (p) out.push(...p.q) }
   else if (k === 'u') { const u = allU.find(x => x.id === id); if (u) u.topics.forEach(t => okLv(t.lv) && out.push(...t.q)) }
   else if (k === 't') { for (const u of allU) for (const t of u.topics) if (t.id === id) out.push(...t.q) }
+  else if (k === 's') { for(const x of K.speaking||[]) if(String(x.u)+'~'+String(x.t)===id&&x.q&&okLv(x.lv))out.push(['manual',x.q,[],null,'Discuss your answer.']); }
   else if (k === 'v') { const L = (K.vocab || []).find(x => (x.k || 'c-' + x.lv) === id); if (L) { const ws = L.sets.flatMap(s => s.w); ws.forEach(w => { const o = shuffle(ws.filter(x => x[1] !== w[1])).slice(0, 3).map(x => x[1]); const opts = shuffle([w[1], ...o]); out.push(['mc', `What does “${w[0]}” mean?`, opts, opts.indexOf(w[1]), w[2] || '']); out.push(['gap', `${w[1]} = ___ (English)`, [w[0]], w[2] || '']) }) } }
   else if (k === 'w') { (K.watch || []).filter(w => w.lv === id).forEach(w => { (w.mc || []).forEach(m => out.push(['mc', `[${w.title}] ${m[0]}`, m[1], m[2], ''])); const vs = w.vocab || []; vs.forEach(v => { const o = shuffle(vs.filter(x => x !== v)).slice(0, 3).map(x => x[1]); if (o.length < 2) return; const opts = shuffle([v[1], ...o]); out.push(['mc', `[${w.title}] “${v[0]}” means…`, opts, opts.indexOf(v[1]), '']) }) }) }
   else if (k === 'g') { if (window.GEN) out.push(...GEN.make(id, 40)) }
   else if (k === 'x') {
     if (id === 'facts') (F.facts || []).forEach(f => { const opts = shuffle([f[2], ...f[3]]); out.push(['mc', f[1], opts, opts.indexOf(f[2]), f[0]]) });
-    if (id === 'trivia') (F.trivia || []).filter(t => okLv(t[1])).forEach(t => { const opts = shuffle([t[3], ...t[4]]); out.push(['mc', t[2], opts, opts.indexOf(t[3]), t[5]]) });
+    if (id === 'trivia' || id.startsWith('trivia:')) (F.trivia || []).filter((t,i) => okLv(t[1]) && (id==='trivia'||(K.triviaGroups||[]).find(g=>g.id===id.slice(7))?.indexes.includes(i))).forEach(t => { const opts = shuffle([t[3], ...t[4]]); out.push(['mc', t[2], opts, opts.indexOf(t[3]), t[5]]) });
     if (id === 'idioms' || id === 'literal') { const I = (K.idioms || []).filter(x => okLv(x[1])); const en = x => x[3].split(' / ')[0]; I.forEach(x => { const o = shuffle(I.filter(y => y !== x && y[0] === x[0])).slice(0, 3);
       if (id === 'idioms') { const opts = shuffle([en(x), ...o.map(en)]); out.push(['mc', `English for “${x[2]}”?`, opts, opts.indexOf(en(x)), x[5]]) }
       else { const opts = shuffle([x[2], ...o.map(y => y[2])]); out.push(['mc', `😂 Word for word: ${x[4]}. Which Turkish expression?`, opts, opts.indexOf(x[2]), 'Natural English: ' + x[3]]) } }) }
@@ -392,10 +395,10 @@ async function createGame(srcs, classes, n, secs, types, lvs, mode, lpStart = 40
   mode = ['royale','lp','cards'].includes(mode) ? mode : 'classic'; lpStart = [2000,4000,8000].includes(lpStart) ? lpStart : 4000; store.set('hmode', mode); store.set('hcardkind',cardKind);
   const pin = String(Math.floor(100000 + Math.random() * 900000));
   if(mode==='cards' && !srcs.length) {
-    srcs=cardKind==='grammar'?U.map(u=>'u:'+u.id):['x:trivia',...(window.SPK?.vocab||[]).map(v=>'v:'+(v.k||'c-'+v.lv))];
+    srcs=cardKind==='speaking'?[...new Set((window.SPK?.speaking||[]).map(x=>'s:'+String(x.u)+'~'+String(x.t)))]:cardKind==='grammar'?U.map(u=>'u:'+u.id):['x:trivia',...(window.SPK?.vocab||[]).map(v=>'v:'+(v.k||'c-'+v.lv))];
   }
   const raw = [...new Map(srcs.flatMap(s => rawFrom(s, lvs)).map(r => [r[1], r])).values()];
-  const qs = mode==='cards' && cardKind==='speaking' ? shuffle((window.SPK?.speaking||[]).filter(x=>x.q).slice()).slice(0,n).map(x=>({kind:'manual',text:x.q,opts:[]})) : [];
+  const qs = mode==='cards' && cardKind==='speaking' ? shuffle(raw).slice(0,n).map(r=>({kind:'manual',text:r[1],opts:[],why:r[4]||'Discuss your answer.'})) : [];
   if(!qs.length) for (const r of shuffle(raw)) { const q = toLive(r, types, raw); if (q) qs.push(q); if (qs.length >= n) break }
   if (!qs.length) { notify('Bu seçimden soru çıkmadı. Başka konu ya da soru tipi seç.'); return }
   S.game = { pin, qs, secs, classes, mode, lpStart, cardKind, alive: null };
@@ -422,7 +425,7 @@ async function hostStep(action) {
       const ok = q.kind === 'manual' ? !!S.grades?.[a.uid] : q.kind === 'type' ? q.answers.some(x => normA(x) === normA(a.a)) : a.a === q.correct; if (typeof a.a === 'number' && tally[a.a] != null) tally[a.a]++;
       if(q.kind==='manual') {p.lastCorrect=ok;batch.update(fb.doc(ref,'players',a.uid),{lastCorrect:ok});}
       if (ok) { okIds.add(a.uid); nOk++; const pts = 500 + Math.round(500 * Math.max(0, Math.min(1, a.left / g.secs))); p.score = (p.score || 0) + pts; p.streak = (p.streak || 0) + 1; batch.update(fb.doc(ref, 'players', a.uid), { score: p.score, streak: p.streak }) } else if (p.streak) { p.streak = 0; batch.update(fb.doc(ref, 'players', a.uid), { streak: 0 }) } });
-    let outNow = 0, saved = false;
+    let outNow = 0, saved = false, lpLost = 0;
     if (royale) { const aliveIds = Object.keys(players).filter(id => !players[id].out);
       if (aliveIds.length && !aliveIds.some(id => okIds.has(id))) saved = true; // everybody missed: nobody is out this round
       else aliveIds.filter(id => !okIds.has(id)).forEach(id => { players[id].out = true; players[id].outQ = g.qi; outNow++; batch.update(fb.doc(ref, 'players', id), { out: true, outQ: g.qi }) });
@@ -430,11 +433,11 @@ async function hostStep(action) {
     if (g.mode === 'cards') {
       for(const p of Object.values(players)) { p.lp=p.lp??g.lpStart??4000;p.shield=!!p.shield; }
       for(const [id,p] of Object.entries(players)) if(!p.out&&!okIds.has(id)) {
-        if(p.shield)p.shield=false;else p.lp=Math.max(0,p.lp-1000);
+        if(p.shield)p.shield=false;else {const before=p.lp;p.lp=Math.max(0,p.lp-1000);if(p.lp<before)lpLost++;}
       }
       ans.forEach(d=>{const a=d.data(),p=players[a.uid];if(!p||!okIds.has(a.uid)||p.lp<=0)return;
         const target=Object.entries(players).find(([id,v])=>id!==a.uid&&v.lp>0)?.[1];
-        if(target&&['attack','shield','heal'].includes(a.card))SPKSTUDIO.cardEffect(a.card,p,target,g.lpStart||4000);
+        if(target&&['attack','shield','heal'].includes(a.card)){const before=target.lp;SPKSTUDIO.cardEffect(a.card,p,target,g.lpStart||4000);if(target.lp<before)lpLost++;}
       });
       for(const [id,p] of Object.entries(players)){p.out=p.lp===0;if(p.out)outNow++;batch.update(fb.doc(ref,'players',id),{lp:p.lp,shield:p.shield,out:p.out});}
       g.alive=Object.values(players).filter(p=>!p.out).length;
@@ -443,7 +446,7 @@ async function hostStep(action) {
       for (const [id, p] of Object.entries(players)) {
         const before = p.lp ?? g.lpStart ?? 4000;
         const lp = Math.max(0, before - (!p.out && !okIds.has(id) ? 1000 : 0));
-        p.lp = lp; p.out = lp === 0;
+        if(lp<before)lpLost++;p.lp = lp; p.out = lp === 0;
         if (p.out && before > 0) outNow++;
         batch.update(fb.doc(ref, 'players', id), { lp, out: p.out });
       }
@@ -453,7 +456,7 @@ async function hostStep(action) {
     const list = Object.values(players).sort(rank);
     const byCls = {}; list.forEach(p => { (byCls[p.cls] = byCls[p.cls] || { cls: p.cls, sum: 0, n: 0 }); byCls[p.cls].sum += p.score || 0; byCls[p.cls].n++ });
     const classBoard = Object.values(byCls).map(c => ({ cls: c.cls, avg: Math.round(c.sum / c.n), n: c.n })).sort((a, b) => b.avg - a.avg);
-    batch.update(ref, { phase: 'reveal', correct: ['type','manual'].includes(q.kind) ? -1 : q.correct, answers: q.kind === 'type' ? q.answers : null, why: q.why || '', tally, nOk, nAns, board: list.slice(0, 10).map(p => ({ name: p.name, cls: p.cls, avatar: p.avatar || '', score: p.score || 0, lp: p.lp ?? null, out: !!p.out })), classBoard, ...((royale || ['lp','cards'].includes(g.mode)) ? { alive: g.alive, outNow, saved, survivors: list.filter(p => !p.out).slice(0, 50).map(p => p.name), last: g.alive <= 1 } : {}) });
+    batch.update(ref, { phase: 'reveal', lpLost, correct: ['type','manual'].includes(q.kind) ? -1 : q.correct, answers: q.kind === 'type' ? q.answers : null, why: q.why || '', tally, nOk, nAns, board: list.slice(0, 10).map(p => ({ name: p.name, cls: p.cls, avatar: p.avatar || '', score: p.score || 0, lp: p.lp ?? null, out: !!p.out })), classBoard, ...((royale || ['lp','cards'].includes(g.mode)) ? { alive: g.alive, outNow, saved, survivors: list.filter(p => !p.out).slice(0, 50).map(p => p.name), last: g.alive <= 1 } : {}) });
     await batch.commit();
   } else if (action === 'end') {
     await fb.updateDoc(ref, { phase: 'end' }); store.set('hostgame', null);
@@ -472,7 +475,7 @@ function renderGame(g, host) {
   const q = g.q || { text: '', opts: [], kind: 'mc' }, kind = q.kind || 'mc', royale = g.mode === 'royale', iOut = ['royale','lp','cards'].includes(g.mode) && !host && S.meOut;
   if (iOut && g.phase === 'reveal' && S.outShown !== true) { S.outShown = true; A.playFail && A.playFail() }
   if (g.phase === 'q' && S.fxQi !== g.qi) { S.fxQi = g.qi; A.playNewQ && A.playNewQ() }
-  if (host && g.phase === 'reveal' && S.fxRev !== g.qi) { S.fxRev = g.qi; if (g.nOk && A.playPoints) A.playPoints() }
+  if (host && g.phase === 'reveal' && S.fxRev !== g.qi) { S.fxRev = g.qi; if ((g.lpLost || g.nOk) && A.playPoints) A.playPoints() }
   const qt = esc(q.text).replace(/_{3,}( _{3,})*/, '<span style="border-bottom:3px solid var(--coral);padding:0 1.2em"></span>').replace(/\[\[say:([^\]]+)\]\]/g, (_, w) => A.sayBtn(w));
   const mine = S.myAns && S.myAns.qi === g.qi ? S.myAns.a : null;
   const tiles = kind === 'type' ? '' : q.opts.map((o, k) => {
@@ -495,7 +498,7 @@ function renderGame(g, host) {
    ${royaleRev}${g.phase === 'reveal' ? `${!host ? `<div class="fb ${myOk ? 'ok' : 'no'}">${myOk ? 'Correct!' : mine == null ? 'No answer.' : 'Not this time.'} ${esc(g.why || '')}</div>` : `<div class="fb ok">${g.nAns != null ? `<b>${g.nOk}/${g.nAns} correct.</b> ` : ''}${esc(g.why || '')}</div>`}<div class="sec board">${boardList(g.board, g.classBoard)}</div>` : ''}
    ${host ? `<div class="row" style="margin-top:14px">${g.phase === 'q' ? kind==='manual' ? '<button class="btn" data-host="review">Grade speaking</button>' : `<button class="btn" data-host="reveal">Reveal answer</button>` : `<button class="btn" data-host="next">${g.qi + 1 < g.total && !((royale || ['lp','cards'].includes(g.mode)) && g.last) ? 'Next question' : 'Final results'}</button>`}<button class="btn alt" data-host="end">End game</button></div>` : ''}`;
   if (!host) { const tf = el('typef'); if (tf) { el('typein').focus(); tf.onsubmit = e => { e.preventDefault(); const v = el('typein').value.trim(); if (v) S.sendAns && S.sendAns(v) } } }
-  if (g.phase === 'reveal' && !host && S.notedQi !== g.qi) { S.notedQi = g.qi; if (myOk) (A.playPoints || A.playOk || A.playNotif)(); else if (A.playFail) A.playFail() }
+  if (g.phase === 'reveal' && !host && S.notedQi !== g.qi) { S.notedQi = g.qi; if (myOk) (A.playPoints || A.playOk || A.playNotif)(); else if (['lp','cards'].includes(g.mode)&&g.lpLost&&A.playPoints) A.playPoints(); else if (A.playFail) A.playFail() }
 }
 setInterval(() => { document.querySelectorAll('[data-ends]').forEach(t => { const l = Math.max(0, Math.round((+t.dataset.ends - Date.now()) / 1000)); t.textContent = l > 0 ? l : "Time's up!" }) }, 500);
 

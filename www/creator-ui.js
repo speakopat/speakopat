@@ -1,6 +1,6 @@
 (function(root,factory){const a=factory();if(typeof module==='object'&&module.exports)module.exports=a;if(root)root.SPKCREATORUI=a;})(typeof window!=='undefined'?window:null,function(){
 'use strict';
-function create({app,esc,store,refresh,ideas,plays,generator}){
+function create({app,esc,store,refresh,ideas,plays,generator,sources}){
  const types=['Classroom','Class reel','Personal reel','Pronunciation','Vlog','Challenge'];
  let page=0,savedOnly=false;const pageSize=24;
  const key='creator-v1';let state=store.get(key,{entries:[],handle:'speakopat',people:[]}),filter='all',query='',month=new Date().toISOString().slice(0,7),selectedBoard='';
@@ -11,15 +11,15 @@ function create({app,esc,store,refresh,ideas,plays,generator}){
  const button=(label,action,extra='')=>'<button type="button" class="btn sm alt" data-cr="'+action+'" '+extra+'>'+label+'</button>';
  const link=(label,url)=>'<a class="btn sm alt" href="'+esc(url)+'">'+esc(label)+'</a>';
  function studio(){
- const list=(savedOnly?generator.saved():ideas).filter(x=>(filter==='all'||x.type===filter)&&[x.title,x.prompt,x.type].join(' ').toLowerCase().includes(query.toLowerCase()));
+ const list=(savedOnly?generator.saved():ideas.concat(sources.generated())).filter(x=>(filter==='all'||x.type===filter)&&[x.title,x.prompt,x.type].join(' ').toLowerCase().includes(query.toLowerCase()));
  const pages=Math.max(1,Math.ceil(list.length/pageSize));page=Math.min(page,pages-1);const visible=list.slice(page*pageSize,(page+1)*pageSize);
  const handle=/^[A-Za-z0-9._]{1,30}$/.test(state.handle)?state.handle:'speakopat';
  return '<a class="crumb" href="#">‹ Ana sayfa</a><h1>ESL Studio</h1><p class="muted">Sınıf oyunları, İngilizce vlog ve kısa video fikirleri. Her kartta uygulama adımları var.</p>'+
  '<div class="qcard"><div class="row">'+link('Instagram hesabı','https://www.instagram.com/'+handle+'/')+link('Instagram ESL fikirleri','https://www.instagram.com/explore/tags/learnenglish/')+link('TikTok ESL keşfet','https://www.tiktok.com/tag/learnenglish')+link('TikTok eğitim örnekleri','https://newsroom.tiktok.com/studytok-top-teachers-to-follow-this-exam-season?lang=en-IE')+link('Telaffuz etkinliği örnekleri','https://englishwithjennifer.wordpress.com/2025/03/28/tesol-2025-highlights-listening-and-pronunciation-on-instagram-and-beyond/')+'</div>'+
  '<form id="cr-handle" class="row"><label>Instagram kullanıcı adı <input class="namein" name="handle" maxlength="30" required value="'+esc(handle)+'"></label><button class="btn sm">Kaydet</button></form><p class="muted">Keşif bağlantıları güncel paylaşımları açar. Fikirlerin viral olacağı garanti edilmez.</p></div>'+
- '<div class="row sec">'+link('✨ Benzer fikir generatoru','#esl-generator')+button(savedOnly?'Tüm fikirler':'★ Kaydedilen fikirler','saved')+button('Ayın en iyi influencerı · puan tablosu','board')+
+ '<div class="row sec">'+link('Kaynaklar ve toplu üretim','#esl-sources')+link('✨ Benzer fikir generatoru','#esl-generator')+button(savedOnly?'Tüm fikirler':'★ Kaydedilen fikirler','saved')+button('Ayın en iyi influencerı · puan tablosu','board')+
  '</div><div class="row sec"><label>Tür <select id="cr-filter"><option value="all">Tümü</option>'+types.map(t=>'<option '+(filter===t?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label><form id="cr-search" class="row"><input class="namein" name="q" placeholder="Fikir ara" value="'+esc(query)+'"><button class="btn sm">Ara</button></form></div>'+
- '<p class="muted">'+list.length+' fikir · '+(page+1)+' / '+pages+'</p><div class="grid">'+visible.map(x=>'<article class="card"><span class="chip">'+esc(x.type)+' · '+esc(x.level)+' · '+x.minutes+' dk</span><h3>'+esc(x.title)+'</h3><p>'+esc(x.prompt)+'</p><details><summary>Uygulama adımları</summary><ol>'+x.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol></details>'+generator.controls(x)+'</article>').join('')+'</div><div class="row sec">'+button('‹ Önceki','prev')+button('Sonraki ›','next')+'</div>'+
+ '<p class="muted">'+list.length+' fikir · '+(page+1)+' / '+pages+'</p><div class="grid">'+visible.map(x=>'<article class="card"><span class="chip">'+esc(x.type)+' · '+esc(x.level)+' · '+x.minutes+' dk</span><h3>'+esc(x.title)+'</h3><p>'+esc(x.prompt)+'</p>'+(x.referenceUrl?link('Kaynağı aç',x.referenceUrl):'')+'<details><summary>Uygulama adımları</summary><ol>'+x.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol></details>'+generator.controls(x)+'</article>').join('')+'</div><div class="row sec">'+button('‹ Önceki','prev')+button('Sonraki ›','next')+'</div>'+
  '<p class="muted">Öğrenciler canlı sunum veya özel kayıtla da katılabilir. Paylaşım için okul kurallarını ve gerekli izinleri kontrol edin.</p>';
  }
  function leaderboard(){
@@ -54,7 +54,7 @@ function create({app,esc,store,refresh,ideas,plays,generator}){
  }
  function route(){
  const h=location.hash.slice(1);
- if(generator.route())return true;
+ if(sources.route()||generator.route())return true;
  if(h==='esl-studio')app.innerHTML=studio();
  else if(h==='creator-board')app.innerHTML=leaderboard();
  else if(h==='full-drama'||h.startsWith('full-drama/'))app.innerHTML=full(h);
