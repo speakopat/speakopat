@@ -1,5 +1,9 @@
 node_modules/
-android/
 ios/
 dist/
 desktop/dist/
+
+# Android signing credentials
+*.jks
+*.keystore
+key.properties

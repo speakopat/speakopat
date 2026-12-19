@@ -66,6 +66,8 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  await nav('phrase-practice');assert.ok(await evalJS("document.querySelectorAll('[data-ph-answer]').length===4"));
  await evalJS("document.querySelector('[data-trans-open]').click()");assert.ok(await evalJS("!document.querySelector('[data-trans-panel]').hidden"));
  await nav('q-mixed');assert.ok(await evalJS("!!document.querySelector('[data-trans-open]')"));
+ const cues=await evalJS("(()=>{const old=window.Audio,seen=[];window.Audio=class{constructor(src){this.src=src;seen.push(src)}play(){return Promise.resolve()}pause(){}};try{SPKAPP.playNewQ();SPKAPP.playDuelQ();return seen}finally{window.Audio=old}})()");
+ assert.ok(cues[0].endsWith('sounds/correct.mp3')&&cues[1].endsWith('sounds/newq.mp3'),JSON.stringify(cues));
  assert.deepEqual(errors,[]);console.log('Browser smoke passed',JSON.stringify(practice));
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{
  if(ws)ws.close();if(chrome?.pid){try{if(process.platform==='win32')execFileSync('taskkill',['/PID',String(chrome.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});else chrome.kill();}catch{}}server.close();

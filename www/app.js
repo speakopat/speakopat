@@ -66,19 +66,19 @@ function unit(id){
 /* ---------- vocabulary (Pre-A1 to C2, Cambridge exams) ---------- */
 function vSet(id){for(const L of V)for(const s of L.sets)if(s.id===id)return [L,s];return null}
 const vClean=w=>w.replace(/\s*\(v\)$/,'');
-function vQs(s){const L=V.find(x=>x.sets.includes(s))||{sets:[s]};const all=[].concat(...L.sets.map(x=>x.w));const out=[];
- s.w.forEach((w,i)=>{const en=vClean(w[0]),others=k=>shuffle(s.w.filter(x=>x!==w)).concat(shuffle(all.filter(x=>x!==w))).slice(0,2).map(x=>k===0?vClean(x[0]):x[1]);const why=`${en} = ${w[1]}. Örnek: ${w[2]}`;
-  const tgt=en.includes('→')?en.split('→')[1].trim():en;const re=new RegExp('\\b'+tgt.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i');
-  if(i%3===2&&!tgt.includes('/')&&re.test(w[2]))out.push(['gap',w[2].replace(re,'___'),[tgt.toLowerCase()],why]);
-  else if(i%3===1){const o=shuffle([en,...others(0)]);out.push(['mc',`Which word means "${w[1]}"?`,o,o.indexOf(en),why])}
-  else{const o=shuffle([w[1],...others(1)]);out.push(['mc',`What does "${en}" mean?`,o,o.indexOf(w[1]),why])}});return out}
+let vHintIndex=null;
+function vHints(){return vHintIndex||(vHintIndex=SPKVOCABHINTS.index(V.flatMap(l=>l.sets.flatMap(s=>s.w.map(vT)))));}
+function vHintText(text,word){return SPKVOCABHINTS.hint(text,word,window.SPKLANG==='it');}
+function vQs(s){return s.w.flatMap((w,i)=>{const target=vT(w),m=wordInExample(w),opts=SPKVOCABHINTS.choices(target,vHints());if(!opts)return [];
+ const prompt=i%3===2&&m?w[2].replace(m.re,'___'):'Which word means "'+w[1]+'"?';
+ return [['mc',vHintText(prompt,target),opts,opts.indexOf(SPKVOCABHINTS.key(target)),target+' = '+w[1]+'. '+w[2]]];});}
 function vPct(s){return scores()['v:'+s.id]||0}
 const vk=L=>L.k||L.lv,vL=k=>V.find(x=>vk(x)===k),vT=w=>{const e=vClean(w[0]);return e.includes('→')?e.split('→')[1].trim():e};
 function wordInExample(w){const t=vT(w);if(!t||t.includes('/'))return null;const re=new RegExp('\\b'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i');const m=String(w[2]).match(re);return m?{t,re,word:m[0]}:null;}
-function vSpell(s){return s.w.flatMap(w=>{const m=wordInExample(w);if(!m)return [];return [['gap','Complete the sentence: '+w[2].replace(m.re,'___'),[m.t.toLowerCase()],m.t+' = '+w[1]+'. Örnek: '+w[2]]];});}
-function vSent(s){return s.w.flatMap(w=>{const m=wordInExample(w);if(!m)return [];const pool=s.w.filter(x=>x!==w&&wordInExample(x)).map(vT).filter(x=>x!==m.t);
- const opts=shuffle([m.word,...shuffle([...new Set(pool)]).slice(0,3)]);if(opts.length<3)return [];
- return [['mc',w[2].replace(m.re,'___'),opts,opts.indexOf(m.word),m.t+' = '+w[1]]];});}
+function vSpell(s){return s.w.flatMap(w=>{const m=wordInExample(w);if(!m)return [];const opts=SPKVOCABHINTS.spelling(m.t,vHints());if(!opts)return [];
+ return [['mc',vHintText('Complete the sentence: '+w[2].replace(m.re,'___'),m.t),opts,opts.indexOf(SPKVOCABHINTS.key(m.t)),m.t+' = '+w[1]+'. '+w[2]]];});}
+function vSent(s){return s.w.flatMap(w=>{const m=wordInExample(w);if(!m)return [];const opts=SPKVOCABHINTS.choices(m.t,vHints());if(!opts)return [];
+ return [['mc',vHintText(w[2].replace(m.re,'___'),m.t),opts,opts.indexOf(SPKVOCABHINTS.key(m.t)),m.t+' = '+w[1]]];});}
 let FC=null,MT=null;
 function flashView(id){const r=vSet(id);if(!r)return vocabHome();const [L,s]=r;if(!FC||FC.id!==id)FC={id,i:0,flip:false,ord:s.w.map((_,i)=>i),known:0};const w=s.w[FC.ord[FC.i]];
  return `<a class="crumb" href="#vs-${s.id}">‹ ${esc(s.title)}</a><h1>Flashcards ${lvB(L.lv)}</h1><p class="muted">Karta dokun: çevir. ${FC.i+1} / ${s.w.length}</p>
@@ -319,7 +319,7 @@ function answerSound(ok){ok?playOk():playFail()}
 let bxAudio=null;function playFx(n){try{if(bxAudio)bxAudio.pause();bxAudio=new Audio('sounds/'+n+'.mp3');bxAudio.play().catch(()=>{})}catch(e){}}
 let pointsUrl=null,pointsAudio=null;
 async function loadPoints(){const b=await songGet('points')||await songGet('class_points');if(pointsUrl)URL.revokeObjectURL(pointsUrl);pointsUrl=b?URL.createObjectURL(b):null;}
-function playNewQ(){playFx('newq')}function playPoints(){if(pointsUrl){try{if(pointsAudio)pointsAudio.pause();pointsAudio=new Audio(pointsUrl);pointsAudio.play().catch(()=>playFx('points'));}catch(e){playFx('points');}}else playFx('points');}
+function playNewQ(){playNotif()}function playDuelQ(){playFx('newq')}function playPoints(){if(pointsUrl){try{if(pointsAudio)pointsAudio.pause();pointsAudio=new Audio(pointsUrl);pointsAudio.play().catch(()=>playFx('points'));}catch(e){playFx('points');}}else playFx('points');}
 let dAudio=null;function playDone(){if(document.querySelector('.celebrate'))return;if(dAudio)dAudio.pause();dAudio=new Audio('sounds/complete.mp3');dAudio.play().catch(ding)}
 function playNotif(){if(document.querySelector('.celebrate'))return;if(nAudio)nAudio.pause();if(notifUrl){nAudio=new Audio(notifUrl);nAudio.play().catch(ding)}else ding()}
 function notify(msg,quiet){if(!quiet)playNotif();let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t)}t.textContent=msg;t.className='show';clearTimeout(t._h);t._h=setTimeout(()=>{t.className=''},3200)}
@@ -391,7 +391,7 @@ function bStart(){let pool=[];const pk=PK.find(p=>p.id===B.src),[,tp]=topicById(
  else (B.src==='mixed'?U:U.filter(u=>u.id===B.src)).forEach(u=>u.topics.forEach(t=>t.q.forEach(q=>{if(q[0]==='mc')pool.push(q)})));
  if(!pool.length){notify('Bu seçimde uygun soru yok. Başka konu seçin.');return false;}
  B.qs=shuffle(pool).slice(0,B.nq);B.teams=TC.slice(0,B.nteams).map((t,k)=>({n:(B.names[k]||'Team '+t[0]).trim()||'Team '+t[0],c:t[1],s:0,pick:null,gain:0,at:0}));B.i=0;bRound()}
-function bRound(){B.phase='q';B.left=B.secs;B.teams.forEach(t=>{t.pick=null;t.gain=0;t.at=0});bRender();bTick();playNewQ()}
+function bRound(){B.phase='q';B.left=B.secs;B.teams.forEach(t=>{t.pick=null;t.gain=0;t.at=0});bRender();bTick();playDuelQ()}
 function bReveal(){bStop();const q=B.qs[B.i];B.teams.forEach(t=>{t.gain=t.pick===q[3]?100+Math.round(50*Math.max(0,t.at)/B.secs):0;t.s+=t.gain});B.phase='reveal';bRender();B.teams.some(t=>t.gain>0)?playPoints():playFail()}
 
 /* router */
@@ -659,13 +659,13 @@ const snd=n=>SNDS.find(x=>x.n===+n);
 const KIND=(()=>{const n=k=>(PH.sounds||[]).filter(x=>x.k===k).length;return window.SPKLANG==='it'?{c:`Consonanti (${n('c')})`,v:`Vocali (${n('v')})`,d:`Suoni speciali: gl, gn, sc, doppie (${n('d')})`}:{c:`Consonants (${n('c')})`,v:`Vowels (${n('v')})`,d:`Diphthongs (${n('d')})`}})();
 
 /* ---------- speech recognition & scoring ---------- */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition||window.SPKMOBILESPEECH?.available();
 const normT=t=>String(t).toLowerCase().replace(/[’']/g,"'").replace(/[^a-z' ]/g,' ').replace(/\s+/g,' ').trim();
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
 function sim(target,heard){const t=normT(target),h=normT(heard);if(!t||!h)return 0;if(t===h)return 1;
  const tw=t.split(' '),hw=h.split(' ');if(tw.length===1){return Math.max(0,1-lev(t,h.replace(/ /g,''))/Math.max(t.length,h.length))}
  let hit=0;const used=new Set();tw.forEach(w=>{let best=0,bj=-1;hw.forEach((x,j)=>{if(used.has(j))return;const s=1-lev(w,x)/Math.max(w.length,x.length);if(s>best){best=s;bj=j}});if(bj>=0&&best>0.5){used.add(bj);hit+=best}});return hit/tw.length}
-function listenOnce(){return new Promise((res,rej)=>{let done=false;const r=new SR();r.lang='en-GB';r.maxAlternatives=5;r.interimResults=false;r.continuous=false;
+function listenOnce(){if(window.SPKMOBILESPEECH?.available())return window.SPKMOBILESPEECH.listen(window.SPKLANG==='it'?'it-IT':'en-GB');return new Promise((res,rej)=>{let done=false;const r=new SR();r.lang='en-GB';r.maxAlternatives=5;r.interimResults=false;r.continuous=false;
  r.onresult=e=>{done=true;res([...e.results[0]].map(x=>({t:x.transcript.trim(),c:x.confidence||0})))};r.onerror=e=>{if(!done){done=true;rej(e.error||'error')}};r.onend=()=>{if(!done){done=true;res([])}};try{r.start()}catch(err){rej('busy')}
  setTimeout(()=>{try{r.stop()}catch(e){}},7000)})}
 const RULES=[[/th/,/\b[^ ]*(t|s|d|z|f)/,'θ','ð'],[/^w|\sw/,/^v|\sv/,'w'],[/^v|\sv/,/^w|\sw|^b|\sb/,'v'],[/ng\b/,/n\b/,'ŋ'],[/^h|\sh/,/^[aeiou]|\s[aeiou]/,'h']];
@@ -944,7 +944,7 @@ function dTimer(){
  dT=setInterval(update,250);update();
 }
 function dRound(){DU.phase='q';DU.left=DU.secs;DU.deadline=Date.now()+DU.secs*1000;
- DU.pick=[null,null];DU.at=[0,0];DU.g=[0,0];dRender();playNewQ();dTimer()}
+ DU.pick=[null,null];DU.at=[0,0];DU.g=[0,0];dRender();playDuelQ();dTimer()}
 function dPick(k,j){if(DU.phase!=='q'||DU.pick[k]!=null)return;DU.pick[k]=j;DU.at[k]=Math.max(0,DU.left);if(DU.pick[0]!=null&&DU.pick[1]!=null)dReveal();else dRender()}
 function dReveal(){dStop();if(DU.phase!=='q')return;const q=DU.qs[DU.i];const first=[0,1].filter(k=>DU.pick[k]===q[3]).sort((a,b)=>DU.at[b]-DU.at[a])[0];
  [0,1].forEach(k=>{DU.g[k]=DU.pick[k]===q[3]?100+Math.round(50*DU.at[k]/DU.secs)+(k===first?25:0):0;DU.s[k]+=DU.g[k]});DU.phase='reveal';(DU.g[0]+DU.g[1]>0)?playPoints():playFail();dRender()}
@@ -1803,7 +1803,7 @@ const classopat=SPKCLASSOPATUI.create({app,esc,store,route:()=>route(),C:SPKCLAS
 const studioSources=SPKSTUDIOSOURCES.create({vocab:V,speaking:S,makeQuestions:src=>pPool(src,100),baseWords:SPKSTUDIO.words,trivia:triviaBank,escape:esc,language:GIT?'it':'en'});
 const studio=SPKSTUDIOUI.create({app,esc,store,route:()=>route(),units:U.concat(LU),speaking:S,fun:SPK.fun,engine:SPKSTUDIO,shuffle,
  sourceOptions:()=>'<option value="all">Tüm içerikler</option>'+pSrcOptions('')+studioSources.extraOptions(),
- sourceQuestions:src=>src.startsWith('multi:')?SPKMULTISOURCES.mixPools(SPKMULTISOURCES.unpack(src),studioSources.questions,5000):studioSources.questions(src),sourceWords:src=>src.startsWith('multi:')?SPKMULTISOURCES.mixPools(SPKMULTISOURCES.unpack(src),studioSources.words,5000):studioSources.words(src),sourceEngine:SPKSTUDIOSOURCES,playPoints,answerSound,playNewQ});
+ sourceQuestions:src=>src.startsWith('multi:')?SPKMULTISOURCES.mixPools(SPKMULTISOURCES.unpack(src),studioSources.questions,5000):studioSources.questions(src),sourceWords:src=>src.startsWith('multi:')?SPKMULTISOURCES.mixPools(SPKMULTISOURCES.unpack(src),studioSources.words,5000):studioSources.words(src),sourceEngine:SPKSTUDIOSOURCES,playPoints,answerSound,playNewQ,playDuelQ});
 const featurePlay=playHub;
 playHub=function(){return '<div class="card sec"><h2>Classopat</h2><p>Sınıf yönetimi ve akıllı tahta araçları</p><a class="btn" href="#classopat">Classopat aç</a></div>'+'<div class="card sec"><h2>Game Studio</h2><p>LP Duel, card battles and traditional games</p><a class="btn" href="#game-studio">Open Game Studio</a></div>'+'<div class="card sec"><h2>'+(GIT?'Giochi orali':'Speaking games')+'</h2><p>'+(GIT?'Duello, torneo, squadre e Taboo':'Duel, tournament, team battle and Taboo')+'</p><a class="btn" href="#speaking-games">'+(GIT?'Apri giochi orali':'Open speaking games')+'</a></div>'+featurePlay.apply(this,arguments)};
 let browseSpeakingId=null,browseSpeakingPage=0;
@@ -1876,9 +1876,9 @@ route=function(){if(phraseUI.route()||creator.route())return;const result=previo
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;
 quizView=function(){if(Q&&Q.i<Q.pool.length&&(soundedQuiz!==Q||soundedIndex!==Q.i)){soundedQuiz=Q;soundedIndex=Q.i;playNewQ();}return renderQuiz.apply(this,arguments);};
 SPKMULTISOURCES.install(app);
-Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playOk,playFail,playNewQ,playPoints,playDone,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
+Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playOk,playFail,playNewQ,playDuelQ,playPoints,playDone,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
 window.addEventListener('hashchange',()=>route());
 loadSong();loadNotif();loadFail();loadPoints();
 route();
-if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+if('serviceWorker' in navigator&&!window.Capacitor?.isNativePlatform?.()){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 }

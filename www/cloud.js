@@ -474,7 +474,7 @@ function renderGame(g, host) {
   if (g.phase === 'end') { box.innerHTML = `<h1>Final results</h1>${g.mode === 'royale' && (g.survivors || []).length ? `<div class="qcard" style="text-align:center;font-size:1.3em">👑 <b>${g.survivors.length === 1 ? 'Winner' : 'Winners'}:</b> ${g.survivors.map(esc).join(', ')}</div>` : ''}${(g.board || []).length ? `<div class="podium">${g.board.slice(0, 3).map((p, i) => `<div class="pod p${i + 1}"><div class="pn">${SPKAVATAR.html(p.avatar, p.name, 36)} ${esc(p.name)}</div><div class="pb">${['🥇', '🥈', '🥉'][i]}<br>${p.score}</div></div>`).join('')}</div>` : ''}${boardList(g.board, g.classBoard)}${host ? `<div class="row"><button class="btn" data-host="new">New game</button></div>` : ''}`; if (!S.endPlayed) { S.endPlayed = true; (A.playDone || A.playSong)() } return }
   const q = g.q || { text: '', opts: [], kind: 'mc' }, kind = q.kind || 'mc', royale = g.mode === 'royale', iOut = ['royale','lp','cards'].includes(g.mode) && !host && S.meOut;
   if (iOut && g.phase === 'reveal' && S.outShown !== true) { S.outShown = true; A.playFail && A.playFail() }
-  if (g.phase === 'q' && S.fxQi !== g.qi) { S.fxQi = g.qi; A.playNewQ && A.playNewQ() }
+  if (g.phase === 'q' && S.fxQi !== g.qi) { S.fxQi = g.qi; (['lp','cards','royale'].includes(g.mode) ? A.playDuelQ : A.playNewQ)?.() }
   if (host && g.phase === 'reveal' && S.fxRev !== g.qi) { S.fxRev = g.qi; if ((g.lpLost || g.nOk) && A.playPoints) A.playPoints() }
   const qt = esc(q.text).replace(/_{3,}( _{3,})*/, '<span style="border-bottom:3px solid var(--coral);padding:0 1.2em"></span>').replace(/\[\[say:([^\]]+)\]\]/g, (_, w) => A.sayBtn(w));
   const mine = S.myAns && S.myAns.qi === g.qi ? S.myAns.a : null;

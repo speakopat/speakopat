@@ -7,12 +7,18 @@
     "test:rules": "node tests/firestore-rest-smoke.cjs",
     "test:features": "node --test tests/*.test.cjs",
     "serve": "node scripts/serve.cjs",
-    "test:browser": "node tests/browser-smoke.cjs"
+    "test:browser": "node tests/browser-smoke.cjs",
+    "mobile:sync": "node scripts/prepare-mobile.cjs && cap sync android",
+    "android:open": "cap open android",
+    "android:debug": "cd android && gradlew.bat assembleDebug"
   },
   "devDependencies": {
-    "@capacitor/android": "^6.1.2",
-    "@capacitor/cli": "^6.1.2",
-    "@capacitor/core": "^6.1.2",
-    "@capacitor/ios": "^6.1.2"
+    "@capacitor/cli": "^8.7.1"
+  },
+  "dependencies": {
+    "@capacitor-community/speech-recognition": "^8.0.0",
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/ios": "^8.7.1"
   }
 }

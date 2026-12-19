@@ -17,7 +17,7 @@
   charades:['🎭','Charades','Kelimeyi konuşmadan canlandır.'],
   'tic-tac-toe':['❎','Quiz Tic-tac-toe','Doğru cevapla kare kazan.'],
   'quiz-bowl':['🏅','Quiz Bowl','Takımlar sırayla soruları yanıtlar.']};
- function create({app,esc,store,route,units,speaking,fun,engine,shuffle,sourceOptions,sourceQuestions,sourceWords,playPoints,sourceEngine,answerSound,playNewQ}){
+ function create({app,esc,store,route,units,speaking,fun,engine,shuffle,sourceOptions,sourceQuestions,sourceWords,playPoints,sourceEngine,answerSound,playNewQ,playDuelQ}){
   const E=engine;let state=null;
   const pick=a=>a[Math.floor(Math.random()*a.length)];
   const mix=a=>shuffle(a.slice());
@@ -58,12 +58,12 @@
     word:pick(words)||['word',''],grid:E.createGrid(words.slice(0,8).map(w=>w[0])),found:[],memory:mix(words.slice(0,6).flatMap((w,i)=>[{pair:i,text:w[0]},{pair:i,text:w[1]}])),
     matched:[],open:[],chain:[],ladder,step:0,board:Array(9).fill(''),letter:letter==='random'?pick('BCDFGHLMPRST'.split('')):letter,exampleRound:0,showExamples:false,cards:['attack','shield','heal'],card:null,target:1};
    if(id==='word-chain')state.chain=[pick(words)[0]];
-   playNewQ?.();route();
+   (['lp','grammar-cards','skills-cards','speaking-cards','tic-tac-toe','quiz-bowl'].includes(id)?playDuelQ:playNewQ)?.();route();
   }
   const current=()=>state.players[state.turn];
   const alive=()=>state.players.map((p,i)=>p.lp>0?i:-1).filter(i=>i>=0);
   function next(){
-   const s=state;s.round++;playNewQ?.();s.showExamples=false;s.exampleRound=0;if(s.id==='categories')s.letter=s.letterChoice==='random'?pick('BCDFGHLMPRST'.split('')):s.letterChoice;s.msg='';s.selected=null;s.card=null;s.open=[];
+   const s=state;s.round++;(['lp','grammar-cards','skills-cards','speaking-cards','tic-tac-toe','quiz-bowl'].includes(s.id)?playDuelQ:playNewQ)?.();s.showExamples=false;s.exampleRound=0;if(s.id==='categories')s.letter=s.letterChoice==='random'?pick('BCDFGHLMPRST'.split('')):s.letterChoice;s.msg='';s.selected=null;s.card=null;s.open=[];
    if(E.categories.slice(0,4).includes(s.id)&&alive().length<=1){s.phase='end';return;}
    if(['lp','grammar-cards','skills-cards','speaking-cards'].includes(s.id)){do{s.turn=(s.turn+1)%s.players.length;}while(current().lp<=0);}
    else s.turn=(s.turn+1)%s.players.length;
