@@ -673,12 +673,12 @@ const KIND=(()=>{const n=k=>(PH.sounds||[]).filter(x=>x.k===k).length;return win
 
 /* ---------- speech recognition & scoring ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition||window.SPKMOBILESPEECH?.available();
-const normT=t=>String(t).toLowerCase().replace(/[’']/g,"'").replace(/[^a-z' ]/g,' ').replace(/\s+/g,' ').trim();
+const normT=t=>String(t).toLowerCase().replace(/[’']/g,"'").replace(/[^\p{L}' ]/gu,' ').replace(/\s+/g,' ').trim();
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
 function sim(target,heard){const t=normT(target),h=normT(heard);if(!t||!h)return 0;if(t===h)return 1;
  const tw=t.split(' '),hw=h.split(' ');if(tw.length===1){return Math.max(0,1-lev(t,h.replace(/ /g,''))/Math.max(t.length,h.length))}
  let hit=0;const used=new Set();tw.forEach(w=>{let best=0,bj=-1;hw.forEach((x,j)=>{if(used.has(j))return;const s=1-lev(w,x)/Math.max(w.length,x.length);if(s>best){best=s;bj=j}});if(bj>=0&&best>0.5){used.add(bj);hit+=best}});return hit/tw.length}
-function listenOnce(){if(window.SPKMOBILESPEECH?.available())return window.SPKMOBILESPEECH.listen(window.SPKLANG==='it'?'it-IT':'en-GB');return new Promise((res,rej)=>{let done=false;const r=new SR();r.lang='en-GB';r.maxAlternatives=5;r.interimResults=false;r.continuous=false;
+function listenOnce(){if(window.SPKMOBILESPEECH?.available())return window.SPKMOBILESPEECH.listen(window.SPKLANG==='it'?'it-IT':'en-GB');return new Promise((res,rej)=>{let done=false;const r=new SR();r.lang=window.SPKLANG==='it'?'it-IT':'en-GB';r.maxAlternatives=5;r.interimResults=false;r.continuous=false;
  r.onresult=e=>{done=true;res([...e.results[0]].map(x=>({t:x.transcript.trim(),c:x.confidence||0})))};r.onerror=e=>{if(!done){done=true;rej(e.error||'error')}};r.onend=()=>{if(!done){done=true;res([])}};try{r.start()}catch(err){rej('busy')}
  setTimeout(()=>{try{r.stop()}catch(e){}},7000)})}
 const RULES=[[/th/,/\b[^ ]*(t|s|d|z|f)/,'θ','ð'],[/^w|\sw/,/^v|\sv/,'w'],[/^v|\sv/,/^w|\sw|^b|\sb/,'v'],[/ng\b/,/n\b/,'ŋ'],[/^h|\sh/,/^[aeiou]|\s[aeiou]/,'h']];
@@ -699,9 +699,10 @@ async function score(target,focus){const alts=await listenOnce();if(!alts.length
  let best=alts[0],bs=-1;alts.forEach(a=>{const s=sim(target,a.t);if(s>bs){bs=s;best=a}});
  const top=alts[0];let pct;if(normT(top.t)===normT(target))pct=Math.round(88+12*(top.c||0.8));else if(bs>=0.999)pct=Math.round(75+10*(best.c||0.5));else pct=Math.round(bs*80);
  pct=Math.max(0,Math.min(100,pct));return {pct,heard:top.t,tips:pct>=90?[]:tipsFor(target,top.t,focus)}}
+window.SPKPRON={score,listen:listenOnce,supported:()=>!!SR};
 const PST={};// per-row results this session
-function micRow(text,focus,key,ipa){return `<li class="mic-row" data-mt="${esc(text)}" data-mk="${esc(key)}" ${focus?`data-mf="${focus.n}"`:''}>${sayBtn(text)}<span class="mic-txt"><b>${esc(text)}</b>${ipa?` <span class="muted">${esc(ipa)}</span>`:''}<span class="mic-res">${PST[key]!=null?resHTML(PST[key]):''}</span></span><button class="btn sm mic-btn" data-mic aria-label="Say it">🎤 Say it</button></li>`}
-function resHTML(r){if(!r)return '';const c=r.pct>=85?'ok':r.pct>=60?'mid':'bad';return `<span class="pct ${c}">${r.pct}%</span>${r.heard?` <span class="muted">Heard: “${esc(r.heard)}”</span> <span>${r.diff||''}</span>`:''}${r.tips&&r.tips.length?`<span class="mtip">${r.tips.map(esc).join('<br>')}</span>`:''}`}
+function micRow(text,focus,key,ipa){return `<li class="mic-row" data-mt="${esc(text)}" data-mk="${esc(key)}" ${focus?`data-mf="${focus.n}"`:''}>${sayBtn(text)}<span class="mic-txt"><b>${esc(text)}</b>${ipa?` <span class="muted">${esc(ipa)}</span>`:''}<span class="mic-res">${PST[key]!=null?resHTML(PST[key]):''}</span></span><button class="btn sm mic-btn" data-mic aria-label="Say it">🎤 Say it</button><button class="btn sm alt" data-skip-mic>Atla</button></li>`}
+function resHTML(r){if(!r)return '';const c=r.pct>=85?'ok':r.pct>=60?'mid':'bad';return `<span class="pct ${c}">${r.heard?SPKSPEECH.rating(r.pct)+' / 5':'Puan yok'} · ${r.pct}%</span>${r.heard?` <span class="muted">Heard: “${esc(r.heard)}”</span> <span>${r.diff||''}</span>`:''}${SPKSPEECH.feedback(r.phones)}${r.tips&&r.tips.length?`<span class="mtip">${r.tips.map(esc).join('<br>')}</span>`:''}`}
 const noSR=`<div class="qcard sec"><b>Mikrofonla puanlama</b> Chrome, Edge veya Safari (iPhone/iPad) gerektirir. Bu tarayıcıda “Record” ile kendini kaydedip modelle karşılaştırabilirsin.</div>`;
 let REC=null;
 async function recordToggle(b){if(REC){REC.stop();return}try{const st=await navigator.mediaDevices.getUserMedia({audio:true});const ch=[];REC=new MediaRecorder(st);REC.ondataavailable=e=>ch.push(e.data);REC.onstop=()=>{st.getTracks().forEach(t=>t.stop());const a=new Audio(URL.createObjectURL(new Blob(ch)));a.play();REC=null;b.textContent='⏺ Record'};REC.start();b.textContent='⏹ Stop & play'}catch(e){notify('Mikrofon izni gerekli.',1)}}
@@ -757,7 +758,7 @@ app.addEventListener('click',async e=>{const b=e.target.closest('[data-mic],[dat
  if(b.dataset.rec!==undefined){recordToggle(b);return}
  const row=b.closest('.mic-row');if(!row)return;if(!SR){notify('Mikrofonla puanlama için Chrome, Edge veya Safari kullan.',1);return}
  const text=row.dataset.mt,key=row.dataset.mk,focus=row.dataset.mf?snd(row.dataset.mf):null;b.disabled=true;b.textContent='● Listening…';row.classList.add('listening');
- try{const r=await score(text,focus);r.diff=diffHTML(text,r.heard);PST[key]=r;row.querySelector('.mic-res').innerHTML=resHTML(r);answerSound(r.pct>=70);
+ try{const r=await score(text,focus);r.diff=diffHTML(text,r.heard);r.phones=r.heard?await SPKSPEECH.compare(text,r.heard,DICT,window.SPKLANG||'en'):[];PST[key]=r;row.querySelector('.mic-res').innerHTML=resHTML(r);answerSound(r.pct>=70);
   if(r.pct>=85&&onceToday('mic',key))addXP(2);if(focus)saveAvg(focus.n);if(key.startsWith('lab:')){const done=Object.keys(PST).filter(k=>k.startsWith('lab:')).length;if(done>=10&&onceToday('lab','all')){addXP(10);setTimeout(playDone,300)}}}
  catch(err){row.querySelector('.mic-res').innerHTML=`<span class="mtip">${err==='not-allowed'?'Mikrofon izni verilmedi. Tarayıcı ayarlarından izin ver.':'Dinleme başlatılamadı ('+esc(String(err))+'). Tekrar dene.'}</span>`}
  b.disabled=false;b.textContent='🎤 Say it';row.classList.remove('listening')});
@@ -809,6 +810,7 @@ function funView(){const p=funPool();if(FQ.i==null||!p.some(x=>x.i===FQ.i)){FQ.i
  return `${modeBar('funq')}<h1>😂 Fun mode</h1><p class="muted">Komik ve hayal gücü isteyen sorular: "Would you rather…", "What if…", rol yapma görevleri. En az 3 cümle ve bir sebep (because) ile cevapla.</p>
  <div class="row" style="margin-bottom:12px">${lvSel('fqlv',FQ.lv,'Max level')}<label for="fqcat"><b>Type</b></label><select id="fqcat">${Object.entries(FCAT).map(([k,l])=>`<option value="${k}" ${FQ.cat===k?'selected':''}>${l}</option>`).join('')}</select><span class="muted">${p.length} questions</span></div>
  ${x?`<div class="prompt funcard"><span class="chip">${esc(FCAT[funCat(x[1])])}</span> ${lvB(x[0])}<div class="big">${esc(x[1])}</div>${timerRow(60,sayBtn(x[1]))}
+ ${SPKSPEECH.widget(x[1])}
  <div class="row" style="margin-top:10px"><button class="btn" data-fx="funnext">Next question 🎲</button><button class="btn sm" data-fx="done" data-k="fun">I answered (+5 XP)</button></div></div>`:'<p>No questions for this choice.</p>'}
  <div class="sec"><a class="btn alt" href="#trivia">🧠 Trivia talk</a> <a class="btn alt" href="#chaos">🌀 Chaos mode</a></div>`}
 
@@ -1565,6 +1567,7 @@ function roleView(id){const r=RL.find(x=>x.id===id);if(!r)return rolesView();if(
  <div class="row" style="margin-bottom:10px"><button class="btn sm alt" data-rx="swap">🔀 Swap roles</button><button class="btn sm alt" data-rx="vals">🎲 New details</button><button class="btn sm" data-rx="tw">⚡ Twist!</button><button class="btn sm alt" data-rx="timer">⏱ 3-minute timer</button><span class="timer" id="rtm" style="display:none"></span></div>
  ${RP.tw?`<div class="twist" style="margin-bottom:10px">⚡ Twist: ${esc(fillV(RP.tw,v))}</div>`:''}
  <div class="duel">${card('Student A','#1f6feb',A,pA)}${card('Student B','#e5383b',B,pB)}</div>
+ <div class="sec"><h2>Konuşma değerlendirmesi</h2>${SPKSPEECH.widget(r.title)}</div>
  <div class="sec card"><h3 style="margin-top:0">💡 Tips & clues</h3><ul>${r.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><p class="muted">Remember: greet → say what you want → ask questions → solve the problem → thank and say goodbye.</p></div>
  <div class="sec"><button class="btn alt" data-rx="model">${RP.model?'Hide':'Show'} the model dialogue</button> ${RP.model?`<button class="btn sm" data-rx="playm">▶ Listen to it all</button>`:''}</div>
  ${RP.model?`<div class="sec dlg">${model}</div>`:''}
@@ -1580,7 +1583,7 @@ function dramaView(){const L=DR.filter(d=>RS.dcat==='all'||d.kind===RS.dcat);con
 function sceneView(id){const d=DR.find(x=>x.id===id);if(!d)return dramaView();if(!DS||DS.id!==id)DS={id,me:null,hide:false};
  const chars=[...new Set(d.lines.map(l=>l[0]).filter(c=>c!=='—'))];
  const lines=d.lines.map(([c,t,g])=>{const mine=c===DS.me;const col=c==='—'?'#888':['#1f6feb','#e5383b','#1f9d55','#c98a00','#7b2d8e'][chars.indexOf(c)%5];const shown=mine&&DS.hide?esc(t.split(' ').slice(0,2).join(' '))+' …':esc(t);
-  return `<div class="dline ${mine?'mine':''}" style="border-left:5px solid ${col}">${c==='—'?`<i class="muted">${esc(t)}</i>`:`<b style="color:${col}">${esc(c)}:</b> ${mine?'':sayBtn(t)} <span style="white-space:pre-line">${shown}</span>${g?`<div class="muted" style="font-size:.9em">↳ ${esc(g)}</div>`:''}`}</div>`}).join('');
+  return `<div class="dline ${mine?'mine':''}" style="border-left:5px solid ${col}">${c==='—'?`<i class="muted">${esc(t)}</i>`:`<b style="color:${col}">${esc(c)}:</b> ${mine?'':sayBtn(t)} <span style="white-space:pre-line">${shown}</span>${mine?SPKSPEECH.widget(t,'read'):''}${g?`<div class="muted" style="font-size:.9em">↳ ${esc(g)}</div>`:''}`}</div>`}).join('');
  return `<a class="crumb" href="#drama">‹ Drama scenes</a><h1>${esc(d.play)}: ${esc(d.scene)} ${lvB(d.lv)}</h1><p class="muted">${esc(d.author)}, ${esc(d.year)} · ${d.original?'Original Speakopat Studio scene':d.adapted?'Adapted into simple modern English':'Original text, with modern English help (↳)'}</p>
  <div class="card"><b>The situation:</b> ${esc(d.ctx)}<br><span class="muted">${esc(d.tr||'')}</span></div>
  <div class="row sec"><b>Choose your role:</b>${chars.map(c=>`<button class="btn sm ${DS.me===c?'':'alt'}" data-dme="${esc(c)}">${esc(c)}</button>`).join('')}${DS.me?`<button class="btn sm alt" data-rx="dhide">${DS.hide?'Show my lines':'🙈 Hide my lines (rehearse)'}</button>`:''}<button class="btn sm" data-rx="dplay">▶ Listen to the scene</button><button class="btn sm alt" data-rx="dstop">■ Stop</button></div>
@@ -1745,6 +1748,7 @@ function displaySpeakingQuestion(q,k){
  document.getElementById('pcard').innerHTML='<span class="chip" style="background:'+u.color+';color:#fff">'+esc(q.t)+'</span> '+lvB(q.lv)+
  '<div class="big">'+esc(q.q)+'</div><button class="btn sm alt" data-similar="1">'+(GIT?'Genera domande simili':'Generate similar questions')+'</button><div id="similar-list"></div>'+
  '<div class="row"><span class="timer" id="tm">'+secs+'</span><button class="btn sm" id="tgo">Start timer</button>'+sayBtn(q.q)+'<button class="btn sm alt" id="again2">Same topic, new question</button></div><div class="row" style="margin-top:10px"><button class="btn sm" id="spdone">I answered it (+10 XP)</button></div>';
+ document.getElementById('pcard').insertAdjacentHTML('beforeend',SPKSPEECH.widget(q.q));
  SP.last=k;
 }
 document.addEventListener('click',e=>{
@@ -1887,7 +1891,8 @@ const sources=SPKCREATORSOURCES.create({app,esc,store,refresh:()=>route(),engine
 const generator=SPKGENERATORUI.create({app,esc,store,refresh:()=>route(),baseIdeas:SPKCREATOR.ideas,ideas:creatorIdeas,engine:SPKCREATORVARIANTS,extra:sources.generated});
 const creator=SPKCREATORUI.create({app,esc,store,refresh:()=>route(),ideas:creatorIdeas,plays:[...SPKFULLDRAMA.plays,...SPKEXTRADRAMA.plays],generator,sources});
 const journey=SPKJOURNEY.create({app,store,esc,lang:featureLang,speak,addXP,startSound:playStartQ,questionSound:playNewQ,answerSound,sections:SPKJOURNEY.parse(SPKJOURNEYDATA)});
-const grammarGuide=SPKGRAMMAR.create({app,esc,lang:featureLang,units:U,source:SPKGRAMMARDATA,sayBtn});
+SPKSPEECH.install({getPron:()=>window.SPKPRON,getLocal:()=>PH.words||[],lang:featureLang});
+const grammarGuide=SPKGRAMMAR.create({app,esc,lang:featureLang,units:U,source:SPKGRAMMARDATA,sayBtn,curriculum:SPKCURRICULUM});
 const phrasal=SPKPHRASAL.create({app,esc,speak,startSound:playStartQ,questionSound:playNewQ,answerSound,rows:SPKPHRASAL.parse(SPKPHRASALDATA)});
 const oldLearnGuide=learn;
 learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec"><a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a></div>');};

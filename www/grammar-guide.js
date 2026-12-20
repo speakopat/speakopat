@@ -25,20 +25,61 @@ function build(source,units,lang){
  }
  return {entries,books,byId:new Map(entries.map(e=>[e.id,e]))};
 }
-function create({app,esc,lang,units,source,sayBtn}){
+function create({app,esc,lang,units,source,sayBtn,curriculum}){
  const catalog=build(source,units,lang);
+ const byRef=new Map(catalog.entries.map(e=>[e.ref,e])),courses={beginner:[],intermediate:[],advanced:[]};
+ if(lang==='en'){
+  let st;const missing=[];
+  for(const line of curriculum.trim().split('\n')){
+   if(line[0]==='@'){st=line.slice(1);continue;}
+   const [n,title,refs,rule,contrast,example,tr,wrong,right]=line.split('|');
+   const entries=refs.split(',').map(r=>{const e=byRef.get(r);if(!e){missing.push(r);return {ref:r};}return e;});
+   courses[st].push({n:Number(n),title,entries,rule,contrast,example,tr,wrong,right});
+  }
+  if(missing.length)throw Error('Missing curriculum topics: '+missing.join(','));
+ }else{
+  const list=[
+   ['i-essereavere','i-nomi','i-articoli','i-aggettivi','i-pronomisoggetto','i-cece','i-indeterminativi','i-presente-reg','i-presente-irr','i-modali','i-presente-isc','i-riflessivi','i-prep-semplici','i-prep-articolate','i-possessivi','i-imperativo'],
+   ['i-pp-avere','i-pp-essere','i-participi-irr','i-imperfetto','i-pp-vs-imp','i-trapassato','i-pron-diretti','i-pron-indiretti','i-ci-ne','i-futuro','i-condizionale','i-cong-presente','i-cong-uso','i-cong-imperfetto','i-ipotetico','i-discorso'],
+   ['i-remoto','i-gerundio','i-connettivi','i-discorso','i-passivo','i-ipotetico','i-cong-imperfetto','i-pron-combinati','i-vs-ind-cong','i-vs-futuro-cond','i-vs-ci-ne','i-vs-da-per','i-vs-buono-bene','i-vs-sapere-conoscere','i-vs-essere-avere','i-connettivi']
+  ];
+  stages.forEach((st,j)=>list[j].forEach((id,n)=>{
+   const e=catalog.entries.find(x=>x.t.id===id);if(!e)throw Error('Missing Italian topic '+id);
+   const t=e.t,ex=t.ex?.[0]||['',''];
+   courses[st].push({n,title:t.title,entries:[e],rule:(t.rules||[]).join(' '),contrast:t.tip||'Örneklerde fiil biçimini ve sözcük sırasını karşılaştır.',example:ex[0],tr:ex[1],wrong:t.mist?.[0]?.[0],right:t.mist?.[0]?.[1]});
+  }));
+ }
  const link=(label,path,cls='btn alt')=>'<a class="'+cls+'" href="#grammar'+(path?'/'+path:'')+'">'+esc(label)+'</a>';
  const card=e=>'<a class="card unit" href="#grammar/entry/'+e.id+'"><span class="chip">'+esc(e.lv)+'</span><h3>'+esc(e.title)+'</h3><p>'+esc(e.u.title)+'</p></a>';
  function list(entries){return '<div class="grid">'+entries.map(card).join('')+'</div>';}
  function home(){
   return '<h1>Grammar Learn</h1><p class="muted">Konu anlatımları, yapılar, örnekler, sık yapılan hatalar ve alıştırmalar.</p><div class="grid">'+
-   stages.map(s=>'<a class="card unit" href="#grammar/'+s+'"><h2>'+names[s]+'</h2><p>'+catalog.entries.filter(e=>stage(e.lv)===s).length+' konu</p></a>').join('')+'</div>'+
+   stages.map(s=>'<a class="card unit" href="#grammar/'+s+'"><h2>'+names[s]+'</h2><p>'+courses[s].length+' ünite</p></a>').join('')+'</div>'+
    (lang==='en'?'<h2>Kitap ünitelerine göre</h2><div class="grid">'+catalog.books.map(b=>'<a class="card unit" href="#grammar/book/'+b.id+'"><span class="chip">Unit '+b.id+'</span><h3>'+esc(b.title)+'</h3><p>'+b.entries.length+' alt konu</p></a>').join('')+'</div>':'');
  }
  function stagePage(s){
-  const es=catalog.entries.filter(e=>stage(e.lv)===s);
-  return link('Grammar Learn','')+'<h1>'+names[s]+'</h1><div class="row sec">'+stages.map(x=>link(names[x],x,x===s?'btn':'btn alt')).join('')+'</div>'+
-   [...new Set(es.map(e=>e.book))].sort((a,b)=>a-b).map(b=>'<section class="sec"><h2>'+(b?'Unit '+b+' · '+esc(catalog.books[b-1].title):'Diğer gramer konuları')+'</h2>'+list(es.filter(e=>e.book===b))+'</section>').join('');
+  return link('Grammar Learn','')+'<h1>'+names[s]+' Grammar Library</h1><div class="row sec">'+stages.map(x=>link(names[x],x,x===s?'btn':'btn alt')).join('')+'</div>'+
+   '<div class="grid">'+courses[s].map(u=>'<a class="card unit" href="#grammar/unit/'+s+'/'+u.n+'"><span class="n">Unit '+u.n+'</span><h3>'+esc(u.title)+'</h3><p>'+u.entries.length+' konu</p></a>').join('')+'</div>';
+ }
+ function lessonNotes(e){
+  const t=e.t;
+  return '<details class="sec qcard" open><summary><b>'+esc(e.title)+'</b></summary>'+
+   '<h3>Kural ve anlam</h3><ul class="rules">'+(t.rules||[]).map(r=>'<li>'+r+'</li>').join('')+'</ul>'+
+   (t.form?.length?'<h3>Yapı tablosu</h3><div class="scroll"><table><thead><tr><th>Biçim</th><th>Kalıp</th><th>Örnek</th></tr></thead><tbody>'+t.form.map(f=>'<tr><td>'+esc(f[0])+'</td><td><code>'+esc(f[1])+'</code></td><td>'+esc(f[2])+'</td></tr>').join('')+'</tbody></table></div>':'')+
+   '<h3>Örnekler ve çeviriler</h3><ul class="ex">'+(t.ex||[]).map(x=>'<li>'+sayBtn(x[0])+'<span><b>'+esc(x[0])+'</b><span class="tr">'+esc(x[1])+'</span></span></li>').join('')+'</ul>'+
+   (t.mist?.length?'<h3>Hata ve düzeltme</h3><ul class="ex">'+t.mist.map(x=>'<li><span><s>'+esc(x[0])+'</s><br>✓ '+esc(x[1])+'</span></li>').join('')+'</ul>':'')+
+   (t.tip?'<p>'+esc(t.tip)+'</p>':'')+
+   '<p><a class="btn sm" href="#q-'+esc(t.id)+'">Alıştırma çöz</a> '+link('Konu ayrıntısı','entry/'+e.id,'btn sm alt')+'</p></details>';
+ }
+ function unitPage(st,n){
+  const u=courses[st]?.[n];if(!u)return home();
+  return link(names[st]+' Grammar Library',st)+'<h1>Unit '+u.n+' · '+esc(u.title)+'</h1>'+
+   '<section class="sec qcard"><h2>Konu anlatımı</h2><p>'+esc(u.rule)+'</p><h3>Kullanım ayrıntıları</h3><p>'+esc(u.contrast)+'</p></section>'+
+   '<section class="sec"><h2>Örnek üzerinde inceleme</h2><p><b>'+esc(u.example)+'</b> '+sayBtn(u.example)+'<br>'+esc(u.tr)+'</p>'+
+   '<p class="muted">Örnekte özneyi, fiil biçimini ve varsa yardımcı fiili işaretle. Ardından aynı yapıyla kendi örneğini kur.</p></section>'+
+   (u.wrong?'<section class="sec qcard"><h2>Sık yapılan hata</h2><p><s>'+esc(u.wrong)+'</s></p><p>✓ '+esc(u.right)+'</p></section>':'')+
+   '<h2>Alt konuların ayrıntılı anlatımı</h2>'+u.entries.map(lessonNotes).join('')+
+   '<div class="row sec">'+(n>0?link('Önceki ünite','unit/'+st+'/'+(n-1)):'')+(n<15?link('Sonraki ünite','unit/'+st+'/'+(n+1),'btn'):'')+'</div>';
  }
  function bookPage(n){
   const b=catalog.books[n-1];if(!b||lang!=='en')return home();
@@ -58,8 +99,8 @@ function create({app,esc,lang,units,source,sayBtn}){
  }
  function route(){
   const h=location.hash.slice(1);if(h!=='grammar'&&!h.startsWith('grammar/'))return false;
-  const [,mode,id]=h.split('/');
-  app.innerHTML=mode&&stages.includes(mode)?stagePage(mode):mode==='book'?bookPage(Number(id)):mode==='entry'?entry(catalog.byId.get(id)):home();
+  const [,mode,id,num]=h.split('/');
+  app.innerHTML=mode==='unit'&&stages.includes(id)?unitPage(id,Number(num)):mode&&stages.includes(mode)?stagePage(mode):mode==='book'?bookPage(Number(id)):mode==='entry'?entry(catalog.byId.get(id)):home();
   document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t==='learn'));window.scrollTo(0,0);return true;
  }
  return {route,catalog};

@@ -55,10 +55,20 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  assert.ok(await evalJS("document.body.innerText.includes('4000 LP')"));
  await nav('studio-categories');await evalJS("document.querySelector('#studio-letter').value='B';document.querySelector('#studio-setup').requestSubmit()");await delay(100);
  await evalJS("document.querySelector('[data-st-action=examples]').click()");assert.ok(await evalJS("document.querySelectorAll('#studio-body li').length===5"));
+ await nav('journey/section/5');assert.ok(await evalJS(`!!document.querySelector('a[href="#journey/place/5"]')`));
+ await nav('journey/place/5');assert.ok(await evalJS(`document.body.innerText.includes('Seviye testi') && document.querySelector('.j-summary').textContent.includes('1 / 10')`));
+ await nav('journey/daily');assert.ok(await evalJS(`document.body.innerText.includes('Daily Refresh')`));
+ await nav('grammar/advanced');assert.equal(await evalJS(`document.querySelectorAll('a[href^="#grammar/unit/advanced/"]').length`),16);
+ await nav('grammar/unit/advanced/1');assert.ok(await evalJS(`document.body.innerText.includes('Yapı tablosu') && document.body.innerText.includes('Rarely')`));
+ await evalJS(`(()=>{window.__oldPron=window.SPKPRON;window.SPKPRON={supported:()=>true,score:async()=>({pct:60,heard:'sin'}),listen:async()=>[{t:'hello',c:0.8}]};const el=document.createElement('div');el.id='speech-smoke';el.innerHTML=SPKSPEECH.widget('thin','read');document.body.appendChild(el);el.querySelector('[data-speech=assess]').click()})()`);
+ for(let i=0;i<50;i++){if(await evalJS(`document.querySelector('#speech-smoke .speech-result').textContent.includes('/ 5')`))break;await delay(100);}
+ assert.ok(await evalJS(`document.querySelector('#speech-smoke .speech-result').textContent.includes('3 / 5') && document.querySelector('#speech-smoke .speech-result').textContent.includes('Olası ses farkı')`));
+ await evalJS(`document.querySelector('#speech-smoke [data-speech=skip]').click()`);assert.ok(await evalJS(`document.querySelector('#speech-smoke .speech-result').textContent.includes('Atlandı')`));
+ await evalJS(`document.querySelector('#speech-smoke').remove();window.SPKPRON=window.__oldPron;delete window.__oldPron`);
  await nav('learn');assert.ok(await evalJS(`!!document.querySelector('a[href="#grammar"]')`));
  await nav('grammar');assert.ok(await evalJS(`document.querySelectorAll('a[href^="#grammar/book/"]').length===12`));
- await nav('grammar/beginner');assert.ok(await evalJS(`!!document.querySelector('a[href="#grammar/entry/b1-0"]')`));
- await nav('grammar/entry/b1-0');assert.ok(await evalJS(`document.body.innerText.includes('Verb to be') && document.body.innerText.includes('Yapı tablosu')`));
+ await nav('grammar/beginner');assert.ok(await evalJS(`!!document.querySelector('a[href="#grammar/unit/beginner/0"]')`));
+ await nav('grammar/unit/beginner/0');assert.ok(await evalJS(`document.body.innerText.includes('Temel cümle ve be') && document.body.innerText.includes('Konu anlatımı')`));
  await nav('vocab');assert.ok(await evalJS(`!!document.querySelector('a[href="#phrasal"]')`));
  await nav('phrasal');await evalJS(`document.querySelector('#pv-level').value='B2';document.querySelector('#pv-level').dispatchEvent(new Event('change',{bubbles:true}))`);
  assert.ok(await evalJS(`[...document.querySelectorAll('[data-pv-id]')].filter(x=>!x.hidden).length>0`));
@@ -66,13 +76,13 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  for(let i=0;i<10;i++)await evalJS(`document.querySelector('[data-pv-answer]').click();document.querySelector('[data-pv-next]').click()`);
  assert.ok(await evalJS(`document.body.innerText.includes('Sonuç')`));
  await evalJS(`document.querySelector('[data-pv-retry]').click()`);assert.ok(await evalJS(`!!document.querySelector('[data-pv-answer]')`));
- await nav('journey');assert.ok(await evalJS(`document.querySelectorAll('.j-section').length===7`));
+ await nav('journey');assert.ok(await evalJS(`document.querySelectorAll('.j-section').length===10`));
  await nav('journey/unit/0/0');assert.ok(await evalJS(`document.querySelectorAll('.j-node.locked').length===4`));
  await nav('journey/lesson/0/0/0');
- for(let i=0;i<5;i++){
-  await evalJS(`(()=>{const target=document.querySelector('.j-question h2').textContent;const pair=SPKJOURNEY.parse(SPKJOURNEYDATA).flatMap(s=>s.units.flatMap(u=>u.pairs)).find(p=>p.en===target);[...document.querySelectorAll('[data-j-option]')].find(b=>b.textContent===pair.tr).click();document.querySelector('[data-j-action=next]').click()})()`);
+ for(let i=0;i<10;i++){
+  await evalJS(`(()=>{const target=document.querySelector('.j-question h2').textContent;const pair=(window.__journeyPairs||=(SPKJOURNEY.parse(SPKJOURNEYDATA).flatMap(s=>s.units.flatMap(u=>u.pairs)))).find(p=>p.en===target);[...document.querySelectorAll('[data-j-option]')].find(b=>b.textContent===pair.tr).click();document.querySelector('[data-j-action=next]').click()})()`);
  }
- assert.ok(await evalJS(`document.body.innerText.includes('Ders tamamlandı') && JSON.parse(localStorage.getItem('spk.journey-v1-en')).xp===10`));
+ assert.ok(await evalJS(`document.body.innerText.includes('Ders tamamlandı') && JSON.parse(localStorage.getItem('spk.journey-v2-en')).xp===10`));
  await nav('journey/unit/0/0');assert.ok(await evalJS(`document.querySelectorAll('.j-node.locked').length===3`));
  await nav('learn');assert.ok(await evalJS("!!document.querySelector('a[href=\"#u-ydt-advanced\"]') && !!document.querySelector('a[href=\"#u-yds-advanced\"]') && !!document.querySelector('a[href=\"#u-be-foundations\"]')"));
  await nav('t-be-0');assert.ok(await evalJS("document.body.innerText.includes('am/is/are') || document.body.innerText.includes('am, is, are')"));
@@ -113,7 +123,7 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  for(let i=0;i<100;i++){try{if(await evalJS("!!document.querySelector('a[href*=extra-r-it-la-borsa-verde]')"))break;}catch{}await delay(200);}
  assert.ok(await evalJS("!!document.querySelector('a[href*=extra-r-it-la-borsa-verde]')"),'Italian reading list');
  await nav('read-extra-r-it-la-borsa-verde');assert.ok(await evalJS("document.body.innerText.includes('La mia borsa è verde')"));
- await nav('journey');assert.ok(await evalJS("document.body.innerText.includes('İtalyanca') && document.querySelectorAll('.j-section').length===7"));
+ await nav('journey');assert.ok(await evalJS("document.body.innerText.includes('İtalyanca') && document.querySelectorAll('.j-section').length===10"));
  await nav('journey/guide/0/0');assert.ok(await evalJS("document.body.innerText.includes('Ciao!')"));
  await nav('grammar');assert.ok(await evalJS("document.body.innerText.includes('Beginner')"));
  await nav('q-rd:extra-r-it-la-borsa-verde');assert.ok(await evalJS("!!document.querySelector('.quiz .opt')"),'Italian reading quiz');

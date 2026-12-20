@@ -380,7 +380,7 @@
     function done(){wrap('<h1>🏆 '+tr('Game complete','Gioco concluso')+'</h1>'+(state.mode==='tournament'?'<p>'+esc(state.bracket[state.bracket.length-1][0].w)+'</p>':scoreboard())+' '+btn('menu',tr('Games menu','Menu giochi')));}
     function playing() {
       const m=state.match, name=m.b?(m.speaker===0?m.a:m.b):m.member;
-      wrap('<h1>'+esc(name)+'</h1><div class="prompt"><div class="big">'+esc(m.prompt)+'</div></div><p class="timer" id="sg-clock">'+(m.deadline?Math.max(0,Math.ceil((m.deadline-Date.now())/1000)):state.secs)+'</p>'+(m.deadline?'':btn('timer',tr('Start timer','Avvia timer')))+' '+btn('judge',tr('Finish speaking and score','Termina e valuta'))+' '+btn('menu',tr('Menu','Menu'),true));tick();
+      wrap('<h1>'+esc(name)+'</h1><div class="prompt"><div class="big">'+esc(m.prompt)+'</div></div>'+window.SPKSPEECH.widget(m.prompt)+'<p class="timer" id="sg-clock">'+(m.deadline?Math.max(0,Math.ceil((m.deadline-Date.now())/1000)):state.secs)+'</p>'+(m.deadline?'':btn('timer',tr('Start timer','Avvia timer')))+' '+btn('judge',tr('Finish speaking and score','Termina e valuta'))+' '+btn('menu',tr('Menu','Menu'),true));tick();
     }
     function judging() {
       wrap('<h1>'+tr('Teacher score','Valutazione docente')+'</h1><form id="sg-judge" class="qcard">'+[[tr('Fluency','Fluidità'),'fluency'],[tr('Vocabulary','Lessico'),'vocab'],[tr('Clarity','Chiarezza'),'clarity']].map(([l,k])=>'<p><label>'+esc(l)+' <select id="sg-'+k+'">'+[0,1,2,3].map(n=>'<option>'+n+'</option>').join('')+'</select></label></p>').join('')+'<button class="btn">'+tr('Save score','Salva punteggio')+'</button></form>');
