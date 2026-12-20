@@ -1,0 +1,47 @@
+name: Android Play bundle
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['android/**', 'www/**', 'scripts/prepare-mobile.cjs', 'package*.json', '.github/workflows/android-play.yml']
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 21}
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - run: npm ci
+      - run: npm run mobile:sync
+      - run: cd android && chmod +x gradlew && ./gradlew bundleRelease --no-daemon
+      - name: Sign with upload key when configured
+        id: signing
+        env:
+          KEY_B64: ${{ secrets.PLAY_UPLOAD_KEY_BASE64 }}
+          STORE_PASS: ${{ secrets.PLAY_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.PLAY_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PLAY_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEY_B64" ] || [ -z "$STORE_PASS" ] || [ -z "$KEY_PASS" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "No upload key configured. Bundle remains unsigned."
+            exit 0
+          fi
+          trap 'rm -f "$RUNNER_TEMP/upload.jks"' EXIT
+          printf '%s' "$KEY_B64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          cp android/app/build/outputs/bundle/release/app-release.aab Speakopat-Play-signed.aab
+          jarsigner -keystore "$RUNNER_TEMP/upload.jks" -storepass:env STORE_PASS -keypass:env KEY_PASS Speakopat-Play-signed.aab "$KEY_ALIAS"
+          jarsigner -verify Speakopat-Play-signed.aab
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.enabled == 'true'
+        with: {name: speakopat-play-signed, path: Speakopat-Play-signed.aab}
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.enabled != 'true'
+        with: {name: speakopat-play-unsigned, path: android/app/build/outputs/bundle/release/*.aab}

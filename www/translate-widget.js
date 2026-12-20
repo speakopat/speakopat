@@ -19,16 +19,16 @@ function create({phrases,vocab=[],language='en',esc}){
  '<label>Kelime veya seçenek <select data-trans-pick><option value="">Soru cümlesi</option>'+[...choices,...words].map(w=>'<option value="'+esc(w)+'">'+esc(w)+'</option>').join('')+'</select></label>'+
  '<div class="row"><label>Kaynak <select data-trans-from>'+Object.keys(labels).map(k=>'<option value="'+k+'" '+(k===from?'selected':'')+'>'+labels[k]+'</option>').join('')+'</select></label>'+
  '<label>Hedef <select data-trans-to>'+options(from)+'</select></label><button type="button" class="btn sm" data-trans-go>Çevir</button></div>'+
- '<p class="muted">Sözlükte bulunmazsa Çevir düğmesi metni MyMemory hizmetine gönderir.</p><p data-trans-result role="status"></p><a data-trans-external target="_blank" rel="noopener noreferrer" hidden>Google Translate ile aç</a></div>';
+ '<p class="muted">Sözlükte bulunmazsa destekleyen tarayıcılar cihaz üzerinde çeviri yapabilir.</p><p data-trans-result role="status"></p></div>';
  panel.hidden=false;
  }
- async function translate(panel){const text=panel.querySelector('[data-trans-text]').value.trim(),from=panel.querySelector('[data-trans-from]').value,to=panel.querySelector('[data-trans-to]').value,out=panel.querySelector('[data-trans-result]'),external=panel.querySelector('[data-trans-external]');
- if(!text)return;external.href='https://translate.google.com/?sl='+from+'&tl='+to+'&text='+encodeURIComponent(text)+'&op=translate';external.hidden=false;
+ async function translate(panel){
+ const text=panel.querySelector('[data-trans-text]').value.trim(),from=panel.querySelector('[data-trans-from]').value,to=panel.querySelector('[data-trans-to]').value,out=panel.querySelector('[data-trans-result]');
+ if(!text)return;if(from===to){out.textContent='Farklı diller seçin.';return;}
  const local=lookup(text,from,to);if(local){out.textContent=local;return;}
- if(text.length>500){out.textContent='En fazla 500 karakter çevrilebilir.';return;}
- out.textContent='Çevriliyor…';const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
- try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(text)+'&langpair='+from+'%7C'+to,{signal:controller.signal});if(!r.ok)throw Error();const data=await r.json();if(Number(data.responseStatus)!==200||!data.responseData?.translatedText)throw Error();out.textContent=data.responseData.translatedText;}
- catch(e){out.textContent='Çeviri hizmetine ulaşılamadı. Bağlantıdan açabilirsiniz.';}finally{clearTimeout(timer);}
+ out.textContent='Cihazda çeviri hazırlanıyor…';
+ try{out.textContent=await window.SPKWORDTOOLS.translateOnDevice(text.slice(0,2000),from,to);}
+ catch(e){out.textContent=e.message||'Çeviri kullanılamıyor.';}
  }
  document.addEventListener('click',e=>{const b=e.target.closest('[data-trans-open],[data-trans-go]');if(!b)return;const el=b.closest('.spk-trans');if(!el)return;if(b.hasAttribute('data-trans-open'))open(el);else translate(el.querySelector('[data-trans-panel]'));});
  document.addEventListener('change',e=>{const t=e.target,p=t.closest('[data-trans-panel]');if(!p)return;if(t.hasAttribute('data-trans-pick')&&t.value)p.querySelector('[data-trans-text]').value=t.value;

@@ -107,7 +107,7 @@ function install({getPron,getLocal,lang}){
      '<p>Algılanan: '+esc(heard)+'</p><p>İçerik ve akıcılık otomatik olarak doğrulanmadı. Belirli sesler için bir hedef cümle girip tekrar dene.</p>'+
      (!score?'<p>İstersen kendini değerlendir</p><div class="row">'+[1,2,3,4,5].map(n=>'<button class="btn sm alt" data-speech-rate="'+n+'">'+n+' / 5</button>').join('')+'</div><p data-manual-score></p>':'');
    }
-  }catch(err){out.textContent=String(err)==='not-allowed'?'Mikrofon izni verilmedi. Atlayabilirsin.':'Ses tanıma kullanılamadı. Tekrar dene veya atla.';}
+  }catch(err){out.textContent=window.SPKSPEECHINPUT?.message(err)||'Ses tanıma kullanılamadı. Tekrar dene veya atla.';}
   finally{box.querySelectorAll('button').forEach(b=>b.disabled=false);}
  });
 }

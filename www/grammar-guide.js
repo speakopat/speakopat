@@ -69,7 +69,7 @@ function create({app,esc,lang,units,source,sayBtn,curriculum}){
    '<h3>Örnekler ve çeviriler</h3><ul class="ex">'+(t.ex||[]).map(x=>'<li>'+sayBtn(x[0])+'<span><b>'+esc(x[0])+'</b><span class="tr">'+esc(x[1])+'</span></span></li>').join('')+'</ul>'+
    (t.mist?.length?'<h3>Hata ve düzeltme</h3><ul class="ex">'+t.mist.map(x=>'<li><span><s>'+esc(x[0])+'</s><br>✓ '+esc(x[1])+'</span></li>').join('')+'</ul>':'')+
    (t.tip?'<p>'+esc(t.tip)+'</p>':'')+
-   '<p><a class="btn sm" href="#q-'+esc(t.id)+'">Alıştırma çöz</a> '+link('Konu ayrıntısı','entry/'+e.id,'btn sm alt')+'</p></details>';
+   '<p><a class="btn sm" href="#q-bank:'+esc(t.id)+'">Alıştırma çöz</a> '+link('Konu ayrıntısı','entry/'+e.id,'btn sm alt')+'</p></details>';
  }
  function unitPage(st,n){
   const u=courses[st]?.[n];if(!u)return home();
@@ -95,7 +95,7 @@ function create({app,esc,lang,units,source,sayBtn,curriculum}){
    '<section class="sec"><h2>Örnekler</h2><ul class="ex">'+(t.ex||[]).map(x=>'<li>'+sayBtn(x[0])+'<span><b>'+esc(x[0])+'</b><span class="tr">'+esc(x[1])+'</span></span></li>').join('')+'</ul></section>'+
    (t.mist?.length?'<section class="sec"><h2>Sık yapılan hatalar</h2><ul class="ex">'+t.mist.map(x=>'<li><span><s>'+esc(x[0])+'</s><br>✓ '+esc(x[1])+'</span></li>').join('')+'</ul></section>':'')+
    (t.tip?'<p class="qcard">'+esc(t.tip)+'</p>':'')+
-   '<div class="row sec"><a class="btn" href="#q-'+esc(t.id)+'">Alıştırma çöz</a><a class="btn alt" href="#t-'+esc(t.id)+'">Mevcut konu sayfası</a></div>';
+   '<div class="row sec"><a class="btn" href="#q-bank:'+esc(t.id)+'">Alıştırma çöz</a><a class="btn alt" href="#t-'+esc(t.id)+'">Mevcut konu sayfası</a></div>';
  }
  function route(){
   const h=location.hash.slice(1);if(h!=='grammar'&&!h.startsWith('grammar/'))return false;

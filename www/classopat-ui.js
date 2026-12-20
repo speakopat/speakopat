@@ -38,7 +38,7 @@
     '<p class="muted">'+(sel?'Seçili öğrenci · '+esc(sel.name):'Puan vermek için bir öğrenci kartı seç.')+'</p>'+
     '<div class="grid">'+x.students.map(s=>'<div class="card" style="border:2px solid '+(s.id===picked?'var(--blue)':'var(--line)')+'"><div class="row">'+icon(s)+'<b>'+esc(s.name)+'</b><span class="chip">'+s.points+' puan</span></div><div class="row sec">'+
      button(s.id===picked?'Seçili':'Seç','pick','data-id="'+esc(s.id)+'"')+button('+1','plus','data-id="'+esc(s.id)+'"')+button('−1','minus','data-id="'+esc(s.id)+'"')+
-     button('Sil','remove','data-id="'+esc(s.id)+'"')+'</div></div>').join('')+'</div>'+
+     button('Sil','remove','data-id="'+esc(s.id)+'"')+'</div><div class="row">'+x.skills.map(([n,v],i)=>button(esc(n)+' '+(v>0?'+':'')+v,'award-skill','data-id="'+esc(s.id)+'" data-i="'+i+'"')).join('')+'</div></div>').join('')+'</div>'+
     (sel?'<form id="co-points" class="row">'+field('co-amount','Puan değişimi (+/−)','2','number')+field('co-reason','Neden','Katılım')+'<button class="btn sm">Uygula</button></form>':'')+
     '<div class="row sec">'+button('Sınıfa +1','allplus')+button('Sınıfa −1','allminus')+'</div>'+
     (cloud()?'<div class="row sec">'+button('Okul sınıfını yükle','load')+button('Okula kaydet','push')+button('Onaylı öğrencileri getir','import')+'</div>':'');
@@ -88,7 +88,7 @@
      '<form id="co-familymsg" class="row">'+field('co-ftext','Mesaj')+'<button class="btn sm">Gönder</button></form>':''):'<p>Öğretmen hesabıyla giriş yaparak okul özelliklerini aç.</p>');}
   async function schoolId(x){const id=x.cloudId||cloud()?.find(x.name)?.id;if(!id)throw Error('Önce okul sınıfını bağla.');return id;}
   function settings(){const x=b();return '<label><input type="checkbox" id="co-sound" '+(store.get('co-point-sound',true)?'checked':'')+'> Puan ses efektleri</label>'+'<form id="co-goal" class="row">'+field('co-goalval','Sınıf hedefi',String(x.goal),'number')+'<button class="btn sm">Hedefi kaydet</button></form><h2>Özel beceriler</h2><form id="co-skillform" class="row">'+field('co-skillname','Beceri adı')+field('co-skillvalue','Puan (+/−)','1','number')+'<button class="btn sm">Ekle</button></form>'+
-   x.skills.map(([n,v],i)=>'<p>'+esc(n)+' · '+v+' '+button('Sil','delskill','data-i="'+i+'"')+'</p>').join('')+
+   x.skills.map(([n,v],i)=>'<form id="co-editskill-'+i+'" data-skill-index="'+i+'" class="row"><label>Beceri <input class="namein" name="skillname" value="'+esc(n)+'" maxlength="80"></label><label>Puan <input class="namein" name="skillvalue" type="number" value="'+v+'" min="-100" max="100"></label><button class="btn sm">Kaydet</button>'+button('Sil','delskill','data-i="'+i+'"')+'</form>').join('')+
    '<h2>Yeni sınıf</h2><form id="co-new" class="row">'+field('co-newname','Sınıf adı','12/A')+'<button class="btn sm">Bu cihaza ekle</button></form>'+
    (cloud()?'<form id="co-school" class="row">'+field('co-schoolname','Okul sınıfı adı','12/A')+'<button class="btn sm">Okul sınıfı oluştur</button></form>':'');}
   const views={class:classView,attendance,random:randomView,groups:groupView,teams:teamsView,seats:seatsView,timer:timerView,noise:noiseView,board:boardView,music:musicView,reports,story,family:familyView,settings};
@@ -119,8 +119,9 @@
    if(d.co==='teamdel'&&confirm('Takım silinsin mi?'))x.teams.splice(+d.i,1);
    if(d.co==='seatmove'){x.seats=[...new Set([...x.seats,...x.students.map(s=>s.id)])].filter(id=>x.students.some(s=>s.id===id));const i=+d.i,j=i+(+d.d);if(j>=0&&j<x.seats.length)[x.seats[i],x.seats[j]]=[x.seats[j],x.seats[i]];}
    if(d.co==='pick')picked=d.id;
-   if(d.co==='plus'||d.co==='minus')awardPoint(x,d.id,d.co==='plus'?1:-1,'Quick point');
-   if(d.co==='skill'){if(!picked)msg='Önce bir öğrenci seç.';else {const [n,v]=x.skills[+d.i];awardPoint(x,picked,v,n);}}
+   if(d.co==='plus'||d.co==='minus'){picked=d.id;awardPoint(x,d.id,d.co==='plus'?1:-1,'Quick point');}
+   if(d.co==='award-skill'){const skill=x.skills[+d.i];if(skill){picked=d.id;awardPoint(x,d.id,skill[1],skill[0]);}}
+   if(d.co==='skill'){if(!x.students.some(s=>s.id===picked))msg='Önce bir öğrenci seç.';else if(x.skills[+d.i]){const [n,v]=x.skills[+d.i];awardPoint(x,picked,v,n);}}
    if(d.co==='undo'){const h=x.history[0];if(!C.undo(x))msg='Geri alınacak işlem yok.';else if(h)pointFeedback(x.students.find(s=>s.id===h.sid)?.name||'Öğrenci',-h.amount);}
    if(d.co==='remove'&&confirm('Öğrenci bu sınıf panosundan silinsin mi?')){x.students=x.students.filter(s=>s.id!==d.id);x.drawn=x.drawn.filter(i=>i!==d.id);x.avoid=x.avoid.filter(p=>!p.includes(d.id));x.history=x.history.filter(h=>h.sid!==d.id);Object.values(x.attendance).forEach(a=>delete a[d.id]);if(picked===d.id)picked='';}
    if(d.co==='allplus'||d.co==='allminus'){x.students.forEach(s=>awardPoint(x,s.id,d.co==='allplus'?1:-1,'Sınıf puanı'));if(x.students.length)pointFeedback('Tüm sınıf',d.co==='allplus'?1:-1);}
@@ -168,6 +169,7 @@
    if(f.id==='co-new'){const n=C.clean(val('co-newname'));if(n&&!data.boards.some(z=>z.name.toLowerCase()===n.toLowerCase())){addClass(n);return;}msg='Farklı bir sınıf adı gir.';}
    if(f.id==='co-school'){try{const n=C.clean(val('co-schoolname'));if(!n)throw Error('Sınıf adı gerekli.');const r=await cloud().createClass(n);addClass(n,r.id);msg='Sınıf kodu · '+r.code;}catch(err){msg=err.message;}}
    if(f.id==='co-goal'){const n=+val('co-goalval');if(Number.isInteger(n)&&n>0&&n<=100000)x.goal=n;else msg='Geçerli hedef gir.';}
+   if(f.id.startsWith('co-editskill-')){const n=C.clean(f.elements.skillname.value),v=Number(f.elements.skillvalue.value),i=Number(f.dataset.skillIndex);if(x.skills[i]&&n&&Number.isInteger(v)&&v&&Math.abs(v)<=100)x.skills[i]=[n,v];else msg='Geçerli beceri adı ve puan gir.';}
    if(f.id==='co-skillform'){const n=C.clean(val('co-skillname')),v=+val('co-skillvalue');if(n&&Number.isInteger(v)&&v&&Math.abs(v)<=100)x.skills.push([n,v]);else msg='Geçerli beceri adı ve puan gir.';}
    if(f.id==='co-avoid'){const a=val('co-av1'),c=val('co-av2');if(a&&c&&a!==c)x.avoid.push([a,c]);else msg='İki farklı öğrenci seç.';}
    if(f.id==='co-boardform'){x.todayText=val('co-today').slice(0,2000);x.directions=val('co-directions').split('\n').map(t=>C.clean(t,200)).filter(Boolean).slice(0,30);x.prompt=val('co-prompt').slice(0,500);}

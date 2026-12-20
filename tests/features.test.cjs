@@ -77,7 +77,7 @@ test('Taboo cards have four forbidden words in both languages',()=>{
 });
 test('grammar quiz and speaking controls render',()=>{
  const {features:f,document,ctx}=apps.en,t=f.U[0].topics.find(x=>!x.test);
- assert.match(f.topic(t.id),/400 new grammar questions/);
+ assert.match(f.topic(t.id),/10-question grammar practice/);
  assert.match(f.startQuiz('bank:'+t.id),/Question 1 of 10/);
  f.speakView('all');f.showSpeak(0);
  assert.match(document.getElementById('pcard').innerHTML,/Generate similar questions/);
@@ -121,7 +121,7 @@ test('multiple topic selection mixes only checked topics and persists',()=>{
  const click=listeners.click.find(x=>x.name==='multiClick');
  const submit=listeners.submit.find(x=>x.name==='multiSubmit');
  const menu=f.practiceMenu();assert.match(menu,/Practice multiple topics/);
- assert.ok(menu.indexOf('id="multi-practice"')>menu.indexOf('Bir ünite ya da konu seç.'));
+ assert.ok(menu.indexOf('id="multi-practice"')>menu.indexOf('Bir Ã¼nite ya da konu seÃ§.'));
  assert.ok(menu.indexOf('id="multi-practice"')<menu.indexOf('Endless practice'));
  for(const key of keys.slice(0,2))change({target:{dataset:{mpTopic:key},checked:true}});
  change({target:{id:'mp-count',value:'20',dataset:{}}});

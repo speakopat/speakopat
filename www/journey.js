@@ -1,5 +1,6 @@
 (function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./journey-topics.js'):root.SPKJOURNEYTOPICS);if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.SPKJOURNEY=api;})(typeof window!=='undefined'?window:null,function(topics){
 'use strict';
+const exampleNames=['Ada','Ece','Mert','Deniz','Lina','Leo','Maya','Nina','Emre','Sara','Can','Elif','Luca','Zeynep','Arda','Mina','Noah','Sofia','Amir','Ivy','Derya','Alex','Giulia','Yusuf','Omar','Lia','Eren','Mia','Selin','Kerem','Aylin','Eli'];
 const levels=['Pre-A1','A1','A2','B1','B2','C1','C2'];
 const QUESTION_COUNT=10,PASS_SCORE=8,sectionCount=10;
 const lessonTypes=['words','listen','build','speak','checkpoint'];
@@ -30,6 +31,12 @@ function parse(source){
    const count=plan[2][part],slice=units.slice(offset,offset+count);offset+=count;
    out.push({level:sec.level,part,id:out.length,units:slice.map((u,id)=>({...u,id}))});
   }
+ }
+ for(const sec of out)for(const u of sec.units)u.pairs=u.pairs.map((p,i)=>{const name=exampleNames[(sec.id*13+u.id*7+i*5)%exampleNames.length];return Object.fromEntries(Object.entries(p).map(([k,v])=>[k,v.replace(/\bOzan\b/g,name)]));});
+ const intro=out[0].units[0];
+ for(const [i,name] of exampleNames.entries()){
+  intro.pairs.push({en:'My name is '+name+'.',it:'Mi chiamo '+name+'.',tr:'Benim adım '+name+'.'});
+  if(i%2===0)intro.pairs.push({en:'Hello, I am '+name+'.',it:'Ciao, sono '+name+'.',tr:'Merhaba, ben '+name+'.'});
  }
  return out;
 }
@@ -97,7 +104,7 @@ function refreshSession(sections,lang,s,random=Math.random,progress=null){
  const rest=shuffle(pool.filter(x=>!chosen.has(x.ref)),random).slice(0,QUESTION_COUNT-recent.length);
  return {refresh:true,s,i:0,score:0,answered:false,tiles:[],questions:shuffle([...recent,...rest],random).map(({p,ref},i)=>makeQuestion(p,lang,['words','listen','build','speak','words'][i%5],all,ref,random))};
 }
-function create({app,store,esc,lang,speak,addXP,sections,startSound,questionSound,answerSound}){
+function create({app,store,esc,lang,speak,addXP,sections,startSound,questionSound,answerSound,doneSound}){
  const storageKey='journey-v2-'+lang;
  function migrate(old){
   if(!old)return initial();
@@ -261,6 +268,7 @@ function create({app,store,esc,lang,speak,addXP,sections,startSound,questionSoun
        save();if(attempted)addXP?.(10);
       }
      }
+     doneSound?.();
     }
     paint();break;
    case 'retry':activePath='';route();break;

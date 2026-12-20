@@ -41,6 +41,45 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
   await ok('PATCH','games/123456/players/ada',{name:'Ada',cls:'9A',score:0,avatar:'preset:fox'},'ada');
   await ok('PATCH','games/123456/answers/ada_0',{uid:'ada',qi:0,a:1,card:'attack'},'ada');
   await no('PATCH','games/123456/players/ada',{name:'Ada',cls:'9A',score:999},'ada');
+
+  async function commit(who,records,expect=true){
+   const writes=records.map(([p,d])=>({update:{name:'projects/'+project+'/databases/(default)/documents/'+p,fields:Object.fromEntries(Object.entries(d).filter(([k])=>k!=='createdAt').map(([k,v])=>[k,val(v)]))},...(d.createdAt?{updateTransforms:[{fieldPath:'createdAt',setToServerValue:'REQUEST_TIME'}]}:{})}));
+   const res=await fetch(base.replace('/documents/','/documents:commit'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token(who)},body:JSON.stringify({writes})});
+   const body=await res.text();assert.equal(res.ok,expect,'commit '+who+' '+res.status+' '+body);
+  }
+  const t={name:'Teacher',role:'teacher',schoolId:'t1',teacherId:'t1',classId:'',childUid:'',approved:true,points:0};
+  await commit('t1',[['schools/t1',{name:'School One',ownerId:'t1'}],['schoolProfiles/t1',t]]);
+  await ok('PATCH','schools/t1/classes/c1',{name:'9A',teacherId:'t1'},'t1');
+  const invite={type:'class',schoolId:'t1',teacherId:'t1',classId:'c1',childUid:'',claimedBy:''};
+  await ok('PATCH','schoolInvites/ABCDEF123456',invite,'t1');
+  const student2={name:'Ada',role:'student',schoolId:'t1',teacherId:'t1',classId:'c1',childUid:'',approved:false,points:0};
+  await commit('s1',[['schoolEnrollments/s1',{code:'ABCDEF123456'}],['schoolProfiles/s1',student2]]);
+  await no('PATCH','schoolProfiles/s1',{...student2,approved:true},'s1');
+  await ok('PATCH','schoolProfiles/s1',{...student2,approved:true},'t1');
+  await no('PATCH','schools/t1/classes/c2',{name:'Intrusion',teacherId:'s1'},'s1');
+  await no('PATCH','schoolProfiles/s1',{...student2,approved:true,points:999},'outsider');
+  await no('GET','schoolProfiles/s1',null,'outsider');
+  await ok('GET','schools/t1/classes/c1',null,'s1');
+  await ok('PATCH','schoolInvites/ABCD12345678',{...invite,type:'parent',childUid:'s1'},'t1');
+  await commit('p1',[['schoolEnrollments/p1',{code:'ABCD12345678'}],['schoolInvites/ABCD12345678',{...invite,type:'parent',childUid:'s1',claimedBy:'p1'}],['schoolProfiles/p1',{name:'Parent',role:'parent',schoolId:'t1',teacherId:'t1',classId:'c1',childUid:'s1',approved:true,points:0}]]);
+  await no('GET','schoolProfiles/p1',null,'s1');
+  await no('PATCH','schoolInvites/ABCD12345678',{...invite,type:'parent',childUid:'s1',claimedBy:'p2'},'p2');
+
+  await commit('s2',[['schoolEnrollments/s2',{code:'ABCDEF123456'}],['schoolProfiles/s2',{...student2,name:'Ben'}]]);
+  await ok('PATCH','schoolProfiles/s2',{...student2,name:'Ben',approved:true},'t1');
+  await commit('s1',[['schools/t1/battles/ABCDEF000001',{host:'s1',guest:'',qids:[0,1,2,3,4],createdAt:true}]]);
+  await no('PATCH','schools/t1/battles/ABCDEF000001?updateMask.fieldPaths=guest',{guest:'s1'},'s1');
+  await ok('PATCH','schools/t1/battles/ABCDEF000001?updateMask.fieldPaths=guest',{guest:'s2'},'s2');
+  const answer={schoolId:'t1',teacherId:'t1',uid:'s1',code:'ABCDEF000001',round:0,choice:1,correct:true};
+  await no('PATCH','schoolBattleAnswers/ABCDEF000001_s1_0',{...answer,correct:false},'s1');
+  await no('PATCH','schoolBattleAnswers/ABCDEF000001_s1_0',{...answer,choice:0},'s1');
+  await ok('PATCH','schoolBattleAnswers/ABCDEF000001_s1_0',answer,'s1');
+  await no('PATCH','schoolBattleAnswers/ABCDEF000001_s1_0',answer,'s1');
+  await no('PATCH','schoolBattleAnswers/ABCDEF000001_s2_0',{...answer,uid:'s2'},'s1');
+  await ok('PATCH','schoolInvites/ABCDEFFF1234',{...invite,type:'teacher',classId:''},'t1');
+  await commit('t2',[['schoolEnrollments/t2',{code:'ABCDEFFF1234'}],['schoolInvites/ABCDEFFF1234',{...invite,type:'teacher',classId:'',claimedBy:'t2'}],['schoolProfiles/t2',{...t,schoolId:'t1',teacherId:'t2'}]]);
+  await no('PATCH','schools/t1/classes/c3',{name:'Other',teacherId:'t1'},'t2');
+  await no('PATCH','schoolProfiles/s1',{...student2,approved:true,points:100},'t2');
   console.log('Firestore rules smoke passed');
  }finally{proc.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

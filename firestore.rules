@@ -106,5 +106,141 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/games/$(pin)).data.phase == 'q';
       }
     }
+
+    function spPath(uid) { return /databases/$(database)/documents/schoolProfiles/$(uid); }
+    function sp() { return get(spPath(request.auth.uid)).data; }
+    function sameSchool(sid) { return signedIn() && exists(spPath(request.auth.uid)) && sp().schoolId == sid; }
+    function member(sid) { return sameSchool(sid) && sp().approved == true; }
+    function teacher(sid) { return member(sid) && sp().role == 'teacher'; }
+    function validSp(d) {
+      return d.keys().hasOnly(['name','role','schoolId','teacherId','classId','childUid','approved','points'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 24
+        && d.schoolId is string && d.schoolId.size() > 0 && d.teacherId is string && d.teacherId.size() > 0
+        && d.classId is string && d.childUid is string && d.approved is bool
+        && d.points is int && d.points >= 0 && d.points <= 1000000;
+    }
+    function inviteMatches(d, i) {
+      return d.schoolId == i.schoolId && d.classId == i.classId && d.childUid == i.childUid
+        && ((d.role == 'student' && i.type == 'class' && d.teacherId == i.teacherId && d.approved == false)
+         || (d.role == 'parent' && i.type == 'parent' && d.teacherId == i.teacherId && d.approved == true && i.claimedBy == request.auth.uid)
+         || (d.role == 'teacher' && i.type == 'teacher' && d.teacherId == request.auth.uid && d.approved == true && i.claimedBy == request.auth.uid));
+    }
+    function hasInvite(d) {
+      let enrollment = getAfter(/databases/$(database)/documents/schoolEnrollments/$(request.auth.uid)).data;
+      return enrollment.code is string && enrollment.code.matches('[A-F0-9]{12}')
+        && exists(/databases/$(database)/documents/schoolInvites/$(enrollment.code))
+        && inviteMatches(d, getAfter(/databases/$(database)/documents/schoolInvites/$(enrollment.code)).data);
+    }
+    match /schoolEnrollments/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['code'])
+        && request.resource.data.code is string && request.resource.data.code.matches('[A-F0-9]{12}')
+        && getAfter(spPath(uid)).data.role in ['teacher','student','parent'];
+    }
+    match /schoolProfiles/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid
+        || (sameSchool(resource.data.schoolId) && (
+          (resource.data.role == 'student' && resource.data.approved == true && sp().approved == true)
+          || (teacher(resource.data.schoolId) && resource.data.role == 'student' && resource.data.teacherId == request.auth.uid)
+          || (sp().role == 'parent' && sp().childUid == uid))));
+      allow list: if signedIn() && sameSchool(resource.data.schoolId) && resource.data.role == 'student'
+        && ((sp().approved == true && resource.data.approved == true)
+          || (sp().role == 'teacher' && sp().approved == true && resource.data.teacherId == request.auth.uid));
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.points == 0
+        && validSp(request.resource.data) && (
+          (request.resource.data.role == 'teacher' && request.resource.data.schoolId == uid
+            && request.resource.data.teacherId == uid && request.resource.data.classId == ''
+            && request.resource.data.childUid == '' && request.resource.data.approved == true
+            && getAfter(/databases/$(database)/documents/schools/$(uid)).data.ownerId == uid)
+          || hasInvite(request.resource.data));
+      allow update: if teacher(resource.data.schoolId) && resource.data.role == 'student'
+        && resource.data.teacherId == request.auth.uid && validSp(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approved','points'])
+        && (resource.data.approved == false || request.resource.data.approved == true);
+    }
+    match /schools/{sid} {
+      allow read: if sameSchool(sid);
+      allow create: if signedIn() && sid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['name','ownerId'])
+        && request.resource.data.ownerId == sid && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+        && getAfter(spPath(sid)).data.role == 'teacher' && getAfter(spPath(sid)).data.schoolId == sid;
+      match /classes/{cid} {
+        allow read: if member(sid);
+        allow create: if teacher(sid) && request.resource.data.keys().hasOnly(['name','teacherId'])
+          && request.resource.data.teacherId == request.auth.uid && request.resource.data.name is string
+          && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40;
+      }
+      match /videos/{id} {
+        allow read: if member(sid);
+        allow create, update: if teacher(sid)
+          && request.resource.data.keys().hasOnly(['teacherId','videoId','title','text'])
+          && request.resource.data.teacherId == request.auth.uid
+          && id == request.auth.uid + '_' + request.resource.data.videoId
+          && request.resource.data.videoId is string && request.resource.data.videoId.matches('[A-Za-z0-9_-]{11}')
+          && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 20000
+          ;
+        allow update: if false;
+      }
+      match /battles/{code} {
+        function validQ(q) {
+          return q is list && q.size() == 5 && q.toSet().size() == 5
+            && q[0] is int && q[0] >= 0 && q[0] < 20
+            && q[1] is int && q[1] >= 0 && q[1] < 20
+            && q[2] is int && q[2] >= 0 && q[2] < 20
+            && q[3] is int && q[3] >= 0 && q[3] < 20
+            && q[4] is int && q[4] >= 0 && q[4] < 20;
+        }
+        allow read: if member(sid) && sp().role in ['student','teacher'];
+        allow create: if member(sid) && sp().role == 'student' && code.matches('[A-F0-9]{12}')
+          && request.resource.data.keys().hasOnly(['host','guest','qids','createdAt'])
+          && request.resource.data.host == request.auth.uid && request.resource.data.guest == ''
+          && request.resource.data.createdAt == request.time && validQ(request.resource.data.qids);
+        allow update: if member(sid) && sp().role == 'student' && resource.data.guest == ''
+          && resource.data.host != request.auth.uid && request.resource.data.guest == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest'])
+          && request.time < resource.data.createdAt + duration.value(1, 'h');
+      }
+    }
+    match /schoolInvites/{code} {
+      allow get: if signedIn();
+      allow create: if teacher(request.resource.data.schoolId) && code.matches('[A-F0-9]{12}')
+        && request.resource.data.keys().hasOnly(['type','schoolId','teacherId','classId','childUid','claimedBy'])
+        && request.resource.data.teacherId == request.auth.uid && request.resource.data.claimedBy == ''
+        && ((request.resource.data.type == 'class' && request.resource.data.childUid == ''
+          && get(/databases/$(database)/documents/schools/$(request.resource.data.schoolId)/classes/$(request.resource.data.classId)).data.teacherId == request.auth.uid)
+         || (request.resource.data.type == 'parent'
+          && get(spPath(request.resource.data.childUid)).data.schoolId == request.resource.data.schoolId
+          && get(spPath(request.resource.data.childUid)).data.teacherId == request.auth.uid
+          && get(spPath(request.resource.data.childUid)).data.classId == request.resource.data.classId
+          && get(spPath(request.resource.data.childUid)).data.role == 'student')
+         || (request.resource.data.type == 'teacher' && request.resource.data.classId == ''
+          && request.resource.data.childUid == ''
+          && get(/databases/$(database)/documents/schools/$(request.resource.data.schoolId)).data.ownerId == request.auth.uid));
+      allow update: if signedIn() && resource.data.type in ['parent','teacher'] && resource.data.claimedBy == ''
+        && request.resource.data.claimedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy'])
+        && getAfter(spPath(request.auth.uid)).data.schoolId == resource.data.schoolId
+        && getAfter(spPath(request.auth.uid)).data.role == resource.data.type;
+    }
+    match /schoolBattleAnswers/{id} {
+      function battle() { return get(/databases/$(database)/documents/schools/$(request.resource.data.schoolId)/battles/$(request.resource.data.code)).data; }
+      function right(q) { return [1,0,2,3,1,2,1,0,3,2,1,2,1,0,3,2,1,0,3,2][q]; }
+      allow read: if member(resource.data.schoolId) && sp().role in ['student','teacher'];
+      allow create: if member(request.resource.data.schoolId) && sp().role == 'student'
+        && request.resource.data.keys().hasOnly(['schoolId','teacherId','uid','code','round','choice','correct'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.teacherId == sp().teacherId
+        && request.resource.data.code.matches('[A-F0-9]{12}')
+        && request.resource.data.round is int && request.resource.data.round >= 0 && request.resource.data.round < 5
+        && request.resource.data.choice is int && request.resource.data.choice >= 0 && request.resource.data.choice < 4
+        && id == request.resource.data.code + '_' + request.auth.uid + '_' + string(request.resource.data.round)
+        && battle().guest != '' && request.auth.uid in [battle().host,battle().guest]
+        && request.time < battle().createdAt + duration.value(1, 'h')
+        && (request.resource.data.round == 0 || exists(/databases/$(database)/documents/schoolBattleAnswers/$(request.resource.data.code + '_' + request.auth.uid + '_' + string(request.resource.data.round - 1))))
+        && request.resource.data.correct == (request.resource.data.choice == right(battle().qids[request.resource.data.round]));
+    }
+
   }
 }

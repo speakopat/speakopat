@@ -1,15 +1,17 @@
 // Speakopat English: class features (accounts, rankings, class goals, chat, messages, live game).
 // Needs firebase-config.js with the project's web config. Without it the app runs offline as before.
+import { createSchool } from './school.js';
 import { FIREBASE_CONFIG } from './firebase-config.js';
 
 const A = window.SPKAPP;
 const { esc, notify, store, shuffle, U, PK, CLASSES } = A;
 const CLS = CLASSES.map(n => ({ id: n.replace('/', ''), name: n })); // 9A, 10A, 11A, 11B
 const clsName = id => (CLS.find(c => c.id === id) || { name: id || '' }).name;
-const ROUTES = ['login', 'class', 'rank', 'chat', 'dm', 'live', 'teacher', 'media', 'profile', 'classstory'];
+const ROUTES = ['school', 'login', 'class', 'rank', 'chat', 'dm', 'live', 'teacher', 'media', 'profile', 'classstory'];
 const ready = !!(FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey);
 
-let fb = null, me = null, profile = null, family = null, isAdmin = false, unsub = [];
+let authReady = false, fb = null, me = null, profile = null, family = null, isAdmin = false, unsub = [];
+const school = createSchool(() => ({fb, me}));
 const S = { tclass: store.get('tclass', '9A'), chatCls: null, dmWith: null, game: null, pin: null };
 
 function weekId(d = new Date()) {
@@ -40,7 +42,9 @@ async function boot() {
     });
   } catch (e) { }
   fb.onAuthStateChanged(fb.auth, async u => {
-    me = u; profile = null; family = null; isAdmin = false;
+    authReady = true; me = u; profile = null; family = null; isAdmin = false;
+    document.dispatchEvent(new Event("spk-auth-changed"));
+    document.dispatchEvent(new Event("spk-auth-changed"));
     if (u) {
       try { isAdmin = (await fb.getDoc(fb.doc(fb.db, 'admins', u.uid))).exists() } catch (e) { }
       try { const s = await fb.getDoc(fb.doc(fb.db, 'users', u.uid)); profile = s.exists() ? s.data() : null } catch (e) { }
@@ -109,12 +113,14 @@ function badge() {
 
 /* ---------- views ---------- */
 function has(h) { return ROUTES.includes(h.split('-')[0]) }
-function tab(h) { return 'class' }
+function tab(h) { return h === 'school' ? 'school' : 'class' }
 function view(h) {
+  if (h === 'school') return school.view();
   clear();
   if (!ready) return `<h1>Class features</h1><p>Sınıf özellikleri henüz bağlanmadı. Öğretmen Firebase ayarlarını ekleyince giriş, sıralama ve sohbet açılacak.</p>`;
   if (!fb) return `<p class="muted">Connecting…</p>`;
   const r = h.split('-')[0];
+  if (r === 'school') return school.view();
   if (!me || r === 'login') return loginView();
   if (isAdmin && r === 'class') return teacherView();
   if (family && !isAdmin) return familyView();
@@ -505,8 +511,10 @@ setInterval(() => { document.querySelectorAll('[data-ends]').forEach(t => { cons
 
 /* ---------- live data per view ---------- */
 function bind(h) {
+  if (h === 'school') return school.bind();
   if (!fb || !ready) return;
   const r = h.split('-')[0];
+  if (r === 'school') return school.bind();
   document.querySelectorAll('#signout').forEach(b => b.onclick = () => { fb.signOut(fb.auth); location.hash = 'home' });
   if (!me || r === 'login') return bindLogin();
   if (family && !isAdmin) return bindFamily();
@@ -750,7 +758,7 @@ function renderActivity(m) {
   };
 }
 
-window.CLOUD = { has, tab, view, bind, addXP };
+window.CLOUD = { has, tab, view, bind, addXP, userId:()=>me?.uid||"", guestReady:()=>authReady&&!me };
 badge();
 boot().catch(e => console.error('Class features could not start', e));
 if (location.hash.slice(1).split('-')[0] && has(location.hash.slice(1))) A.route();
