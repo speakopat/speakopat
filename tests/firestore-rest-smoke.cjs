@@ -80,6 +80,16 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
   await commit('t2',[['schoolEnrollments/t2',{code:'ABCDEFFF1234'}],['schoolInvites/ABCDEFFF1234',{...invite,type:'teacher',classId:'',claimedBy:'t2'}],['schoolProfiles/t2',{...t,schoolId:'t1',teacherId:'t2'}]]);
   await no('PATCH','schools/t1/classes/c3',{name:'Other',teacherId:'t1'},'t2');
   await no('PATCH','schoolProfiles/s1',{...student2,approved:true,points:100},'t2');
+  await ok('PATCH','schools/t1/classes/c2',{name:'10B',teacherId:'t1'},'t1');
+  const transferInvite={...invite,classId:'c2'};
+  await ok('PATCH','schoolInvites/ABCDEF123457',transferInvite,'t1');
+  const moved={...student2,classId:'c2',approved:false};
+  await commit('s1',[['schoolEnrollments/s1',{code:'ABCDEF123457'}],['schoolProfiles/s1',moved]]);
+  await no('PATCH','schoolProfiles/s1',{...moved,approved:true},'s1');
+  await commit('s1',[['schoolEnrollments/s1',{code:'ABCDEF123457'}],['schoolProfiles/s1',{...moved,points:999}]],false);
+  await commit('s1',[['schoolEnrollments/s1',{code:'000000000000'}],['schoolProfiles/s1',{...moved,classId:'c1'}]],false);
+  await no('PATCH','schoolProfiles/s1',{...moved,role:'teacher'},'s1');
+  await ok('PATCH','schoolProfiles/s1',{...moved,approved:true},'t1');
   console.log('Firestore rules smoke passed');
  }finally{proc.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

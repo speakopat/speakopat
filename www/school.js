@@ -2,7 +2,7 @@ import {videoId,transcribe} from './school-transcript.js';
 import {QUESTIONS,ROUNDS,chooseQuestions,standings,classStandings} from './school-battle.js';
 
 export function createSchool(getContext) {
- let nativePlugin=null, enrolling=false, mode='login', tab='hub', activeCode='', timer=0, notice='', nearbyHandle=null, nearbyFound=new Map();
+ let nativePlugin=null, enrolling=false, changingClass=false, mode='login', tab='hub', activeCode='', timer=0, notice='', nearbyHandle=null, nearbyFound=new Map();
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const code=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
  const root=()=>document.getElementById('school-root');
@@ -17,13 +17,17 @@ export function createSchool(getContext) {
  const col=(f,...p)=>f.collection(f.db,...p);
  async function getProfile(f,u){const s=await f.getDoc(ref(f,'schoolProfiles',u.uid));return s.exists()?s.data():null;}
  async function list(f,...constraints){const s=await f.getDocs(f.query(col(f,'schoolProfiles'),...constraints));return s.docs.map(d=>({id:d.id,...d.data()}));}
+ function accountHome(){
+  return '<h1>Hesabım</h1><p>Hesabın hazır. Öğretmeninden aldığın kodla mevcut hesabını bir sınıfa bağlayabilirsin.</p>'+
+   '<div class="row">'+button('enroll-student','Sınıf koduyla katıl')+button('enroll-parent','Ebeveyn koduyla bağlan')+button('enroll-teacher','Öğretmen hesabını bağla')+button('enroll','Yeni okul aç')+button('logout','Çıkış')+'</div><p data-school-msg role="status">'+esc(notice)+'</p>';
+ }
  function loginHtml(){
-  const modes=[['login','Giriş'],['teacher','Öğretmen kaydı'],['student','Öğrenci kaydı'],['parent','Ebeveyn kaydı']];
-  return '<h1>Battle School</h1><p>Okuluna katıl, sınıfını gör ve İngilizce düellolarına katıl.</p><div class="row">'+modes.filter(([k])=>!enrolling||k!=='login').map(([k,l])=>button('mode',l,'data-value="'+k+'" '+(mode===k?'aria-current="true"':''))).join('')+'</div><form class="qcard" style="max-width:560px;margin-top:16px">'+
-   (mode==='login'?'':field('name','Görünen ad','text','required maxlength="24" placeholder="Ozan K." autocomplete="nickname"'))+
+  const modes=[['login','Giriş'],['user','Normal kullanıcı kaydı'],['teacher','Öğretmen kaydı'],['student','Öğrenci kaydı'],['parent','Ebeveyn kaydı']];
+  return '<h1>Hesap ve Battle School</h1><p>Normal hesap açabilir, öğrenci veya ebeveyn olarak davet koduyla katılabilirsin.</p><div class="row">'+modes.filter(([k])=>changingClass?k==='student':!enrolling||!['login','user'].includes(k)).map(([k,l])=>button('mode',l,'data-value="'+k+'" '+(mode===k?'aria-current="true"':''))).join('')+'</div><form class="qcard" style="max-width:560px;margin-top:16px">'+
+   (mode==='login'?'':field('name','Görünen ad','text','required maxlength="24" placeholder="Adın" autocomplete="nickname" value="'+esc(ctx().me?.displayName||'')+'"'))+
    (mode==='teacher'?field('school','Yeni okul adı','text','maxlength="60" placeholder="Okul açacaksan yaz"')+field('invite','Mevcut okula öğretmen davet kodu','text','maxlength="12" placeholder="Yeni okul açıyorsan boş bırak"'):mode==='student'||mode==='parent'?field('invite','Öğretmeninden aldığın davet kodu','text','required maxlength="12" autocomplete="off"'):'')+
    (enrolling?'':field('email','E-posta','email','required autocomplete="email"')+field('password','Parola','password','required minlength="8" autocomplete="'+(mode==='login'?'current-password':'new-password')+'"'))+
-   '<div style="margin-top:12px"><button class="btn">'+(mode==='login'?'Giriş yap':'Hesap oluştur')+'</button></div></form>';
+   '<div style="margin-top:12px"><button class="btn">'+(mode==='login'?'Giriş yap':'Hesap oluştur')+'</button></div></form>'+(enrolling?button('cancel-enroll','Vazgeç'):'');
  }
  async function draw(){
   const el=root();if(!el)return;const {fb:f,me:u}=ctx();if(!f){el.innerHTML='<p>Firebase bağlantısı gerekli.</p>';return;}
@@ -31,7 +35,7 @@ export function createSchool(getContext) {
   el.innerHTML='<p class="muted">Okul bilgileri yükleniyor…</p>';
   try{
    const p=await getProfile(f,u);if(root()!==el)return;
-   if(!p&&enrolling){el.innerHTML=loginHtml()+'<p data-school-msg>'+esc(notice)+'</p>';return;} if(!p){el.innerHTML='<h1>Battle School</h1><p>Bu hesap henüz Battle School’a bağlı değil.</p>'+button('enroll','Bu hesapla kayıt ol')+button('logout','Çıkış')+'<p data-school-msg></p>';return;}
+   if(enrolling&&(!p||(changingClass&&p.role==='student'))){el.innerHTML=loginHtml()+'<p data-school-msg role="status">'+esc(notice)+'</p>';return;} if(!p){el.innerHTML=accountHome();return;}
    const schoolSnap=await f.getDoc(ref(f,'schools',p.schoolId));const school=schoolSnap.data()||{};
    if(!p.approved){el.innerHTML='<h1>Onay bekleniyor</h1><p>Öğretmenin sınıf kaydını onayladığında okul hub’ı açılacak.</p>'+button('refresh','Yenile')+button('logout','Çıkış')+'<p data-school-msg>'+esc(notice)+'</p>';return;}
    const q=f.where;
@@ -74,9 +78,9 @@ export function createSchool(getContext) {
       (activeCode?'<div class="qcard" id="school-game"></div>':'');
     }
    }else{tab='hub';return draw();}
-   el.innerHTML='<h1>Battle School</h1><p><b>'+esc(school.name||'Okul')+'</b> · '+esc(myClass?.name|| (p.role==='teacher'?'Öğretmen':p.role==='parent'?'Ebeveyn':''))+' · '+esc(p.name)+'</p><div class="row">'+tabs.map(([k,l])=>button('tab',l,'data-value="'+k+'" '+(tab===k?'aria-current="true"':''))).join('')+button('logout','Çıkış')+'</div><p data-school-msg role="status">'+esc(notice)+'</p>'+body;
+   el.innerHTML='<h1>Battle School</h1><p><b>'+esc(school.name||'Okul')+'</b> · '+esc(myClass?.name|| (p.role==='teacher'?'Öğretmen':p.role==='parent'?'Ebeveyn':''))+' · '+esc(p.name)+'</p><div class="row">'+tabs.map(([k,l])=>button('tab',l,'data-value="'+k+'" '+(tab===k?'aria-current="true"':''))).join('')+(p.role==='student'?button('change-class','Başka sınıf kodu gir'):'')+button('logout','Çıkış')+'</div><p data-school-msg role="status">'+esc(notice)+'</p>'+body;
    if(tab==='battle'&&activeCode&&p.role==='student')await drawGame(f,u,p,el);
-  }catch(e){if(root()===el){el.innerHTML='<h1>Battle School</h1><p role="alert">Okul verileri açılamadı. Firestore kurallarının güncellendiğini kontrol edin.</p>'+button('refresh','Yeniden dene')+button('logout','Çıkış');msg(e.code||e.message);}}
+  }catch(e){if(root()===el){el.innerHTML='<h1>Battle School</h1><p role="alert">'+(e.code==='permission-denied'?'Firestore erişim izni reddedildi. Okul kurallarının Firebase’de yayımlandığını kontrol edin.':'Okul verileri açılamadı. Bağlantını kontrol edip yeniden dene.')+'</p>'+button('refresh','Yeniden dene')+button('logout','Çıkış');msg(e.code||e.message);}}
  }
  async function drawGame(f,u,p,el){
   const box=el.querySelector('#school-game');if(!box)return;
@@ -116,7 +120,12 @@ export function createSchool(getContext) {
    if(mode==='login'){await f.signInWithEmailAndPassword(f.auth,v.email,v.password);notice='';await draw();return;}
    let user=u;
    if(!user){const cred=await f.createUserWithEmailAndPassword(f.auth,v.email,v.password);user=cred.user;}
-   const name=String(v.name||'').trim();if(!name)throw Error('Görünen ad gerekli.');
+   const previous=changingClass?await getProfile(f,user):null;
+   const name=String(previous?.name||v.name||user.displayName||'').trim().slice(0,24);if(!name)throw Error('Görünen ad gerekli.');
+   if(mode==='user'){
+    await f.updateProfile(user,{displayName:name});mode='login';enrolling=false;notice='Hesabın oluşturuldu.';await draw();return;
+   }
+   if(!user.displayName)await f.updateProfile(user,{displayName:name});
    let p={name,role:mode,schoolId:'',teacherId:'',classId:'',childUid:'',approved:true,points:0};
    const token=String(v.invite||'').trim().toUpperCase();
    const batch=f.writeBatch(f.db);
@@ -129,7 +138,8 @@ export function createSchool(getContext) {
     if(i.type!==expected)throw Error('Bu kod seçilen hesap türüne ait değil.');
     batch.set(ref(f,'schoolEnrollments',user.uid),{code:token}); if(mode==='teacher'||mode==='parent')batch.update(ref(f,'schoolInvites',token),{claimedBy:user.uid}); p.schoolId=i.schoolId;p.teacherId=mode==='teacher'?user.uid:i.teacherId;p.classId=i.classId;p.childUid=i.childUid;p.approved=mode!=='student';
    }
-   batch.set(ref(f,'schoolProfiles',user.uid),p);await batch.commit();enrolling=false;notice='Hesap oluşturuldu.';tab='hub';await draw();
+   if(previous){if(previous.role!=='student'||mode!=='student')throw Error('Bu hesap sınıf değiştiremez.');p.points=previous.schoolId===p.schoolId?previous.points:0;}
+   batch.set(ref(f,'schoolProfiles',user.uid),p);await batch.commit();enrolling=false;changingClass=false;notice=mode==='student'?'Sınıf başvurusu gönderildi. Öğretmen onayını bekle.':'Hesap bağlandı.';mode='login';tab='hub';await draw();
   }catch(err){msg(err.message||err.code);}finally{if(submit)submit.disabled=false;}
  }
  async function joinBattle(f,u,codeValue){
@@ -142,10 +152,12 @@ export function createSchool(getContext) {
   const b=e.target.closest('[data-school-act]');if(!b)return;
   const {fb:f,me:u}=ctx();if(!f)return;const a=b.dataset.schoolAct;
   if(a==='mode'){mode=b.dataset.value;notice='';draw();return;}
-  if(a==='enroll'){enrolling=true;mode='teacher';draw();return;}
+  if(a==='enroll'||a.startsWith('enroll-')){enrolling=true;changingClass=false;mode=a==='enroll'?'teacher':a.slice(7);notice='';draw();return;}
+  if(a==='change-class'){enrolling=true;changingClass=true;mode='student';notice='';draw();return;}
   if(a==='tab'){stopNearby();tab=b.dataset.value;notice='';clearTimeout(timer);draw();return;}
   if(a==='refresh'){draw();return;}
-  if(a==='logout'){stopNearby();clearTimeout(timer);activeCode='';tab='hub';mode='login';enrolling=false;notice='';await f.signOut(f.auth);draw();return;}
+  if(a==='cancel-enroll'){enrolling=false;changingClass=false;mode='login';notice='';draw();return;}
+  if(a==='logout'){stopNearby();clearTimeout(timer);activeCode='';tab='hub';mode='login';enrolling=false;changingClass=false;notice='';await f.signOut(f.auth);draw();return;}
   b.disabled=true;
   try{
    const p=await getProfile(f,u);

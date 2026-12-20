@@ -9,18 +9,31 @@ function scopes(text,selected){
  const sentences=paragraph.match(/[^.!?]+[.!?]+(?:["”’']|$)?|[^.!?]+$/g)||[paragraph];
  return {word:selected,sentence:clean(sentences.find(x=>x.includes(selected))||selected),paragraph:clean(paragraph).slice(0,2000)};
 }
+const translationCache=new Map();
+function googleTranslateUrl(text,from,to){
+ const q=new URLSearchParams({sl:['en','it','tr'].includes(from)?from:'auto',tl:['en','it','tr'].includes(to)?to:'tr',text:String(text).slice(0,2000),op:'translate'});
+ return 'https://translate.google.com/?'+q.toString();
+}
+function withTimeout(p,ms){let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Çeviri zaman aşımına uğradı. Tekrar deneyin veya Google Translate’i açın.')),ms);})]).finally(()=>clearTimeout(timer));}
 async function translateOnDevice(text,from,to){
- if(!root.Translator)throw Error('Bu tarayıcıda cihaz üzerinde çeviri yok. Anlamı elle ekleyebilirsiniz.');
+ text=clean(text).slice(0,2000);
+ if(!text||!['en','it','tr'].includes(from)||!['en','it','tr'].includes(to)||from===to)throw Error('Metni ve farklı dilleri seçin.');
+ const key=JSON.stringify([text,from,to]);
+ if(translationCache.has(key))return translationCache.get(key);
+ if(!root.Translator)throw Error('Bu tarayıcıda cihazda çeviri desteklenmiyor. Google Translate’i açabilirsiniz.');
  const options={sourceLanguage:from,targetLanguage:to};
- const availability=await root.Translator.availability(options);
- if(availability==='unavailable')throw Error('Bu dil çifti cihazınızda desteklenmiyor.');
- const translator=await root.Translator.create(options);
+ const availability=await withTimeout(root.Translator.availability(options),15000);
+ if(availability==='unavailable')throw Error('Bu dil çifti cihazınızda desteklenmiyor. Google Translate’i açabilirsiniz.');
+ let translator;
  try{
-  const parts=[];let rest=clean(text);
+  translator=await withTimeout(root.Translator.create(options),120000);
+  const parts=[];let rest=text;
   while(rest){let n=Math.min(400,rest.length);if(n<rest.length){const p=rest.lastIndexOf(' ',n);if(p>200)n=p;}
-   parts.push(await translator.translate(rest.slice(0,n)));rest=rest.slice(n).trim();}
-  return parts.join(' ');
- }finally{translator.destroy?.();}
+   parts.push(await withTimeout(translator.translate(rest.slice(0,n)),30000));rest=rest.slice(n).trim();}
+  const result=parts.join(' ');
+  if(translationCache.size>=200)translationCache.delete(translationCache.keys().next().value);
+  translationCache.set(key,result);return result;
+ }finally{translator?.destroy?.();}
 }
 function install({store,lookup,language='en',glosses=[]}){
  const dict=new Map();
@@ -37,7 +50,8 @@ function install({store,lookup,language='en',glosses=[]}){
   if(dialog)return;
   dialog=document.createElement('dialog');dialog.className='word-dialog';dialog.setAttribute('aria-label','Anlam ve kelime defteri');document.body.appendChild(dialog);
   dialog.onclick=e=>{const b=e.target.closest('[data-w-action]');if(b)act(b.dataset.wAction,b.dataset);};
-  dialog.onchange=e=>{if(e.target.matches('[data-w-list]')){idx=+e.target.value;if(view==='notebook')render();}};
+  dialog.onchange=e=>{if(e.target.matches('[data-w-list]')){idx=+e.target.value;if(view==='notebook')render();}updateGoogle();};
+  dialog.oninput=()=>updateGoogle();
  }
  function show(v){ensure();view=v;render();if(!dialog.open)dialog.showModal();}
  function select(text,selected){context=scopes(text,selected);scope='word';current=context.word;from=detect(current);to=from==='tr'?language:'tr';meaning=local(current,from,to);show('translate');}
@@ -48,11 +62,16 @@ function install({store,lookup,language='en',glosses=[]}){
   let body;
   if(view==='translate')body='<div class="row">'+[['word','Kelime'],['sentence','Cümle'],['paragraph','Paragraf']].map(([k,l])=>button('scope',l,'data-scope="'+k+'"')).join('')+'</div>'+
    '<label>Metin<textarea data-w-text maxlength="2000" rows="4">'+esc(current)+'</textarea></label><div class="row"><label>Kaynak <select data-w-from>'+opts(from)+'</select></label><label>Hedef <select data-w-to>'+opts(to)+'</select></label></div>'+
-   button('translate','Anlamına bak')+'<p class="muted">Önce yerel sözlük kullanılır. Destekleyen tarayıcılar dil paketi indirip çeviriyi cihazda yapabilir.</p>'+
+   button('translate','Anlamına bak')+' <a class="btn sm alt" data-w-google target="_blank" rel="noopener noreferrer" href="#">Google Translate’te aç ↗</a><p class="muted">Önce yerel sözlük kullanılır. Destekleyen tarayıcılar dil paketi indirip çeviriyi cihazda yapabilir.</p>'+
    '<label>Anlam<textarea data-w-meaning rows="3" maxlength="2000">'+esc(meaning)+'</textarea></label>'+list+button('save','Listeye ekle');
   else body=list+'<label>Yeni liste adı <input data-w-new maxlength="40"></label>'+button('new','Liste oluştur')+
    '<div>'+lists[idx].items.map((i,n)=>'<div class="qcard"><b>'+esc(i.text)+'</b><p>'+esc(i.translation||'Anlam eklenmedi')+'</p>'+button('remove','Sil','data-index="'+n+'"')+'</div>').join('')+'</div>';
   dialog.innerHTML='<div class="row"><h2>Anlam ve kelime defteri</h2>'+button('close','Kapat')+'</div>'+button('notebook','Listelerim')+body+'<p data-w-status role="status"></p>';
+  updateGoogle();
+ }
+ function updateGoogle(){const link=dialog?.querySelector('[data-w-google]');if(!link)return;
+  const text=dialog.querySelector('[data-w-text]')?.value||'',a=dialog.querySelector('[data-w-from]')?.value||from,b=dialog.querySelector('[data-w-to]')?.value||to;
+  link.href=googleTranslateUrl(text,a,b);
  }
  const status=t=>{const s=dialog.querySelector('[data-w-status]');if(s)s.textContent=t;};
  function capture(){current=dialog.querySelector('[data-w-text]')?.value.trim()||'';meaning=dialog.querySelector('[data-w-meaning]')?.value.trim()||'';from=dialog.querySelector('[data-w-from]')?.value||from;to=dialog.querySelector('[data-w-to]')?.value||to;}
@@ -69,7 +88,7 @@ function install({store,lookup,language='en',glosses=[]}){
    const l=local(current,from,to);if(l){dialog.querySelector('[data-w-meaning]').value=l;meaning=l;status('Yerel sözlükten bulundu.');return;}
    const btn=dialog.querySelector('[data-w-action=translate]');btn.disabled=true;status('Cihazda çeviriliyor…');
    const t=current,f=from,g=to;
-   try{const r=await translateOnDevice(t,f,g);if(view==='translate'&&current===t&&dialog.open){meaning=r;dialog.querySelector('[data-w-meaning]').value=r;status('Çeviri hazır.');}}
+   try{const r=await translateOnDevice(t,f,g);if(view==='translate'&&dialog.open&&dialog.querySelector('[data-w-text]')?.value.trim()===t&&dialog.querySelector('[data-w-from]')?.value===f&&dialog.querySelector('[data-w-to]')?.value===g){meaning=r;dialog.querySelector('[data-w-meaning]').value=r;status('Çeviri hazır.');}}
    catch(e){status(e.message||'Çeviri kullanılamıyor.');}finally{btn.disabled=false;}
   }
  }
@@ -90,5 +109,5 @@ function install({store,lookup,language='en',glosses=[]}){
   if(hit)select(block.textContent,hit[0]);
  });
 }
-const api={scopes,translateOnDevice,install};if(typeof module==='object'&&module.exports)module.exports=api;root.SPKWORDTOOLS=api;
+const api={scopes,translateOnDevice,googleTranslateUrl,install};if(typeof module==='object'&&module.exports)module.exports=api;root.SPKWORDTOOLS=api;
 })(typeof window!=='undefined'?window:globalThis);

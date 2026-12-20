@@ -1,6 +1,6 @@
 (function(root,factory){const a=factory(typeof module==='object'&&module.exports?require('./ataturk-data.js'):root.SPKATATURKDATA);if(typeof module==='object'&&module.exports)module.exports=a;if(root)root.SPKATATURK=a;})(typeof window!=='undefined'?window:null,function(data){
 'use strict';
-function create({app,esc,refresh,store}){
+function create({app,esc,refresh,store,startSound,questionSound,answerSound,doneSound}){
  const key='ataturk-learning-v1';let run=null;
  const read=()=>{try{return store.get(key,{})||{};}catch(e){return {};}};
  const save=p=>store.set(key,p);
@@ -21,7 +21,7 @@ function create({app,esc,refresh,store}){
    (l.id+1<data.lessons.length?link('Next lesson','ataturk-lesson/'+(l.id+1)):'')+'</div>';
  }
  function practice(l){
-  if(!run||run.id!==l.id)run={id:l.id,i:0,score:0,answer:null,qs:data.questions(l)};
+  if(!run||run.id!==l.id){run={id:l.id,i:0,score:0,answer:null,qs:data.questions(l)};startSound?.();}
   if(run.i>=run.qs.length)return '<a class="crumb" href="#understanding-ataturk">‹ Understanding Atatürk</a><h1>Practice complete</h1><p>'+run.score+' / '+run.qs.length+' correct</p>'+
    '<button class="btn" data-ataturk="restart">Try again</button> '+(l.id+1<data.lessons.length?link('Next lesson','ataturk-lesson/'+(l.id+1)):'')+' '+link('All lessons','understanding-ataturk');
   const q=run.qs[run.i],answered=run.answer!==null;
@@ -42,8 +42,8 @@ function create({app,esc,refresh,store}){
  }
  document.addEventListener('click',e=>{
   const b=e.target.closest('[data-ataturk]');if(!b||!run)return;
-  if(b.dataset.ataturk==='answer'&&run.answer===null){run.answer=Number(b.dataset.index);if(run.answer===run.qs[run.i].correct)run.score++;}
-  else if(b.dataset.ataturk==='next'&&run.answer!==null){run.i++;run.answer=null;if(run.i===run.qs.length){const p=read();p[run.id]=true;save(p);}}
+  if(b.dataset.ataturk==='answer'&&run.answer===null){run.answer=Number(b.dataset.index);if(run.answer===run.qs[run.i].correct)run.score++;answerSound?.(run.answer===run.qs[run.i].correct);}
+  else if(b.dataset.ataturk==='next'&&run.answer!==null){run.i++;run.answer=null;if(run.i===run.qs.length){const p=read();p[run.id]=true;save(p);doneSound?.();}else questionSound?.();}
   else if(b.dataset.ataturk==='restart')run=null;else return;
   refresh();
  });

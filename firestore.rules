@@ -137,6 +137,13 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['code'])
         && request.resource.data.code is string && request.resource.data.code.matches('[A-F0-9]{12}')
         && getAfter(spPath(uid)).data.role in ['teacher','student','parent'];
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['code'])
+        && request.resource.data.code is string && request.resource.data.code.matches('[A-F0-9]{12}')
+        && get(spPath(uid)).data.role == 'student'
+        && getAfter(spPath(uid)).data.role == 'student'
+        && inviteMatches(getAfter(spPath(uid)).data,
+          getAfter(/databases/$(database)/documents/schoolInvites/$(request.resource.data.code)).data);
     }
     match /schoolProfiles/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid
@@ -154,6 +161,13 @@ service cloud.firestore {
             && request.resource.data.childUid == '' && request.resource.data.approved == true
             && getAfter(/databases/$(database)/documents/schools/$(uid)).data.ownerId == uid)
           || hasInvite(request.resource.data));
+      allow update: if signedIn() && request.auth.uid == uid
+        && resource.data.role == 'student' && request.resource.data.role == 'student'
+        && validSp(request.resource.data) && request.resource.data.approved == false
+        && request.resource.data.name == resource.data.name && request.resource.data.childUid == ''
+        && (request.resource.data.schoolId == resource.data.schoolId
+          ? request.resource.data.points == resource.data.points : request.resource.data.points == 0)
+        && hasInvite(request.resource.data);
       allow update: if teacher(resource.data.schoolId) && resource.data.role == 'student'
         && resource.data.teacherId == request.auth.uid && validSp(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approved','points'])

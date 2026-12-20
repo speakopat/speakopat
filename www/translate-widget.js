@@ -19,9 +19,12 @@ function create({phrases,vocab=[],language='en',esc}){
  '<label>Kelime veya seçenek <select data-trans-pick><option value="">Soru cümlesi</option>'+[...choices,...words].map(w=>'<option value="'+esc(w)+'">'+esc(w)+'</option>').join('')+'</select></label>'+
  '<div class="row"><label>Kaynak <select data-trans-from>'+Object.keys(labels).map(k=>'<option value="'+k+'" '+(k===from?'selected':'')+'>'+labels[k]+'</option>').join('')+'</select></label>'+
  '<label>Hedef <select data-trans-to>'+options(from)+'</select></label><button type="button" class="btn sm" data-trans-go>Çevir</button></div>'+
- '<p class="muted">Sözlükte bulunmazsa destekleyen tarayıcılar cihaz üzerinde çeviri yapabilir.</p><p data-trans-result role="status"></p></div>';
- panel.hidden=false;
+ '<p class="muted">Sözlükte bulunmazsa destekleyen tarayıcılar cihaz üzerinde çeviri yapabilir.</p><a data-trans-google class="btn sm alt" target="_blank" rel="noopener noreferrer">Google Translate’te aç ↗</a><p data-trans-result role="status"></p></div>';
+ panel.hidden=false;updateGoogle(panel);
  }
+ function updateGoogle(panel){const a=panel.querySelector('[data-trans-google]');if(!a)return;
+ a.href=window.SPKWORDTOOLS.googleTranslateUrl(panel.querySelector('[data-trans-text]').value,panel.querySelector('[data-trans-from]').value,panel.querySelector('[data-trans-to]').value);}
+ document.addEventListener('input',e=>{const p=e.target.closest('[data-trans-panel]');if(p)updateGoogle(p);});
  async function translate(panel){
  const text=panel.querySelector('[data-trans-text]').value.trim(),from=panel.querySelector('[data-trans-from]').value,to=panel.querySelector('[data-trans-to]').value,out=panel.querySelector('[data-trans-result]');
  if(!text)return;if(from===to){out.textContent='Farklı diller seçin.';return;}
@@ -32,7 +35,7 @@ function create({phrases,vocab=[],language='en',esc}){
  }
  document.addEventListener('click',e=>{const b=e.target.closest('[data-trans-open],[data-trans-go]');if(!b)return;const el=b.closest('.spk-trans');if(!el)return;if(b.hasAttribute('data-trans-open'))open(el);else translate(el.querySelector('[data-trans-panel]'));});
  document.addEventListener('change',e=>{const t=e.target,p=t.closest('[data-trans-panel]');if(!p)return;if(t.hasAttribute('data-trans-pick')&&t.value)p.querySelector('[data-trans-text]').value=t.value;
- if(t.hasAttribute('data-trans-from'))p.querySelector('[data-trans-to]').innerHTML=options(t.value);});
+ if(t.hasAttribute('data-trans-from'))p.querySelector('[data-trans-to]').innerHTML=options(t.value);updateGoogle(p);});
  return {widget,lookup};
 }
 return {create};

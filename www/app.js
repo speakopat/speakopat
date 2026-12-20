@@ -1906,7 +1906,7 @@ vocabHome=function(){return oldVocabGuide.apply(this,arguments).replace('</h1>',
 const deepLibrary=SPKDEEP.create({app,esc,sayBtn});
 const baseUnitWithDetails=unit;
 unit=function(id){const html=baseUnitWithDetails.apply(this,arguments);return html+(!GIT?deepLibrary.supplement(U.find(u=>u.id===id)):'');};
-const ataturk=SPKATATURK.create({app,esc,store,refresh:()=>route()});
+const ataturk=SPKATATURK.create({app,esc,store,refresh:()=>route(),startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone});
 const previousRoute=route;
 route=function(){if(ataturk.route()||(!GIT&&deepLibrary.route())||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;

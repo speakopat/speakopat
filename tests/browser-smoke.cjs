@@ -24,6 +24,9 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  await evalJS("document.querySelector('.install-guide-button').click()");
  assert.ok(await evalJS("document.querySelector('dialog[open]').textContent.includes('Ana Ekrana Ekle')"));
  await evalJS("document.querySelector('[data-install-close]').click()");
+ assert.ok(await evalJS('!!document.querySelector(\'footer a[href="https://www.tiktok.com/@speakopat"]\')'));
+ await nav('account');assert.ok(await evalJS('!!document.querySelector("#school-root")'));
+ await nav('home');await evalJS('('+fs.readFileSync(path.join(__dirname,'school-ui-scenario.js'),'utf8').trim()+')()');
  await nav('school');assert.ok(await evalJS("!!document.querySelector('#school-root') || document.body.innerText.includes('Firebase')"));
  await nav('trivia');assert.ok(await evalJS("!!document.querySelector('a[href=\"#trivia-football\"]')"));
  assert.ok(await evalJS("!!document.querySelector('#tabs a[href=\"#classopat\"]')"));await evalJS("document.querySelector('#tabs a[href=\"#classopat\"]').click()");await delay(400);assert.ok(await evalJS("document.body.innerText.includes('Classopat') && !!document.querySelector('#tabs a.on[data-t=\"classopat\"]')"));
@@ -121,7 +124,11 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  await nav('learn');assert.ok(await evalJS("!!document.querySelector('a[href=\"#understanding-ataturk\"]') && !!document.querySelector('a[href=\"#exam-learn/yds\"]')"));
  await nav('understanding-ataturk');assert.equal(await evalJS("document.querySelectorAll('a[href^=\"#ataturk-lesson/\"]').length"),28);
  await nav('ataturk-lesson/0');assert.ok(await evalJS("document.body.innerText.includes('Childhood in Salonica')"));
- await nav('ataturk-practice/0');for(let i=0;i<3;i++){await evalJS("document.querySelector('[data-ataturk=answer]').click();document.querySelector('[data-ataturk=next]').click()");}
+ await evalJS("window.__atAudio=[];window.__oldAudio=window.Audio;window.Audio=class{constructor(src){this.src=src;window.__atAudio.push(src)}play(){return Promise.resolve()}pause(){}}");
+ try{
+  await nav('ataturk-practice/0');for(let i=0;i<3;i++){await evalJS("document.querySelector('[data-ataturk=answer]').click();document.querySelector('[data-ataturk=next]').click()");}
+  assert.ok(await evalJS("window.__atAudio.some(x=>x.endsWith('duel-start.mp3')) && window.__atAudio.some(x=>x.endsWith('complete.mp3')) && window.__atAudio.length>=4"),'Ataturk practice audio');
+ }finally{await evalJS("window.Audio=window.__oldAudio;delete window.__oldAudio;delete window.__atAudio");}
  assert.ok(await evalJS("document.body.innerText.includes('Practice complete')"));
  await nav('understanding-ataturk');assert.ok(await evalJS("document.body.innerText.includes('1 / 28')"));
  await nav('exam-learn/ydt');assert.ok(await evalJS("document.body.innerText.includes('YDT Advanced Learn')"));
