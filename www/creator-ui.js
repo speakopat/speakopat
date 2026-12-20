@@ -41,7 +41,7 @@ function create({app,esc,store,refresh,ideas,plays,generator,sources}){
  function full(hash){
  const parts=hash.split('/'),p=plays.find(x=>x.id===parts[1]);
  const nav='<a class="crumb" href="#drama">‹ Mevcut drama sahneleri</a>';
- if(!p)return nav+'<h1>Full Acts & Scripts</h1><p class="muted">Özgün kısa oyunların bütün perdeleri ve sahneleri.</p><div class="grid">'+plays.map(x=>'<a class="card" href="#full-drama/'+x.id+'"><span class="chip">'+esc(x.kind)+' · '+esc(x.level)+'</span><h3>'+esc(x.title)+'</h3><p>'+x.acts.length+' perde · '+x.roles.length+' rol</p></a>').join('')+'</div>';
+ if(!p)return nav+'<h1>Full Acts & Scripts</h1><p class="muted">Özgün oyunların bütün perdeleri ve sahneleri.</p><div class="row sec"><label>Tür <select id="full-kind"><option value="all">Tüm türler</option>'+[...new Set(plays.map(p=>p.kind))].map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join('')+'</select></label><label>Seviye <select id="full-level"><option value="all">Tüm seviyeler</option>'+[...new Set(plays.map(p=>p.level))].sort().map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join('')+'</select></label></div><div class="grid" id="full-list">'+plays.map(x=>'<a class="card" data-full-kind="'+esc(x.kind)+'" data-full-level="'+esc(x.level)+'" href="#full-drama/'+x.id+'"><span class="chip">'+esc(x.kind)+' · '+esc(x.level)+'</span><h3>'+esc(x.title)+'</h3><p>'+x.acts.length+' perde · '+x.roles.length+' rol</p></a>').join('')+'</div>';
  const ai=parts[2]==null?null:Number(parts[2]),si=parts[3]==null?null:Number(parts[3]);
  if(ai!==null&&(!Number.isInteger(ai)||!p.acts[ai]))return nav+'<p>Perde bulunamadı.</p>';
  const base='#full-drama/'+p.id, acts=ai===null?p.acts:[p.acts[ai]];
@@ -50,7 +50,7 @@ function create({app,esc,store,refresh,ideas,plays,generator,sources}){
  '<div class="row sec">'+link('Tüm oyunlar','#full-drama')+link('Full script',base)+button('Seslendir','read')+button('Durdur','stop')+button('Yazdır','print')+'</div>'+
  '<div class="row">'+p.acts.map((a,i)=>link('Act '+(i+1)+' · '+a.title,base+'/'+i)).join('')+'</div>'+
  acts.map(a=>{const i=p.acts.indexOf(a);return '<section class="sec"><h2>Act '+(i+1)+' · '+esc(a.title)+'</h2><div class="row">'+a.scenes.map((s,j)=>link('Scene '+(j+1),base+'/'+i+'/'+j)).join('')+'</div>'+
- a.scenes.filter((s,j)=>si===null||j===si).map(s=>'<article class="qcard cr-script"><h3>Scene '+(a.scenes.indexOf(s)+1)+' · '+esc(s.title)+'</h3>'+s.lines.map(([r,t])=>'<p><b>'+esc(r)+'</b> — <span>'+esc(t)+'</span></p>').join('')+'</article>').join('')+'</section>';}).join('');
+ a.scenes.filter((s,j)=>si===null||j===si).map(s=>'<article class="qcard cr-script"><h3>Scene '+(a.scenes.indexOf(s)+1)+' · '+esc(s.title)+'</h3>'+(s.direction?'<p class="muted"><i>'+esc(s.direction)+'</i></p>':'')+s.lines.map(([r,t])=>'<p><b>'+esc(r)+'</b> — <span>'+esc(t)+'</span></p>').join('')+'</article>').join('')+'</section>';}).join('');
  }
  function route(){
  const h=location.hash.slice(1);
@@ -65,7 +65,7 @@ function create({app,esc,store,refresh,ideas,plays,generator,sources}){
  function enhance(){
  if(location.hash==='#drama'&&!app.querySelector('[data-cr-full]')){const h=app.querySelector('h1');if(h)h.insertAdjacentHTML('afterend','<div class="row sec" data-cr-full>'+link('Full Acts & Scripts','#full-drama')+'</div>');}
  }
- document.addEventListener('change',e=>{const t=e.target;if(t.id==='cr-filter'){filter=t.value;page=0;refresh();}if(t.id==='cr-month'){month=t.value||monthNow();refresh();}if(t.id==='cr-board'){selectedBoard=t.value;refresh();}});
+ document.addEventListener('change',e=>{const t=e.target;if(t.id==='full-kind'||t.id==='full-level'){const k=document.getElementById('full-kind').value,l=document.getElementById('full-level').value;document.querySelectorAll('[data-full-kind]').forEach(c=>c.hidden=(k!=='all'&&c.dataset.fullKind!==k)||(l!=='all'&&c.dataset.fullLevel!==l));return;}if(t.id==='cr-filter'){filter=t.value;page=0;refresh();}if(t.id==='cr-month'){month=t.value||monthNow();refresh();}if(t.id==='cr-board'){selectedBoard=t.value;refresh();}});
  document.addEventListener('submit',e=>{const f=e.target;if(!['cr-handle','cr-search','cr-person','cr-award'].includes(f.id))return;e.preventDefault();const d=new FormData(f);
  if(f.id==='cr-handle'){const h=String(d.get('handle')).replace(/^@/,'');if(!/^[A-Za-z0-9._]{1,30}$/.test(h))return;state.handle=h;}
  if(f.id==='cr-search'){query=clean(d.get('q'));page=0;}
@@ -74,7 +74,7 @@ function create({app,esc,store,refresh,ideas,plays,generator,sources}){
  save();refresh();
  });
  document.addEventListener('click',e=>{const b=e.target.closest('[data-cr]');if(!b)return;const a=b.dataset.cr;if(a==='saved'){savedOnly=!savedOnly;page=0;refresh();return;}if(a==='prev'||a==='next'){const total=(savedOnly?generator.saved():ideas).filter(x=>(filter==='all'||x.type===filter)&&[x.title,x.prompt,x.type].join(' ').toLowerCase().includes(query.toLowerCase())).length;page=Math.max(0,Math.min(Math.max(0,Math.ceil(total/pageSize)-1),page+(a==='next'?1:-1)));refresh();return;}if(a==='board'){location.hash='creator-board';return;}if(a==='remove'){state.entries=state.entries.filter(x=>x.id!==b.dataset.id);save();refresh();return;}if(a==='print'){window.print();return;}
- if(a==='read'||a==='stop'){if(!window.speechSynthesis)return;speechSynthesis.cancel();if(a==='read'){const lines=[...app.querySelectorAll('.cr-script p')].map(p=>p.querySelector('span').textContent);if(lines.length){const u=new SpeechSynthesisUtterance(lines.join(' '));u.lang='en-GB';u.rate=.9;speechSynthesis.speak(u);}}}
+ if(a==='read'||a==='stop'){if(!window.speechSynthesis)return;speechSynthesis.cancel();if(a==='read'){const lines=[...app.querySelectorAll('.cr-script p span')].map(p=>p.textContent);if(lines.length){const u=new SpeechSynthesisUtterance(lines.join(' '));u.lang='en-GB';u.rate=.9;speechSynthesis.speak(u);}}}
  });
  return {route,enhance};
 }

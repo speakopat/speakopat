@@ -1530,7 +1530,7 @@ const _tpX=topic;topic=function(id){let h=_tpX.apply(this,arguments);const [u,t]
 /* GRAMX END */
 /* ROLEX START */
 /* ROLEX: Speak → Role-play (real-life dialogues), Drama scenes, Learn → Reading. Data: SPK.roles, SPK.drama, SPK.reading. */
-(function(){const RL=SPK.roles||[],DR=[...(SPK.drama||[]),...SPKDRAMASTUDIO.create()],RD=SPK.reading||[];if(!RL.length&&!DR.length&&!RD.length)return;
+(function(){const RL=SPK.roles||[],DR=[...(SPK.drama||[]),...SPKDRAMASTUDIO.create()],RD=[...(SPK.reading||[]),...SPKREADMORE.build(window.SPKLANG||'en')];if(!RL.length&&!DR.length&&!RD.length)return;
 const rp=a=>a[Math.floor(Math.random()*a.length)];
 const LVO=l=>LVS.indexOf(l);
 const RS=store.get('rolest',{cat:'all',lv:'all',dcat:'all',rlv:'all'});const rsave=()=>store.set('rolest',RS);
@@ -1600,6 +1600,7 @@ function readingView(){const lv=RS.rlv;const L=RD.filter(r=>lv==='all'||r.lv===l
 function readView(id){const r=RD.find(x=>x.id===id);if(!r)return readingView();
  return `<a class="crumb" href="#reading">‹ Reading</a><h1>${esc(r.title)} ${lvB(r.lv)}</h1><p class="muted">${esc(r.topic)} · ${r.text.split(/\s+/).length} words</p>
  <div class="row"><button class="btn sm" data-rx="rplay">▶ Listen</button><button class="btn sm alt" data-rx="dstop">■ Stop</button></div>
+ ${r.fictional?(GIT?'<p class="muted">Testo originale per esercitarsi. Le situazioni e le organizzazioni descritte sono immaginarie.</p>':'<p class="muted">Original practice passage. The situations and organisations described are fictional.</p>'):''}
  ${r.pre?`<div class="card sec"><b>Before you read:</b> ${esc(r.pre)}</div>`:''}
  <div class="psg" style="max-height:none;font-size:1.12rem">${esc(r.text)}</div>
  ${r.gl&&r.gl.length?`<div class="sec card"><h3 style="margin-top:0">📖 Key words</h3><ul class="ex">${r.gl.map(([w,m])=>`<li>${sayBtn(w)}<span><b>${esc(w)}</b> = ${esc(m)}</span></li>`).join('')}</ul></div>`:''}
@@ -1607,7 +1608,7 @@ function readView(id){const r=RD.find(x=>x.id===id);if(!r)return readingView();
  ${r.talk&&r.talk.length?`<div class="sec card"><h3 style="margin-top:0">💬 After reading: talk or write</h3><ul class="ex">${r.talk.map(q=>`<li>${sayBtn(q)}<span>${esc(q)}</span></li>`).join('')}</ul></div>`:''}`}
 /* reading questions: ['mc',q,opts,idx,why] / ['gap',q,answers,why] / ['tf',statement,true|false,why]; quiz shows the text with each question */
 function rdItems(r){const out=[];const P=r.text+'⁂';r.q.forEach(q=>{if(q[0]==='tf')out.push(['mc',P+'True or false?\n'+q[1],['True','False','Not given'].slice(0,q[4]?3:2),q[2]===true?0:q[2]===false?1:2,q[3]||'']);else if(q[0]==='mc'){const o=shuffle(q[2]);out.push(['mc',P+q[1],o,o.indexOf(q[2][q[3]]),q[4]||''])}else out.push(['gap',P+q[1],q[2],q[3]||''])});
- (r.gl||[]).forEach(([w,m])=>{const o=shuffle((r.gl||[]).filter(x=>x[0]!==w).map(x=>x[1])).slice(0,3);if(o.length>=2)out.push(['mc',P+`In the text, “${w}” means…`,shuffle([m,...o]),-1,w+' = '+m])});
+ (r.gl||[]).filter(([w])=>!r.fictional||r.text.toLowerCase().includes(w.toLowerCase())).forEach(([w,m])=>{const o=shuffle((r.gl||[]).filter(x=>x[0]!==w).map(x=>x[1])).slice(0,3);if(o.length>=2)out.push(['mc',P+`In the text, “${w}” means…`,shuffle([m,...o]),-1,w+' = '+m])});
  out.forEach(q=>{if(q[0]==='mc'&&q[3]===-1){const w=q[4].split(' = ')[1];q[3]=q[2].indexOf(w)}});return out}
 const _sqR=startQuiz;startQuiz=function(key){if(key&&key.startsWith('rd:')){const id=key.slice(3);let pool,title;
   if(id==='mix'){const rs=RD.filter(r=>RS.rlv==='all'||r.lv===RS.rlv);pool=shuffle(rs).slice(0,5).flatMap(r=>shuffle(rdItems(r)).slice(0,2).map(q=>({q,tid:'rd:'+r.id})));title='Reading: mixed quiz'}
@@ -1882,7 +1883,7 @@ const phraseUI=SPKPHRASEUI.create({app,esc,phrases:SPKPHRASES.phrases,translator
 const creatorIdeas=SPKCREATORVARIANTS.expand(SPKCREATOR.ideas);
 const sources=SPKCREATORSOURCES.create({app,esc,store,refresh:()=>route(),engine:SPKCREATORVARIANTS});
 const generator=SPKGENERATORUI.create({app,esc,store,refresh:()=>route(),baseIdeas:SPKCREATOR.ideas,ideas:creatorIdeas,engine:SPKCREATORVARIANTS,extra:sources.generated});
-const creator=SPKCREATORUI.create({app,esc,store,refresh:()=>route(),ideas:creatorIdeas,plays:SPKFULLDRAMA.plays,generator,sources});
+const creator=SPKCREATORUI.create({app,esc,store,refresh:()=>route(),ideas:creatorIdeas,plays:[...SPKFULLDRAMA.plays,...SPKEXTRADRAMA.plays],generator,sources});
 const previousRoute=route;
 route=function(){if(phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();return result;};
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;

@@ -65,7 +65,14 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  assert.ok(await evalJS("document.body.innerText.includes('48')"));
  await nav('esl-studio');assert.ok(await evalJS("document.body.innerText.includes('384 fikir')"));
  await nav('scene-studio-the-last-bus-1');assert.ok(await evalJS("document.body.innerText.includes('The timetable')"));
- await nav('full-drama');assert.ok(await evalJS("document.querySelectorAll('a[href^=\"#full-drama/\"]').length===6"));
+ await nav('full-drama');assert.ok(await evalJS("document.querySelectorAll('a[href^=\"#full-drama/\"]').length===24"));
+ await evalJS("document.querySelector('#full-kind').value='absurd';document.querySelector('#full-kind').dispatchEvent(new Event('change',{bubbles:true}))");
+ const filtered=await evalJS("({kind:document.querySelector('#full-kind').value,visible:[...document.querySelectorAll('[data-full-kind]')].filter(x=>!x.hidden).map(x=>x.dataset.fullKind)})");
+ assert.ok(filtered.visible.length===4,JSON.stringify(filtered));
+ await nav('full-drama/the-station-noticeboard');assert.ok(await evalJS("document.querySelectorAll('.cr-script').length===6"));
+ await nav('reading');assert.ok(await evalJS("!!document.querySelector('a[href*=extra-r-en-the-red-cup]')"));
+ await nav('read-extra-r-en-the-red-cup');assert.ok(await evalJS("document.body.innerText.includes('This is my cup')"));
+ await nav('q-rd:extra-r-en-the-red-cup');assert.ok(await evalJS("!!document.querySelector('.quiz .opt')"));
  await nav('full-drama/the-empty-chair');assert.ok(await evalJS("document.querySelectorAll('.cr-script').length===4"));
  await nav('esl-studio');assert.ok(await evalJS("document.body.innerText.includes('ESL Studio') && document.body.innerText.includes('384 fikir')"));
  await evalJS("document.querySelector('[data-cr=next]').click()");assert.ok(await evalJS("document.body.innerText.includes('2 / 16')"));
@@ -82,6 +89,12 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  await nav('q-mixed');assert.ok(await evalJS("!!document.querySelector('[data-trans-open]')"));
  const cues=await evalJS("(()=>{const old=window.Audio,seen=[];window.Audio=class{constructor(src){this.src=src;seen.push(src)}play(){return Promise.resolve()}pause(){}};try{SPKAPP.playNewQ();SPKAPP.playDuelQ();return seen}finally{window.Audio=old}})()");
  assert.ok(cues[0].endsWith('sounds/correct.mp3')&&cues[1].endsWith('sounds/newq.mp3'),JSON.stringify(cues));
+ await evalJS("localStorage.setItem('spk.lang',JSON.stringify('it'))");
+ await send('Page.navigate',{url:url+'/?language-test=it#reading'});
+ for(let i=0;i<100;i++){try{if(await evalJS("!!document.querySelector('a[href*=extra-r-it-la-borsa-verde]')"))break;}catch{}await delay(200);}
+ assert.ok(await evalJS("!!document.querySelector('a[href*=extra-r-it-la-borsa-verde]')"),'Italian reading list');
+ await nav('read-extra-r-it-la-borsa-verde');assert.ok(await evalJS("document.body.innerText.includes('La mia borsa è verde')"));
+ await nav('q-rd:extra-r-it-la-borsa-verde');assert.ok(await evalJS("!!document.querySelector('.quiz .opt')"),'Italian reading quiz');
  assert.deepEqual(errors,[]);console.log('Browser smoke passed',JSON.stringify(practice));
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{
  if(ws)ws.close();if(chrome?.pid){try{if(process.platform==='win32')execFileSync('taskkill',['/PID',String(chrome.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});else chrome.kill();}catch{}}server.close();
