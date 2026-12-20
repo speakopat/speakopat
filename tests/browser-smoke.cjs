@@ -55,6 +55,25 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  assert.ok(await evalJS("document.body.innerText.includes('4000 LP')"));
  await nav('studio-categories');await evalJS("document.querySelector('#studio-letter').value='B';document.querySelector('#studio-setup').requestSubmit()");await delay(100);
  await evalJS("document.querySelector('[data-st-action=examples]').click()");assert.ok(await evalJS("document.querySelectorAll('#studio-body li').length===5"));
+ await nav('learn');assert.ok(await evalJS(`!!document.querySelector('a[href="#grammar"]')`));
+ await nav('grammar');assert.ok(await evalJS(`document.querySelectorAll('a[href^="#grammar/book/"]').length===12`));
+ await nav('grammar/beginner');assert.ok(await evalJS(`!!document.querySelector('a[href="#grammar/entry/b1-0"]')`));
+ await nav('grammar/entry/b1-0');assert.ok(await evalJS(`document.body.innerText.includes('Verb to be') && document.body.innerText.includes('Yapı tablosu')`));
+ await nav('vocab');assert.ok(await evalJS(`!!document.querySelector('a[href="#phrasal"]')`));
+ await nav('phrasal');await evalJS(`document.querySelector('#pv-level').value='B2';document.querySelector('#pv-level').dispatchEvent(new Event('change',{bubbles:true}))`);
+ assert.ok(await evalJS(`[...document.querySelectorAll('[data-pv-id]')].filter(x=>!x.hidden).length>0`));
+ await nav('phrasal/quiz/B2');
+ for(let i=0;i<10;i++)await evalJS(`document.querySelector('[data-pv-answer]').click();document.querySelector('[data-pv-next]').click()`);
+ assert.ok(await evalJS(`document.body.innerText.includes('Sonuç')`));
+ await evalJS(`document.querySelector('[data-pv-retry]').click()`);assert.ok(await evalJS(`!!document.querySelector('[data-pv-answer]')`));
+ await nav('journey');assert.ok(await evalJS(`document.querySelectorAll('.j-section').length===7`));
+ await nav('journey/unit/0/0');assert.ok(await evalJS(`document.querySelectorAll('.j-node.locked').length===4`));
+ await nav('journey/lesson/0/0/0');
+ for(let i=0;i<5;i++){
+  await evalJS(`(()=>{const target=document.querySelector('.j-question h2').textContent;const pair=SPKJOURNEY.parse(SPKJOURNEYDATA).flatMap(s=>s.units.flatMap(u=>u.pairs)).find(p=>p.en===target);[...document.querySelectorAll('[data-j-option]')].find(b=>b.textContent===pair.tr).click();document.querySelector('[data-j-action=next]').click()})()`);
+ }
+ assert.ok(await evalJS(`document.body.innerText.includes('Ders tamamlandı') && JSON.parse(localStorage.getItem('spk.journey-v1-en')).xp===10`));
+ await nav('journey/unit/0/0');assert.ok(await evalJS(`document.querySelectorAll('.j-node.locked').length===3`));
  await nav('learn');assert.ok(await evalJS("!!document.querySelector('a[href=\"#u-ydt-advanced\"]') && !!document.querySelector('a[href=\"#u-yds-advanced\"]') && !!document.querySelector('a[href=\"#u-be-foundations\"]')"));
  await nav('t-be-0');assert.ok(await evalJS("document.body.innerText.includes('am/is/are') || document.body.innerText.includes('am, is, are')"));
  await nav('practice');assert.ok(await evalJS("!!document.querySelector('a[href=\"#q-trivia:football:all\"]')"));
@@ -94,6 +113,9 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  for(let i=0;i<100;i++){try{if(await evalJS("!!document.querySelector('a[href*=extra-r-it-la-borsa-verde]')"))break;}catch{}await delay(200);}
  assert.ok(await evalJS("!!document.querySelector('a[href*=extra-r-it-la-borsa-verde]')"),'Italian reading list');
  await nav('read-extra-r-it-la-borsa-verde');assert.ok(await evalJS("document.body.innerText.includes('La mia borsa è verde')"));
+ await nav('journey');assert.ok(await evalJS("document.body.innerText.includes('İtalyanca') && document.querySelectorAll('.j-section').length===7"));
+ await nav('journey/guide/0/0');assert.ok(await evalJS("document.body.innerText.includes('Ciao!')"));
+ await nav('grammar');assert.ok(await evalJS("document.body.innerText.includes('Beginner')"));
  await nav('q-rd:extra-r-it-la-borsa-verde');assert.ok(await evalJS("!!document.querySelector('.quiz .opt')"),'Italian reading quiz');
  assert.deepEqual(errors,[]);console.log('Browser smoke passed',JSON.stringify(practice));
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{

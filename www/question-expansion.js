@@ -65,6 +65,7 @@
   }
   const speakingCache = new Map();
   function speakingFor(items, lang) {
+    items=items.filter(x=>x.lv!=='Pre-A1');
     if (!items.length) return [];
     const key = lang + ':' + items[0].u + ':' + items[0].t;
     if (speakingCache.has(key)) return speakingCache.get(key);

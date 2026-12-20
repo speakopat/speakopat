@@ -3,6 +3,7 @@
 window.SPKAPP={};const LVS=['Pre-A1','A1','A2','B1','B2','C1','C2'],lvB=l=>l?`<span class="lv lv-${esc(l.replace(/[^A-Za-z0-9]/g,''))}" title="CEFR level">${esc(l)}</span>`:'',lvRange=a=>{const s=[...new Set(a.filter(Boolean))].sort((x,y)=>LVS.indexOf(x)-LVS.indexOf(y));return s.length?(s.length>1?s[0]+'–'+s[s.length-1]:s[0]):''};
 const V=SPK.vocab||[],WT=SPK.watch||[],LU=SPK.ling||[],PH=SPK.phon||{sounds:[],words:[]};
 const U=SPK.units,S=SPK.speaking,W=SPK.writing,PK=SPK.packs||[],CLASSES=['9/A','10/A','11/A','11/B'],app=document.getElementById('app');
+SPKPREA1.apply(S,window.SPKLANG||'en');
 if(window.SPKLANG!=='it')U.push(SPKFOUNDATION.unit(),SPKADVANCED.unit('ydt',SPKADVQUESTIONS),SPKADVANCED.unit('yds',SPKADVQUESTIONS));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('spk.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('spk.'+k,JSON.stringify(v))}catch(e){}}};
@@ -245,7 +246,7 @@ function speakView(uid){
  <div class="row" style="margin-bottom:16px"><label for="spu"><b>Unit</b></label><select id="spu"><option value="all">All units (${spCatalog.count('all',SP.lv)})</option>${SU().filter(u=>S.some(x=>x.u===u.id)).map(u=>`<option value="${u.id}" ${SP.u===u.id?'selected':''}>${esc(suName(u))} (${spCatalog.count(u.id,SP.lv)})</option>`).join('')}<optgroup label="Speaking topics">${[...new Map(S.map(x=>[x.u+"~"+x.t,x])).entries()].map(([k,x])=>`<option value="s:${esc(k)}">${esc(x.t)} · ${esc(x.u)}</option>`).join('')}</optgroup></select>
  <label for="splv"><b>Level</b></label><select id="splv"><option value="all">All levels</option>${LVS.map(l=>{const n=spCount(SP.u,l);return n?`<option value="${l}" ${SP.lv===l?'selected':''}>${l} (${n})</option>`:''}).join('')}</select>
  <label for="spt"><b>Timer</b></label><select id="spt">${[30,60,90,120].map(s=>`<option ${s===store.get('timer',60)?'selected':''} value="${s}">${s} sec</option>`).join('')}</select><button class="btn sm alt" id="bigb">Big screen</button></div>
- <div class="spin">${wheelSvg(segs.map(s=>s.l))}<div class="prompt" id="pcard"><span class="chip">Ready</span><div class="big">Spin the wheel to get a speaking question.</div><p class="muted">Tip: answer in at least three sentences and give a reason (because, so, although).</p></div></div>`;
+ <div class="spin">${wheelSvg(segs.map(s=>s.l))}<div class="prompt" id="pcard"><span class="chip">Ready</span><div class="big">Spin the wheel to get a speaking question.</div><p class="muted">${SP.lv==='Pre-A1'?'Tip: one word or a short sentence is enough.':'Tip: answer in at least three sentences and give a reason (because, so, although).'}</p></div></div>`;
 }
 function showSpeak(k){
  const seg=SP.segs[k];const pool=spPool().filter(seg.f);
@@ -1750,8 +1751,9 @@ document.addEventListener('click',e=>{
  const b=e.target.closest&&e.target.closest('[data-similar]');if(!b||!spLast)return;
  const box=document.getElementById('similar-list');if(!box)return;
  const base=S.find(x=>x.u===spLast.u&&x.t===spLast.t&&spLast.q.includes(x.q))||spLast;
- let list=SPKEXP.similar(base,featureLang,similarUsed,5);
- if(!list.length){similarUsed=new Set([SPKEXP.norm(spLast.q)]);list=SPKEXP.similar(base,featureLang,similarUsed,5)}
+ const getSimilar=()=>spLast.lv==='Pre-A1'?SPKPREA1.similar(spLast.t,featureLang,similarUsed,5):SPKEXP.similar(base,featureLang,similarUsed,5);
+ let list=getSimilar();
+ if(!list.length){similarUsed=new Set([SPKEXP.norm(spLast.q)]);list=getSimilar()}
  box.innerHTML='<ol>'+list.map(q=>'<li>'+esc(q)+' '+sayBtn(q)+'</li>').join('')+'</ol>';
 });
 document.addEventListener('click',e=>{
@@ -1884,8 +1886,15 @@ const creatorIdeas=SPKCREATORVARIANTS.expand(SPKCREATOR.ideas);
 const sources=SPKCREATORSOURCES.create({app,esc,store,refresh:()=>route(),engine:SPKCREATORVARIANTS});
 const generator=SPKGENERATORUI.create({app,esc,store,refresh:()=>route(),baseIdeas:SPKCREATOR.ideas,ideas:creatorIdeas,engine:SPKCREATORVARIANTS,extra:sources.generated});
 const creator=SPKCREATORUI.create({app,esc,store,refresh:()=>route(),ideas:creatorIdeas,plays:[...SPKFULLDRAMA.plays,...SPKEXTRADRAMA.plays],generator,sources});
+const journey=SPKJOURNEY.create({app,store,esc,lang:featureLang,speak,addXP,startSound:playStartQ,questionSound:playNewQ,answerSound,sections:SPKJOURNEY.parse(SPKJOURNEYDATA)});
+const grammarGuide=SPKGRAMMAR.create({app,esc,lang:featureLang,units:U,source:SPKGRAMMARDATA,sayBtn});
+const phrasal=SPKPHRASAL.create({app,esc,speak,startSound:playStartQ,questionSound:playNewQ,answerSound,rows:SPKPHRASAL.parse(SPKPHRASALDATA)});
+const oldLearnGuide=learn;
+learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec"><a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a></div>');};
+const oldVocabGuide=vocabHome;
+vocabHome=function(){return oldVocabGuide.apply(this,arguments).replace('</h1>','</h1>'+(!GIT?'<div class="row sec"><a class="btn" href="#phrasal">Phrasal verbs</a></div>':''));};
 const previousRoute=route;
-route=function(){if(phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();return result;};
+route=function(){if(journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();return result;};
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;
 quizView=function(){if(Q&&Q.i<Q.pool.length&&(soundedQuiz!==Q||soundedIndex!==Q.i)){const opening=soundedQuiz!==Q&&Q.i===0;soundedQuiz=Q;soundedIndex=Q.i;opening?playStartQ():playNewQ();}return renderQuiz.apply(this,arguments);};
 SPKMULTISOURCES.install(app);
