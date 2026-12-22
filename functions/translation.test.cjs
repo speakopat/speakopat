@@ -1,0 +1,7 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {validate,callProvider}=require('./translation');
+const sample={provider:'deepl',text:'Hello',from:'en',to:'tr'};
+test('validates only supported providers, languages and lengths',()=>{assert.ok(validate(sample));for(const x of [{...sample,provider:'other'},{...sample,to:'en'},{...sample,text:'x'.repeat(2001)},{...sample,from:'xx'}])assert.equal(validate(x),false);});
+test('DeepL uses the correct host and server-side authorization',async()=>{let req;const t=await callProvider(sample,{deepl:'test:fx'},async(url,o)=>{req={url,...o};return {ok:true,json:async()=>({translations:[{text:'Merhaba'}]})};});assert.equal(t,'Merhaba');assert.match(req.url,/api-free/);assert.equal(req.headers.Authorization,'DeepL-Auth-Key test:fx');assert.deepEqual(JSON.parse(req.body).target_lang,'TR');});
+test('Google handles plain text and entities',async()=>{const t=await callProvider({...sample,provider:'google'},{google:'test'},async()=>({ok:true,json:async()=>({data:{translations:[{translatedText:'A &amp; B'}]}})}));assert.equal(t,'A & B');});
+test('provider failures are surfaced',async()=>{await assert.rejects(callProvider(sample,{deepl:'x'},async()=>({ok:false})));});

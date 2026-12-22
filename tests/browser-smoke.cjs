@@ -20,6 +20,23 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  assert.ok(practice.visible&&practice.checks>0,JSON.stringify(practice));
  const nav=async h=>{await evalJS("location.hash="+JSON.stringify(h));await delay(400);};
 
+
+ // Header stays within the viewport on desktop and mobile.
+ for(const width of [1900, 900, 720, 375, 320]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:false});
+  const layout=await evalJS(`(()=>{let t=document.querySelector('#tabs'),r=t.getBoundingClientRect(),items=[...t.children].filter(x=>x.getClientRects().length&&getComputedStyle(x).display!=='none');return {left:r.left,right:r.right,width:innerWidth,items:items.map(x=>{let q=x.getBoundingClientRect();return [q.left,q.right]})}})()`);
+  assert.ok(layout.left>=-1&&layout.right<=layout.width+1&&layout.items.every(([a,b])=>a>=-1&&b<=layout.width+1),'navigation width '+width+' '+JSON.stringify(layout));
+ }
+ await evalJS("document.querySelector('.nav-more').open=true");
+ assert.ok(await evalJS("!![...document.querySelectorAll('.nav-menu a[href=\\\"#dictionary\\\"]')].find(x=>x.getClientRects().length)"));
+ await evalJS("document.querySelector('.nav-more').open=false");
+ await send('Emulation.clearDeviceMetricsOverride');
+ await nav('jduo');
+ await evalJS(`window.__journeyFx=[];window.__oldFx={};for(const k of ['playStartQ','playNewQ','playOk','playFail','playDone']){window.__oldFx[k]=SPKAPP[k];SPKAPP[k]=()=>window.__journeyFx.push(k)}document.querySelector('[data-jd=start]').click()`);
+ for(let i=0;i<10;i++)await evalJS("document.querySelector('[data-jd-player=\\\"0\\\"]').click();document.querySelector('[data-jd-player=\\\"1\\\"]').click();document.querySelector('[data-jd=next]').click()");
+ const fx=await evalJS("window.__journeyFx");
+ assert.equal(fx.filter(x=>x==='playStartQ').length,1);assert.equal(fx.filter(x=>x==='playNewQ').length,9);assert.equal(fx.filter(x=>x==='playDone').length,1);assert.equal(fx.filter(x=>x==='playOk'||x==='playFail').length,10);
+ await evalJS("Object.assign(SPKAPP,window.__oldFx);delete window.__oldFx;delete window.__journeyFx");
  const waitFor=async expr=>{for(let i=0;i<50;i++){if(await evalJS(expr))return;await delay(200);}throw Error('Timed out: '+expr+' '+JSON.stringify(await evalJS("({mode:document.querySelector('#lex-mode')?.value,query:document.querySelector('#lex-query')?.value,result:document.querySelector('#lex-results')?.innerText})")));};
  await nav('dictionary');
  await evalJS("document.querySelector('#lex-mode').value='tr-en';document.querySelector('#lex-mode').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#lex-query').value='\u0131\u015f\u0131k';document.querySelector('#lex-query').dispatchEvent(new Event('input',{bubbles:true}))");

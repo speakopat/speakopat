@@ -769,7 +769,7 @@ function renderActivity(m) {
   };
 }
 
-window.CLOUD = { has, tab, view, bind, addXP, userId:()=>me?.uid||"", guestReady:()=>authReady&&!me };
+window.CLOUD = { has, tab, view, bind, addXP, userId:()=>me?.uid||"", getIdToken:()=>me?.getIdToken?.()||null, guestReady:()=>authReady&&!me };
 badge();
 boot().catch(e => console.error('Class features could not start', e));
 if (location.hash.slice(1).split('-')[0] && has(location.hash.slice(1))) A.route();

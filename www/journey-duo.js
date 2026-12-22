@@ -37,16 +37,16 @@ function create({app,sections,lang,esc}){
  function finish(){if(!game||game.done)return;game.done=true;stop();const q=game.qs[game.i];
   game.gains=game.picks.map((v,p)=>{const ok=v!==null&&game.options[p][v]===q.options[q.correct];return points(ok,game.times[p]||20000);});
   const first=[0,1].filter(p=>game.gains[p]>0).sort((a,b)=>game.times[a]-game.times[b])[0];
-  if(first!==undefined)game.gains[first]+=25;game.gains.forEach((v,i)=>game.scores[i]+=v);render();
+  if(first!==undefined)game.gains[first]+=25;const correct=game.gains.filter(v=>v>0).length;if(correct===0)window.SPKAPP?.playFail?.();else window.SPKAPP?.playOk?.();game.gains.forEach((v,i)=>game.scores[i]+=v);render();
  }
- function round(){game.picks=[null,null];game.times=[null,null];game.done=false;game.gains=[0,0];const q=game.qs[game.i];game.options=[shuffle(q.options),shuffle(q.options)];started=Date.now();deadline=started+20000;stop();timer=setInterval(()=>{tick();if(Date.now()>=deadline)finish();},200);render();}
+ function round(){if(game.i===0)window.SPKAPP?.playStartQ?.();else window.SPKAPP?.playNewQ?.();game.picks=[null,null];game.times=[null,null];game.done=false;game.gains=[0,0];const q=game.qs[game.i];game.options=[shuffle(q.options),shuffle(q.options)];started=Date.now();deadline=started+20000;stop();timer=setInterval(()=>{tick();if(Date.now()>=deadline)finish();},200);render();}
  function route(){const h=location.hash;if(h!=='#jduo')return false;if(!game)render();else render();window.scrollTo(0,0);return true;}
  document.addEventListener('click',e=>{if(location.hash!=='#jduo')return;const b=e.target.closest('[data-jd],[data-jd-player]');if(!b)return;
   if(b.dataset.jd==='start'){const s=+document.getElementById('jd-s').value,u=+document.getElementById('jd-u').value,n=+document.getElementById('jd-n').value,qs=rounds(sections,lang,s,u,n);
    if(!qs.length){document.getElementById('jd-msg').textContent='Bu ünitede yeterli seçenek yok.';return;}
    game={names:[1,2].map(i=>document.getElementById('jd-p'+i).value.trim()||'Player '+i),qs,i:0,scores:[0,0]};round();}
   else if(b.dataset.jd==='restart'){stop();game=null;render();}
-  else if(b.dataset.jd==='next'&&game?.done){game.i++;if(game.i>=game.qs.length)render();else round();}
+  else if(b.dataset.jd==='next'&&game?.done){game.i++;if(game.i>=game.qs.length){window.SPKAPP?.playDone?.();render();}else round();}
   else if(b.dataset.jdPlayer!==undefined&&game&&!game.done){if(Date.now()>=deadline){finish();return;}const p=+b.dataset.jdPlayer,i=+b.dataset.jdOption;if(game.picks[p]!==null)return;game.picks[p]=i;game.times[p]=Date.now()-started;if(game.picks.every(x=>x!==null))finish();else render();}
  });
  window.addEventListener('hashchange',()=>{if(location.hash!=='#jduo'){stop();game=null;}});

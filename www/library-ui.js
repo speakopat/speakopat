@@ -4,11 +4,10 @@ const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const norm=s=>String(s||'').toLowerCase().replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
 let mode='en-tr',query='',seq=0,secret='',timer;
 const cache=new Map();
-function dictionary(){return '<div class="j-wrap"><h1>Dictionary</h1><label>Dil çifti <select id="lex-mode">'+SPKLIB.modes.map(([k,v])=>'<option value="'+k+'" '+(mode===k?'selected':'')+'>'+E(v)+'</option>').join('')+'</select></label><label>Kelime veya ifade <input id="lex-query" autocomplete="off" value="'+E(query)+'"></label><div id="lex-results" role="status"></div>'+
- '<section class="qcard"><h2>Çeviri</h2><p>Metni bu sayfada çevirebilirsin.</p><label>Metin <textarea id="lex-text" maxlength="2000" rows="3">'+E(query)+'</textarea></label>'+
- '<label>Yöntem <select id="lex-provider"><option value="device">Cihazda çeviri</option><option value="google">Google Cloud Translation</option></select></label>'+
- '<details><summary>Google Cloud bağlantısı</summary><p>Google Cloud Translation API etkin bir anahtar gerekir. Kullanım ücretli olabilir. Anahtarı yalnızca bu oturumda bellekte tutarız. Alan adı ve API kısıtlaması kullanın.</p><label>API anahtarı <input id="lex-key" type="password" autocomplete="off"></label></details>'+
- '<button class="btn" data-lex-translate>Çevir</button><p id="lex-trans-result" role="status"></p></section>'+
+function dictionary(){return '<div class="j-wrap dictionary-page"><h1>Dictionary</h1><div class="dictionary-fields"><label>Dil çifti <select id="lex-mode">'+SPKLIB.modes.map(([k,v])=>'<option value="'+k+'" '+(mode===k?'selected':'')+'>'+E(v)+'</option>').join('')+'</select></label><label>Kelime veya ifade <input id="lex-query" autocomplete="off" value="'+E(query)+'" placeholder="Kelime yazın"></label></div><div id="lex-results" role="status"></div>'+
+ '<section class="qcard dictionary-translate"><h2>Çeviri</h2><label>Metin <textarea id="lex-text" maxlength="2000" rows="3">'+E(query)+'</textarea></label>'+
+ '<label>Çeviri sağlayıcısı <select data-translation-provider>'+SPKTRANSLATION.options()+'</select></label>'+
+ '<div class="row"><button class="btn" data-lex-translate>Çevir</button><a class="btn alt" data-lex-web target="_blank" rel="noopener noreferrer" hidden></a></div><p id="lex-trans-result" role="status"></p></section>'+
  '<p>İngilizce tanımlar WordNet, İtalyanca karşılıklar MultiWordNet verilerini kullanır. Eşleştirmeleri bağlam içinde kontrol edin. <a href="dictionary-licenses/WordNet-LICENSE.txt">WordNet lisansı</a> · <a href="dictionary-licenses/MultiWordNet-LICENSE.txt">MultiWordNet CC BY 3.0</a>.</p></div>';}
 async function load(name){
  const cut=name.lastIndexOf('-'),m=name.slice(0,cut),first=name.slice(cut+1),prefix=m==='en-tr'?'en':m==='tr-en'?'tr':m;
@@ -43,21 +42,16 @@ async function results(){const el=document.getElementById('lex-results');if(!el)
   (['en-tr','tr-en'].includes(m)?'<p><a href="'+E(tureng)+'" target="_blank" rel="noopener noreferrer">Tureng’de aç ↗</a></p>':'');
  }catch(e){if(n===seq&&el.isConnected)el.textContent='Sözlük dizini yüklenemedi. Bağlantıyı kontrol edip tekrar deneyin.';}
 }
+function updateWeb(){const a=document.querySelector('[data-lex-web]'),t=document.getElementById('lex-text');if(a&&t)SPKTRANSLATION.updateLink(a,t.value,...mode.split('-'));}
 async function translate(btn){const out=document.getElementById('lex-trans-result'),text=document.getElementById('lex-text').value.trim(),[source,target]=mode.split('-');
- if(!text){out.textContent='Önce metin yazın.';return;}if(source===target){out.textContent='Aynı dil çifti için sözlük tanımlarını kullanın.';return;}
- btn.disabled=true;out.textContent='Çevriliyor…';
- try{let result;if(document.getElementById('lex-provider').value==='google'){
-  secret=document.getElementById('lex-key').value.trim()||secret;if(!secret)throw Error('Google Cloud API anahtarını bağlantı bölümüne girin.');
-  const r=await fetch('https://translation.googleapis.com/language/translate/v2',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':secret},body:JSON.stringify({q:text,source,target,format:'text'})});
-  if(!r.ok)throw Error('Google Cloud bağlantısı başarısız ('+r.status+'). Anahtar ve faturalandırmayı kontrol edin.');
-  const j=await r.json();result=j.data.translations[0].translatedText;
-  const area=document.createElement('textarea');area.innerHTML=result;result=area.value;
- }else{if(!window.SPKWORDTOOLS)throw Error('Cihazda çeviri kullanılamıyor.');result=await SPKWORDTOOLS.translateOnDevice(text,source,target);}
- out.textContent=result;
- }catch(e){out.textContent=e.message||'Çeviri kullanılamıyor.';}finally{btn.disabled=false;}
+ if(!text||source===target){out.textContent='Metni ve farklı dilleri seçin.';return;}
+ btn.disabled=true;out.textContent='Çeviri hazırlanıyor…';updateWeb();
+ try{out.textContent=await SPKTRANSLATION.run(text,source,target,()=>'',()=>SPKWORDTOOLS.translateOnDevice(text,source,target));}
+ catch(e){out.textContent=e.message||'Çeviri kullanılamıyor.';}finally{btn.disabled=false;}
 }
-document.addEventListener('input',e=>{if(e.target.id==='lex-query'){query=e.target.value;seq++;clearTimeout(timer);timer=setTimeout(results,180);}});
-document.addEventListener('change',e=>{if(e.target.id==='lex-mode'){mode=e.target.value;results();}if(e.target.id==='lex-provider'&&e.target.value==='google'){const d=document.getElementById('lex-key')?.closest('details');if(d)d.open=true;}});
+document.addEventListener('spk-translation-provider',updateWeb);
+document.addEventListener('input',e=>{if(e.target.id==='lex-text')updateWeb();if(e.target.id==='lex-query'){query=e.target.value;seq++;clearTimeout(timer);timer=setTimeout(results,180);}});
+document.addEventListener('change',e=>{if(e.target.id==='lex-mode'){mode=e.target.value;results();updateWeb();}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-lex-word],[data-lex-translate]');if(!b)return;if(b.hasAttribute('data-lex-translate')){translate(b);return;}query=b.dataset.lexWord;document.getElementById('lex-query').value=query;results();});
 function literature(){return SPKLITCAT.home();}
 function entry(){return literature();}

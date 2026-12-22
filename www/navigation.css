@@ -1,0 +1,37 @@
+/* Two clear header rows, with secondary destinations in a keyboard-accessible menu. */
+.top{display:grid!important;grid-template-columns:max-content max-content minmax(0,1fr) max-content;align-items:center;gap:5px 12px;padding:8px clamp(12px,3vw,48px);z-index:20}
+.top .brand{grid-column:1;grid-row:1;min-width:0}
+.top .langsw{grid-column:2;grid-row:1;margin:0;white-space:nowrap}
+.top .goalpill{grid-column:4;grid-row:1;justify-self:end;margin:0}
+.top .tabs{position:static!important;grid-column:1/-1;grid-row:2;display:flex!important;align-items:center;justify-content:flex-start;gap:6px;padding:4px 0 2px!important;margin:0;border:0!important;background:transparent!important;overflow:visible!important;max-width:none!important;min-width:0}
+.top .tabs>a,.nav-more>summary{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;flex:0 0 auto;min-height:40px;padding:7px 12px;border-radius:12px;font-size:15px;font-weight:800;line-height:1.2;box-sizing:border-box;cursor:pointer}
+.top .tabs svg{width:19px;height:19px;flex:none}
+.nav-more{position:relative;flex:0 0 auto}
+.nav-more>summary{list-style:none;gap:8px}
+.nav-more>summary::-webkit-details-marker{display:none}
+.nav-more[open]>summary,.nav-more:has(a.on)>summary{background:#1d1b4b;color:var(--sun)}
+.nav-menu{position:absolute;right:0;top:calc(100% + 6px);width:230px;max-height:min(65vh,440px);overflow:auto;background:var(--sun);color:#1d1b4b;border:2px solid #1d1b4b;border-radius:14px;padding:6px;box-shadow:0 8px 24px #0003;z-index:30}
+.nav-menu>a,.nav-mobile>a{border-radius:9px!important;justify-content:flex-start!important;flex-direction:row!important;gap:8px!important;font-size:15px!important;min-height:42px}
+.nav-mobile{display:none}
+body{padding-bottom:0!important}
+.dictionary-fields{display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr);gap:14px;align-items:end;margin:16px 0}
+.dictionary-fields label,.dictionary-translate label{display:flex;flex-direction:column;gap:5px;font-weight:700;min-width:0}
+.dictionary-fields input,.dictionary-fields select,.dictionary-translate textarea,.dictionary-translate select{font:inherit;color:inherit;background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:10px;box-sizing:border-box;width:100%;min-width:0;margin:0}
+.dictionary-translate{display:grid;gap:12px;margin-top:20px}
+.dictionary-translate .row{align-items:end}
+@media(max-width:880px){.top .tabs>a,.nav-more>summary{padding:7px 9px;font-size:14px}.top .tabs{gap:3px}}
+@media(max-width:720px){
+ .top{grid-template-columns:max-content max-content minmax(0,1fr);gap:5px 7px;padding:6px 10px}
+ .top .goalpill{grid-column:3}.top .brand{font-size:19px;gap:4px}.top .brand svg{width:30px;height:30px}
+ .top .tabs>a[data-t="vocab"],.top .tabs>a[data-t="write"],.top .tabs>a[data-t="dictionary"]{display:none}
+ .nav-mobile{display:block}.top .tabs{justify-content:space-between;gap:2px}
+ .top .tabs>a,.nav-more>summary{padding:7px 6px;font-size:clamp(12px,3.4vw,15px);min-height:40px}
+ .top .tabs>a svg{display:none}.nav-more>summary{gap:3px}
+ .dictionary-fields{grid-template-columns:1fr;gap:10px}
+}
+@media(max-width:480px){.top .brand span{display:none}.top .goalpill{padding:4px 8px}.top .langsw{font-size:12px;padding:4px 7px}}
+
+.top .tabs>a,.nav-more>summary{flex-direction:row!important}
+
+[data-trans-google][hidden],[data-w-google][hidden],[data-lex-web][hidden]{display:none!important}
+body{padding-bottom:48px!important}

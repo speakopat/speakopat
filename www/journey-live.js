@@ -1,9 +1,18 @@
+export function journeySound(previous,pin,game,host,choice){
+ const key=pin+'|'+game.phase+'|'+game.round;
+ if(key===previous)return {key,effect:null};
+ let effect=null;
+ if(game.phase==='q')effect=game.round===0?'playStartQ':'playNewQ';
+ else if(game.phase==='reveal')effect=!host&&choice!==undefined?(choice===game.correct?'playOk':'playFail'):'playNotif';
+ else if(game.phase==='end')effect='playDone';
+ return {key,effect};
+}
 export function createJourneyLive({context,esc:E,store}){
- let pin='',plan=null,profile=null,off=null,timer=null,epoch=0;
+ let pin='',plan=null,profile=null,off=null,timer=null,epoch=0,lastSound='',choices=new Map();
  const root=()=>document.getElementById('jlive-root'),ctx=()=>context(),sec=()=>window.SPKJOURNEYSECTIONS||[],lang=()=>window.SPKLANG==='it'?'it':'en';
  const key=()=> 'jlive-plan-'+ctx().me.uid;
  const game=(f,p)=>f.doc(f.db,'journeyGames',p),ans=(f,p,id)=>f.doc(f.db,'journeyGames',p,'answers',id);
- function stop(){epoch++;off?.();off=null;clearInterval(timer);}
+ function stop(){epoch++;off?.();off=null;clearInterval(timer);lastSound='';choices.clear();}
  function shell(s){return '<div class="j-wrap"><a class="btn alt" href="#journey">‹ Journey</a><h1>Journey · Live Code</h1>'+s+'<p data-msg role="status"></p></div>';}
  function msg(t){const e=root()?.querySelector('[data-msg]');if(e)e.textContent=t;}
  function view(){return '<div id="jlive-root">Yükleniyor…</div>';}
@@ -34,6 +43,9 @@ export function createJourneyLive({context,esc:E,store}){
  function watch(){off?.();const {fb:f}=ctx();off=f.onSnapshot(game(f,pin),s=>{if(s.exists())render(s.data()).catch(e=>msg(e.message));},e=>msg(e.message));}
  async function render(g){const el=root();if(!el||!pin)return;const {fb:f,me}=ctx(),p=pin,host=g.host===me.uid;
   const mine=host?null:await f.getDoc(ans(f,p,me.uid+'_'+g.round)).catch(()=>null);if(p!==pin||!el.isConnected)return;
+  const choice=choices.get(g.round)??(mine?.exists()?mine.data().choice:undefined);
+  const sound=journeySound(lastSound,p,g,host,choice);lastSound=sound.key;
+  if(sound.effect)window.SPKAPP?.[sound.effect]?.();
   const btn=(a,t)=>'<button class="btn" data-action="'+a+'">'+t+'</button>';
   let s='<p class="j-summary"><b>Kod '+E(p)+'</b> · '+E(g.phase)+' · '+Math.min(g.round+1,g.total)+' / '+g.total+'</p>';
   if(g.phase==='lobby')s+='<div class="qcard">'+(host?btn('next','Oyunu başlat'):'Öğretmen bekleniyor…')+'</div>';
@@ -46,7 +58,7 @@ export function createJourneyLive({context,esc:E,store}){
  }
  async function act(a,i){const {fb:f,me}=ctx(),p=pin;if(!p)return;const ref=game(f,p),g=(await f.getDoc(ref)).data();
   if(a==='leave'){stop();return bind();}
-  if(a==='answer'){await f.setDoc(ans(f,p,me.uid+'_'+g.round),{uid:me.uid,name:profile.name,round:g.round,choice:i,submittedAt:f.serverTimestamp()});return render(g);}
+  if(a==='answer'){await f.setDoc(ans(f,p,me.uid+'_'+g.round),{uid:me.uid,name:profile.name,round:g.round,choice:i,submittedAt:f.serverTimestamp()});choices.set(g.round,i);return render(g);}
   if(g.host!==me.uid)throw Error('Yalnızca öğretmen yönetebilir.');
   if(a==='end')return f.updateDoc(ref,{phase:'end'});
   if(!plan){const saved=store.get(key(),null);if(saved?.pin===p)plan=saved.plan;}if(!plan)throw Error('Soru planı bu cihazda yok.');

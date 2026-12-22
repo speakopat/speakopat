@@ -62,7 +62,7 @@ function install({store,lookup,language='en',glosses=[]}){
   let body;
   if(view==='translate')body='<div class="row">'+[['word','Kelime'],['sentence','Cümle'],['paragraph','Paragraf']].map(([k,l])=>button('scope',l,'data-scope="'+k+'"')).join('')+'</div>'+
    '<label>Metin<textarea data-w-text maxlength="2000" rows="4">'+esc(current)+'</textarea></label><div class="row"><label>Kaynak <select data-w-from>'+opts(from)+'</select></label><label>Hedef <select data-w-to>'+opts(to)+'</select></label></div>'+
-   button('translate','Anlamına bak')+' <a class="btn sm alt" data-w-google target="_blank" rel="noopener noreferrer" href="#">Google Translate’te aç ↗</a><p class="muted">Önce yerel sözlük kullanılır. Destekleyen tarayıcılar dil paketi indirip çeviriyi cihazda yapabilir.</p>'+
+   '<label>Çeviri sağlayıcısı <select data-translation-provider>'+SPKTRANSLATION.options()+'</select></label>'+button('translate','Anlamına bak')+' <a class="btn sm alt" data-w-google target="_blank" rel="noopener noreferrer" hidden></a><p class="muted">Önce yerel sözlük kullanılır. Destekleyen tarayıcılar dil paketi indirip çeviriyi cihazda yapabilir.</p>'+
    '<label>Anlam<textarea data-w-meaning rows="3" maxlength="2000">'+esc(meaning)+'</textarea></label>'+list+button('save','Listeye ekle');
   else body=list+'<label>Yeni liste adı <input data-w-new maxlength="40"></label>'+button('new','Liste oluştur')+
    '<div>'+lists[idx].items.map((i,n)=>'<div class="qcard"><b>'+esc(i.text)+'</b><p>'+esc(i.translation||'Anlam eklenmedi')+'</p>'+button('remove','Sil','data-index="'+n+'"')+'</div>').join('')+'</div>';
@@ -71,8 +71,9 @@ function install({store,lookup,language='en',glosses=[]}){
  }
  function updateGoogle(){const link=dialog?.querySelector('[data-w-google]');if(!link)return;
   const text=dialog.querySelector('[data-w-text]')?.value||'',a=dialog.querySelector('[data-w-from]')?.value||from,b=dialog.querySelector('[data-w-to]')?.value||to;
-  link.href=googleTranslateUrl(text,a,b);
+  SPKTRANSLATION.updateLink(link,text,a,b);
  }
+ document.addEventListener('spk-translation-provider',()=>{if(dialog?.open)updateGoogle();});
  const status=t=>{const s=dialog.querySelector('[data-w-status]');if(s)s.textContent=t;};
  function capture(){current=dialog.querySelector('[data-w-text]')?.value.trim()||'';meaning=dialog.querySelector('[data-w-meaning]')?.value.trim()||'';from=dialog.querySelector('[data-w-from]')?.value||from;to=dialog.querySelector('[data-w-to]')?.value||to;}
  async function act(a,d){
@@ -85,10 +86,10 @@ function install({store,lookup,language='en',glosses=[]}){
    if(items.some(i=>norm(i.text)===norm(current)&&i.from===from))return status('Bu metin zaten listede.');
    if(items.length>=200)return status('Liste dolu.');items.push({text:current,translation:meaning,from,to});save();status('Bu cihazdaki listeye eklendi.');return;}
   if(a==='translate'){capture();if(!current)return;if(from===to)return status('Farklı diller seçin.');
-   const l=local(current,from,to);if(l){dialog.querySelector('[data-w-meaning]').value=l;meaning=l;status('Yerel sözlükten bulundu.');return;}
+   const l=SPKTRANSLATION.get()==='local'?local(current,from,to):'';if(l){dialog.querySelector('[data-w-meaning]').value=l;meaning=l;status('Yerel sözlükten bulundu.');return;}
    const btn=dialog.querySelector('[data-w-action=translate]');btn.disabled=true;status('Cihazda çeviriliyor…');
    const t=current,f=from,g=to;
-   try{const r=await translateOnDevice(t,f,g);if(view==='translate'&&dialog.open&&dialog.querySelector('[data-w-text]')?.value.trim()===t&&dialog.querySelector('[data-w-from]')?.value===f&&dialog.querySelector('[data-w-to]')?.value===g){meaning=r;dialog.querySelector('[data-w-meaning]').value=r;status('Çeviri hazır.');}}
+   try{const r=await SPKTRANSLATION.run(t,f,g,local,()=>translateOnDevice(t,f,g));if(view==='translate'&&dialog.open&&dialog.querySelector('[data-w-text]')?.value.trim()===t&&dialog.querySelector('[data-w-from]')?.value===f&&dialog.querySelector('[data-w-to]')?.value===g){meaning=r;dialog.querySelector('[data-w-meaning]').value=r;status('Çeviri hazır.');}}
    catch(e){status(e.message||'Çeviri kullanılamıyor.');}finally{btn.disabled=false;}
   }
  }
