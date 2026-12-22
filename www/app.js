@@ -175,7 +175,7 @@ function qVariants(r){const out=new Set();const sw=[[/\bdidn't\b/,["doesn't","do
 function hintForms(t){const m=t.match(/\(([a-z' /]+)\)/i);if(!m)return [];const neg=/\bnot\b/.test(m[1]);const v=m[1].split('/').pop().trim().split(' ').pop();if(!/^[a-z]+$/.test(v))return [];
  const ing=v.replace(/e$/,'')+'ing',s3=/(s|sh|ch|x|o)$/.test(v)?v+'es':/[^aeiou]y$/.test(v)?v.slice(0,-1)+'ies':v+'s';
  return neg?["don't "+v,"doesn't "+v,"didn't "+v,"won't "+v,"isn't "+ing,"wasn't "+ing]:[v,s3,'will '+v,'is '+ing,'was '+ing,'to '+v]}
-function applyMode(pool){const m=qmode();if(m==='both')return pool;
+function applyModeOriginal(pool){const m=qmode();if(m==='both')return pool;
  const ans=q=>q[0]==='mc'?q[2][q[3]]:String(q[2][0]);
  return pool.map(p=>{const q=p.q;
   if(m==='mc'&&q[0]==='gap'){const right=String(q[2][0]);const same=pool.filter(x=>x!==p&&x.tid===p.tid).map(x=>ans(x.q)),other=pool.filter(x=>x!==p).map(x=>ans(x.q));
@@ -183,6 +183,7 @@ function applyMode(pool){const m=qmode();if(m==='both')return pool;
    if(d.length<2)return p;const o=shuffle([right,...d]);return {...p,q:['mc',q[1],o,o.indexOf(right),q[3]]}}
   if(m==='type'&&q[0]==='mc'&&q[1].includes('___')&&!q[2][q[3]].includes('/'))return {...p,q:['gap',q[1],[q[2][q[3]]],q[4]]};
   return p})}
+function applyMode(pool){const rows=applyModeOriginal(pool),qs=SPKLIB.balanceQuestions(rows.map(p=>p.q));return rows.map((p,i)=>({...p,q:qs[i]}));}
 function qsetBar(){const m=qmode();return `<div class="qsetwrap"><button class="cog" id="qcog" aria-label="Answer type settings" title="Answer type"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>${esc(QM[m])}</span></button>
  <div id="qset" class="qset" hidden><b>Answer type</b><p class="muted" style="margin:4px 0 8px">Akıllı tahtada yazmak zorsa "Multiple choice only" seç.</p>${Object.entries(QM).map(([k,l])=>`<button class="btn sm ${k===m?'':'alt'}" data-qmode="${k}">${l}</button>`).join(' ')}</div></div>`}
 function quizView(){
@@ -404,7 +405,7 @@ function bStart(){let pool=[];const pk=PK.find(p=>p.id===B.src),[,tp]=topicById(
  else if(tp){pool=tp.q.filter(q=>q[0]==='mc');PK.forEach(p=>{if({'present':'p-psc','past':'p-pspc','future':'p-fut','comparison':'p-comp','obligation':'p-modal'}[tp.id]===p.id)pool=pool.concat(p.q)})}
  else (B.src==='mixed'?U:U.filter(u=>u.id===B.src)).forEach(u=>u.topics.forEach(t=>t.q.forEach(q=>{if(q[0]==='mc')pool.push(q)})));
  if(!pool.length){notify('Bu seçimde uygun soru yok. Başka konu seçin.');return false;}
- B.qs=shuffle(pool).slice(0,B.nq);B.teams=TC.slice(0,B.nteams).map((t,k)=>({n:(B.names[k]||'Team '+t[0]).trim()||'Team '+t[0],c:t[1],s:0,pick:null,gain:0,at:0}));B.i=0;bRound(true)}
+ B.qs=SPKLIB.balanceQuestions(shuffle(pool).slice(0,B.nq));B.teams=TC.slice(0,B.nteams).map((t,k)=>({n:(B.names[k]||'Team '+t[0]).trim()||'Team '+t[0],c:t[1],s:0,pick:null,gain:0,at:0}));B.i=0;bRound(true)}
 function bRound(opening=false){B.phase='q';B.left=B.secs;B.teams.forEach(t=>{t.pick=null;t.gain=0;t.at=0});bRender();bTick();opening?playStartQ():playDuelQ()}
 function bReveal(){bStop();const q=B.qs[B.i];B.teams.forEach(t=>{t.gain=t.pick===q[3]?100+Math.round(50*Math.max(0,t.at)/B.secs):0;t.s+=t.gain});B.phase='reveal';bRender();B.teams.some(t=>t.gain>0)?playPoints():playFail()}
 
@@ -412,6 +413,9 @@ function bReveal(){bStop();const q=B.qs[B.i];B.teams.forEach(t=>{t.gain=t.pick==
 function route(){
  stopTimer();bStop();stopSong();const h=location.hash.slice(1)||'home';let html,tab='';
  if(h==='home')html=home();
+ else if(h==='dictionary'){html=SPKLIBUI.dictionary();tab='dictionary'}
+ else if(h==='literature'){html=SPKLIBUI.literature();tab='literature'}
+ else if(h.startsWith('lit-')){html=SPKLIBUI.entry(+h.slice(4));tab='literature'}
  else if(h==='learn'){html=learn();tab='learn'}
  else if(h.startsWith('u-')){html=unit(h.slice(2));tab='learn'}
  else if(h.startsWith('t-')){html=topic(h.slice(2));tab='learn'}
@@ -432,7 +436,7 @@ function route(){
  else if(h==='battle'){html=battleView();tab='class'}
  else if(window.CLOUD&&CLOUD.has(h)){html=CLOUD.view(h);tab=CLOUD.tab(h)}
  else html=home();
- app.innerHTML=html;document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
+ app.innerHTML=html;if(h==='dictionary')SPKLIBUI.results();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
  window.scrollTo(0,0);bind();pill();try{window.CLOUD&&CLOUD.bind(h)}catch(e){console.error(e)}if(h==='battle'&&B.phase==='q'&&B.left>0)bTick();
 }
 function bind(){
@@ -750,7 +754,7 @@ const _sq=startQuiz;startQuiz=function(key){let pool=null,title='';
 /* ---------- routing & events ---------- */
 const _rt=route;route=function(){const h=(location.hash||'').slice(1);let html=null;
  if(h==='sounds')html=soundsHub();else if(h.startsWith('snd-'))html=soundView(h.slice(4));else if(h==='lab')html=labView();
- if(html===null)return _rt.apply(this,arguments);app.innerHTML=html;document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t==='learn'));window.scrollTo(0,0);bind();pill()};
+ if(html===null)return _rt.apply(this,arguments);app.innerHTML=html;if(h==='dictionary')SPKLIBUI.results();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t==='learn'));window.scrollTo(0,0);bind();pill()};
 function saveAvg(n){const keys=Object.keys(PST).filter(k=>new RegExp('^[wps]'+n+':').test(k));if(!keys.length)return;const avg=Math.round(keys.reduce((a,k)=>a+PST[k].pct,0)/keys.length);const s=scores();if(!(s['ph:'+n]>=avg)){s['ph:'+n]=avg;store.set('scores',s)}const el=document.getElementById('phavg');if(el)el.textContent=`This session: ${avg}% · ${avgTxt(n)}`}
 app.addEventListener('click',async e=>{const b=e.target.closest('[data-mic],[data-rec],[data-labnew]');if(!b)return;
  if(b.dataset.labnew!==undefined){LAB=null;route();return}
@@ -947,7 +951,7 @@ function duelQ(){const q=DU.qs[DU.i];const rev=DU.phase==='reveal';
 function duelEnd(){const w=DU.winner!=null?DU.winner:DU.s[0]===DU.s[1]?-1:DU.s[0]>DU.s[1]?0:1;const btns=DU.tm?'<button class="btn" id="tback2">Back to the bracket</button>':'<button class="btn" id="dagain">Rematch</button><button class="btn alt" id="dnew">New duel</button><a class="btn alt" href="#play">Play hub</a>';return `<div class="duelwrap">${duelBoard()}<h1 style="text-align:center">${w<0?'Berabere! It\'s a draw!':'🏆 '+esc(DU.p[w])+' wins!'}</h1><p style="text-align:center;font-size:1.3em">${esc(DU.p[0])} ${DU.s[0]} – ${DU.s[1]} ${esc(DU.p[1])}</p><div class="row" style="justify-content:center">${btns}</div></div>`}
 function duelView(){if(DU.phase==='tiebreak')return '<div class="qcard"><h2>Sudden death</h2><p>Choose the winner after a final spoken answer.</p><button class="btn" data-tie-winner="0">'+esc(DU.p[0])+'</button> <button class="btn" data-tie-winner="1">'+esc(DU.p[1])+'</button></div>';if(DU.phase==='q'||DU.phase==='reveal')return duelQ();if(DU.phase==='end')return duelEnd();return duelSetup()}
 function dRender(){dSave();if(!/^#?(duel|tourney)/.test(location.hash.slice(1)))return;app.innerHTML=DU.tm?tMatchWrap(duelView()):duelView();dBind()}
-function dStart(){DU.winner=null;DU.sdRounds=0;DU.qs=pPool(DU.src,DU.n);if(DU.qs.length<2){DU.phase='setup';return false}DU.s=[0,0];DU.i=0;DU.tie=0;DU.sd=0;const opening=!DU.tm||!TRN.introPlayed;if(DU.tm&&opening){TRN.introPlayed=true;tSave()}dRound(opening);return true}
+function dStart(){DU.winner=null;DU.sdRounds=0;DU.qs=SPKLIB.balanceQuestions(pPool(DU.src,DU.n));if(DU.qs.length<2){DU.phase='setup';return false}DU.s=[0,0];DU.i=0;DU.tie=0;DU.sd=0;const opening=!DU.tm||!TRN.introPlayed;if(DU.tm&&opening){TRN.introPlayed=true;tSave()}dRound(opening);return true}
 function dTimer(){
  dStop(); const update=()=>{if(DU.phase!=='q'){dStop();return}
   DU.left=Math.max(0,Math.ceil((DU.deadline-Date.now())/1000));
@@ -969,7 +973,7 @@ function dNext(){
  if(DU.tm&&DU.s[0]===DU.s[1]){
   const seen=new Set(DU.qs.map(q=>norm(q[1])));
   const more=(DU.sdRounds||0)<3?pPool(DU.src,DU.n*3).filter(q=>!seen.has(norm(q[1]))):[];
-  if(more.length){DU.qs.push(more[0]);DU.sd=1;DU.sdRounds=(DU.sdRounds||0)+1;return dRound()}
+  if(more.length){DU.qs.push(SPKLIB.shuffleQuestion(more[0]));DU.sd=1;DU.sdRounds=(DU.sdRounds||0)+1;return dRound()}
   DU.phase='tiebreak';dRender();return;
  }
  DU.phase='end';if(DU.tm)tDone();dRender();playDone();if(DU.s[0]!==DU.s[1])addXP(10);

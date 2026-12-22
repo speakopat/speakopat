@@ -407,6 +407,9 @@ async function createGame(srcs, classes, n, secs, types, lvs, mode, lpStart = 40
   const qs = mode==='cards' && cardKind==='speaking' ? shuffle(raw).slice(0,n).map(r=>({kind:'manual',text:r[1],opts:[],why:r[4]||'Discuss your answer.'})) : [];
   if(!qs.length) for (const r of shuffle(raw)) { const q = toLive(r, types, raw); if (q) qs.push(q); if (qs.length >= n) break }
   if (!qs.length) { notify('Bu seçimden soru çıkmadı. Başka konu ya da soru tipi seç.'); return }
+  const mcRows=qs.filter(q=>q.kind==='mc');
+  const balanced=window.SPKLIB.balanceQuestions(mcRows.map(q=>['mc',q.text,q.opts,q.correct]));
+  mcRows.forEach((q,i)=>{q.opts=balanced[i][2];q.correct=balanced[i][3];});
   S.game = { pin, qs, secs, classes, mode, lpStart, cardKind, alive: null };
   const w = fb.setDoc(fb.doc(fb.db, 'games', pin), { host: me.uid, phase: 'lobby', qi: -1, total: qs.length, classes, secs, q: null, correct: null, endsAt: 0, board: [], classBoard: [], mode, lpStart, cardKind, alive: null, createdAt: fb.serverTimestamp() });
   store.set('hostgame', { pin, n, secs, classes, qs, mode, lpStart, cardKind });

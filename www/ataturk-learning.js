@@ -21,7 +21,7 @@ function create({app,esc,refresh,store,startSound,questionSound,answerSound,done
    (l.id+1<data.lessons.length?link('Next lesson','ataturk-lesson/'+(l.id+1)):'')+'</div>';
  }
  function practice(l){
-  if(!run||run.id!==l.id){run={id:l.id,i:0,score:0,answer:null,qs:data.questions(l)};startSound?.();}
+  if(!run||run.id!==l.id){run={id:l.id,i:0,score:0,answer:null,qs:data.questions(l).map(q=>{const b=(typeof window!=='undefined'?window.SPKLIB:require('./library-core.js')).shuffleQuestion(['mc',q.q,q.options,q.correct]);return {...q,options:b[2],correct:b[3]};})};startSound?.();}
   if(run.i>=run.qs.length)return '<a class="crumb" href="#understanding-ataturk">‹ Understanding Atatürk</a><h1>Practice complete</h1><p>'+run.score+' / '+run.qs.length+' correct</p>'+
    '<button class="btn" data-ataturk="restart">Try again</button> '+(l.id+1<data.lessons.length?link('Next lesson','ataturk-lesson/'+(l.id+1)):'')+' '+link('All lessons','understanding-ataturk');
   const q=run.qs[run.i],answered=run.answer!==null;

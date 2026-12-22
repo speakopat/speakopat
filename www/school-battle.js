@@ -34,3 +34,9 @@ export function standings(answers) {
 export function classStandings(classes, students) {
  return classes.map(c=>{const members=students.filter(s=>s.classId===c.id&&s.approved&&s.role==='student');const points=members.reduce((n,s)=>n+s.points,0);return {...c,count:members.length,points,average:members.length?points/members.length:0};}).sort((a,b)=>b.average-a.average||b.points-a.points||a.name.localeCompare(b.name));
 }
+
+// Stable display order per match and round. Stored choices retain their original index.
+export function displayOrder(code,round){
+ let seed=2166136261;for(const c of String(code)+'_'+round){seed^=c.charCodeAt(0);seed=Math.imul(seed,16777619)>>>0;}
+ const a=[0,1,2,3];for(let i=3;i>0;i--){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const j=seed%(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;
+}

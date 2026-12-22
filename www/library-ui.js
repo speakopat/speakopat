@@ -1,0 +1,17 @@
+(function(){const L=SPKLIB,E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let mode='en-tr',query='',seq=0;
+function dictionary(){return '<h1>Çok Dilli Sözlük</h1><label>Dil çifti <select id="lex-mode">'+L.modes.map(([k,v])=>'<option value="'+k+'" '+(mode===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label>Kelime <input id="lex-query" value="'+E(query)+'"></label><div id="lex-results" role="status"></div><p>Adam sözlüğü dizininde tarama hataları olabilir. İngilizce tanımlar WordNet, İtalyanca karşılıklar MultiWordNet kaynaklıdır. Türkçe–İtalyanca eşleştirmeleri İngilizce üzerinden yapılır ve bağlam kontrolü gerektirir. <a href="dictionary-licenses/WordNet-LICENSE.txt">WordNet lisansı</a> · <a href="dictionary-licenses/MultiWordNet-LICENSE.txt">MultiWordNet CC BY 3.0</a>.</p>'}
+const cache=new Map();
+const norm=s=>s.toLowerCase().replace(/i\u0307/g,'i').replace(/ı/g,'i').normalize('NFC').trim();
+async function load(name){if(!cache.has(name))cache.set(name,fetch('dictionary-data/'+name+'.json').then(r=>{if(!r.ok)throw Error('Dizin yüklenemedi.');return r.json()}).catch(e=>{cache.delete(name);throw e}));return cache.get(name);}
+async function results(){const el=document.getElementById('lex-results');if(!el)return;const n=++seq,q=query.trim(),[a,b]=mode.split('-');if(!q){el.textContent='Kelime yazın.';return}
+const k=norm(q),first=/^[a-z]/.test(k)?k[0]:'_',adam=(mode==='tr-en'||mode==='en-tr'),name=(adam?a:mode)+'-'+first;
+let rows=[];try{const d=await load(name),v=d[k];if(v)rows=mode==='tr-en'?[{translation:v.meaning,source:'Adam'}]:mode==='en-tr'?[{translation:v.join(', '),source:'Adam · ters dizin'}]:v;
+if(!rows.length){const near=Object.keys(d).filter(w=>w.startsWith(k)).slice(0,12);if(n===seq&&el.isConnected&&near.length){el.innerHTML='<p>Yakın maddeler</p>'+near.map(w=>'<button class="btn sm alt" data-lex-word="'+E(w)+'">'+E(w)+'</button>').join('');return;}}}catch(e){}
+if(n!==seq||!el.isConnected)return;
+const google='https://translate.google.com/?'+new URLSearchParams({sl:a,tl:b,text:q,op:'translate'});
+el.innerHTML=(rows.length?rows.map(r=>'<div class="qcard"><p>'+E(r.translation)+'</p><small>'+E([r.pos,r.source,r.sense].filter(Boolean).join(' · '))+'</small></div>').join(''):'<p>Yerel dizinde bulunamadı.</p>')+'<a target="_blank" rel="noopener noreferrer" href="'+E(google)+'">Google Translate ↗</a>'+((mode==='en-tr'||mode==='tr-en')?' · <a target="_blank" rel="noopener noreferrer" href="https://tureng.com/tr/turkce-ingilizce/'+encodeURIComponent(q)+'">Tureng ↗</a>':'');
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-lex-word]');if(b){query=b.dataset.lexWord;document.getElementById('lex-query').value=query;results();}});
+function literature(){return '<h1>Edebiyat</h1><div class="grid">'+Object.keys(L.lit).map((k,i)=>'<a class="card" href="#lit-'+i+'">'+E(k)+'</a>').join('')+'</div>'}
+function entry(i){const k=Object.keys(L.lit)[i];return k?'<a href="#literature">‹ Edebiyat</a><h1>'+E(k)+'</h1>'+L.lit[k].map(([t,d,x])=>'<article class="qcard"><h2>'+E(t)+'</h2><p>'+E(d)+'</p><p>'+E(x)+'</p></article>').join(''):literature()}
+document.addEventListener('input',e=>{if(e.target.id==='lex-query'){query=e.target.value;results()}});document.addEventListener('change',e=>{if(e.target.id==='lex-mode'){mode=e.target.value;results()}});window.SPKLIBUI={dictionary,results,literature,entry};})();
