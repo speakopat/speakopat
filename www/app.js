@@ -209,11 +209,12 @@ function quizEnd(){
  for(const tid in by){const r=by[tid];const p=Math.round(r.filter(Boolean).length/r.length*100);s[tid]=Math.max(s[tid]||0,p)}
  const before=scores();const learned=Object.keys(by).filter(t=>s[t]>=80&&(before[t]||0)<80).map(t=>topicById(t)[1]?.title).filter(Boolean);
  store.set('scores',s);setTimeout(()=>{playDone();notify(learned.length?'Topic learned: '+learned.join(', '):'Task completed: '+pct+'%',1)},200);const h=store.get('hist',[]);h.unshift({k:Q.title,p:pct,d:new Date().toLocaleDateString('tr-TR')});store.set('hist',h.slice(0,30));
+ const next=window.SPKLEARNNEXT?.next(U,LU,Q.key.startsWith('bank:')?Q.key.slice(5):Q.key);
  const wrong=Q.pool.filter((_,k)=>!Q.res[k]);
  return `<div class="quiz"><a class="crumb" href="#practice">‹ Practice</a><h1>${pct>=80?'Great job!':pct>=50?'Good effort!':'Keep practising!'}</h1>
  <div class="qcard"><div class="stat">${ok} / ${Q.res.length}</div><p>${esc(Q.title)}: ${pct}%</p>
  ${wrong.length?`<h3>Tekrar et</h3><ul class="rules">${wrong.map(w=>{const q=w.q;const a=q[0]==='mc'?q[2][q[3]]:q[2][0];return `<li>${esc(q[1].replace(/___(?: ___)*/,'['+a+']').replace(/\[\[say:([^\]]+)\]\]/g,'🔊 $1'))}<br><span class="muted">${esc(q[q[0]==='mc'?4:3])}</span></li>`}).join('')}</ul>`:''}
- <div class="row"><a class="btn" href="#q-${Q.key}" id="again">Try again</a><a class="btn alt" href="#practice">Choose another</a></div></div></div>`;
+ <div class="row">${next?`<a class="btn" data-learn-next href="#t-${esc(next.topic.id)}">Sonraki konu: ${esc(next.topic.title)} →</a>`:`${topicById(Q.key.startsWith('bank:')?Q.key.slice(5):Q.key)[1]?'<a class="btn alt" href="#learn">Learn’e dön</a>':''}`}<a class="btn alt" href="#q-${Q.key}" id="again">Try again</a><a class="btn alt" href="#practice">Choose another</a></div></div></div>`;
 }
 /* wheels */
 const PAL=['#ffd23f','#ff5a5f','#8aa2ff','#5ee39a','#ffa94d','#c792ea','#4fc1c6','#ff8fab','#b5e48c','#f9c74f','#90dbf4','#f4a261'];

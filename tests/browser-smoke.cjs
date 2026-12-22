@@ -41,6 +41,11 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  await nav('dictionary');
  await evalJS("document.querySelector('#lex-mode').value='tr-en';document.querySelector('#lex-mode').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#lex-query').value='\u0131\u015f\u0131k';document.querySelector('#lex-query').dispatchEvent(new Event('input',{bubbles:true}))");
  await waitFor("document.querySelector('#lex-results')?.innerText.toLowerCase().includes('light')");
+ await evalJS("document.querySelector('#lex-mode').value='en-tr';document.querySelector('#lex-mode').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#lex-query').value='apple';document.querySelector('#lex-query').dispatchEvent(new Event('input',{bubbles:true}))");
+ await waitFor("document.querySelector('#lex-results')?.innerText.toLowerCase().includes('elma')");
+ await evalJS("document.querySelector('#lex-query').value='book';document.querySelector('#lex-query').dispatchEvent(new Event('input',{bubbles:true}))");
+ await waitFor("document.querySelector('#lex-results')?.innerText.toLowerCase().includes('kitap')");
+
  await nav('litcat/numerology');
  await waitFor("document.querySelector('[data-lit-list]')?.innerText.includes('Digital root')");
  await nav('litcat/symbolism');
