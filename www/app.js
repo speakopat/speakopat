@@ -414,7 +414,8 @@ function route(){
  stopTimer();bStop();stopSong();const h=location.hash.slice(1)||'home';let html,tab='';
  if(h==='home')html=home();
  else if(h==='dictionary'){html=SPKLIBUI.dictionary();tab='dictionary'}
- else if(h==='literature'){html=SPKLIBUI.literature();tab='literature'}
+ else if(h==='literature'){html=SPKLITCAT.home();tab='learn'}
+ else if(h.startsWith('litcat/')){html=SPKLITCAT.category(h.slice(7));tab='learn'}
  else if(h.startsWith('lit-')){html=SPKLIBUI.entry(+h.slice(4));tab='literature'}
  else if(h==='learn'){html=learn();tab='learn'}
  else if(h.startsWith('u-')){html=unit(h.slice(2));tab='learn'}
@@ -436,7 +437,7 @@ function route(){
  else if(h==='battle'){html=battleView();tab='class'}
  else if(window.CLOUD&&CLOUD.has(h)){html=CLOUD.view(h);tab=CLOUD.tab(h)}
  else html=home();
- app.innerHTML=html;if(h==='dictionary')SPKLIBUI.results();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
+ app.innerHTML=html;if(h.startsWith('litcat/'))SPKLITCAT.mount(h.slice(7));if(h==='dictionary')SPKLIBUI.results();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
  window.scrollTo(0,0);bind();pill();try{window.CLOUD&&CLOUD.bind(h)}catch(e){console.error(e)}if(h==='battle'&&B.phase==='q'&&B.left>0)bTick();
 }
 function bind(){
@@ -754,7 +755,7 @@ const _sq=startQuiz;startQuiz=function(key){let pool=null,title='';
 /* ---------- routing & events ---------- */
 const _rt=route;route=function(){const h=(location.hash||'').slice(1);let html=null;
  if(h==='sounds')html=soundsHub();else if(h.startsWith('snd-'))html=soundView(h.slice(4));else if(h==='lab')html=labView();
- if(html===null)return _rt.apply(this,arguments);app.innerHTML=html;if(h==='dictionary')SPKLIBUI.results();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t==='learn'));window.scrollTo(0,0);bind();pill()};
+ if(html===null)return _rt.apply(this,arguments);app.innerHTML=html;if(h.startsWith('litcat/'))SPKLITCAT.mount(h.slice(7));if(h==='dictionary')SPKLIBUI.results();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t==='learn'));window.scrollTo(0,0);bind();pill()};
 function saveAvg(n){const keys=Object.keys(PST).filter(k=>new RegExp('^[wps]'+n+':').test(k));if(!keys.length)return;const avg=Math.round(keys.reduce((a,k)=>a+PST[k].pct,0)/keys.length);const s=scores();if(!(s['ph:'+n]>=avg)){s['ph:'+n]=avg;store.set('scores',s)}const el=document.getElementById('phavg');if(el)el.textContent=`This session: ${avg}% · ${avgTxt(n)}`}
 app.addEventListener('click',async e=>{const b=e.target.closest('[data-mic],[data-rec],[data-labnew]');if(!b)return;
  if(b.dataset.labnew!==undefined){LAB=null;route();return}
@@ -1899,12 +1900,14 @@ const creatorIdeas=SPKCREATORVARIANTS.expand(SPKCREATOR.ideas);
 const sources=SPKCREATORSOURCES.create({app,esc,store,refresh:()=>route(),engine:SPKCREATORVARIANTS});
 const generator=SPKGENERATORUI.create({app,esc,store,refresh:()=>route(),baseIdeas:SPKCREATOR.ideas,ideas:creatorIdeas,engine:SPKCREATORVARIANTS,extra:sources.generated});
 const creator=SPKCREATORUI.create({app,esc,store,refresh:()=>route(),ideas:creatorIdeas,plays:[...SPKFULLDRAMA.plays,...SPKEXTRADRAMA.plays],generator,sources});
-const journey=SPKJOURNEY.create({app,store,esc,lang:featureLang,speak,addXP,startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone,sections:SPKJOURNEY.parse(SPKJOURNEYDATA)});
+const journeySections=SPKJOURNEY.parse(SPKJOURNEYDATA);window.SPKJOURNEYSECTIONS=journeySections;
+const journeyDuo=SPKJDUO.create({app,sections:journeySections,lang:featureLang,esc});
+const journey=SPKJOURNEY.create({app,store,esc,lang:featureLang,speak,addXP,startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone,sections:journeySections});
 SPKSPEECH.install({getPron:()=>window.SPKPRON,getLocal:()=>PH.words||[],lang:featureLang});
 const grammarGuide=SPKGRAMMAR.create({app,esc,lang:featureLang,units:U,source:SPKGRAMMARDATA,sayBtn,curriculum:SPKCURRICULUM});
 const phrasal=SPKPHRASAL.create({app,esc,speak,startSound:playStartQ,questionSound:playNewQ,answerSound,rows:SPKPHRASAL.parse(SPKPHRASALDATA)});
 const oldLearnGuide=learn;
-learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec"><a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a></div>');};
+learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec learn-extra"><a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a><a class="btn alt" href="#literature">📚 Literature</a><a class="btn alt" href="#dictionary">📖 Dictionary</a></div>');};
 const oldVocabGuide=vocabHome;
 vocabHome=function(){return oldVocabGuide.apply(this,arguments).replace('</h1>','</h1>'+(!GIT?'<div class="row sec"><a class="btn" href="#phrasal">Phrasal verbs</a></div>':''));};
 const deepLibrary=SPKDEEP.create({app,esc,sayBtn});
@@ -1912,7 +1915,7 @@ const baseUnitWithDetails=unit;
 unit=function(id){const html=baseUnitWithDetails.apply(this,arguments);return html+(!GIT?deepLibrary.supplement(U.find(u=>u.id===id)):'');};
 const ataturk=SPKATATURK.create({app,esc,store,refresh:()=>route(),startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone});
 const previousRoute=route;
-route=function(){if(ataturk.route()||(!GIT&&deepLibrary.route())||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
+route=function(){if(ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;
 quizView=function(){if(Q&&Q.i<Q.pool.length&&(soundedQuiz!==Q||soundedIndex!==Q.i)){const opening=soundedQuiz!==Q&&Q.i===0;soundedQuiz=Q;soundedIndex=Q.i;opening?playStartQ():playNewQ();}return renderQuiz.apply(this,arguments);};
 SPKMULTISOURCES.install(app);

@@ -133,6 +133,7 @@ function create({app,store,esc,lang,speak,addXP,sections,startSound,questionSoun
   const sec=sections[s],next=current();
   return '<div class="j-wrap"><h1>🧭 Journey</h1><p class="muted">Bölümler, üniteler ve kısa derslerle '+(lang==='it'?'İtalyanca':'İngilizce')+' öğren.</p>'+
    '<div class="j-summary"><b>'+p.done.length+' ders tamamlandı</b><span>⭐ '+p.xp+' Journey XP</span></div>'+
+   '<div class="row jd-actions"><a class="btn alt" href="#jduo">👥 Two Player</a><a class="btn alt" href="#jlive">📱 Live Code</a></div>'+
    (next?link('Öğrenmeye devam et',next,'btn'):'<p>Yol tamamlandı!</p>')+' '+link('Hata tekrarı','review')+' '+link('Daily Refresh','daily')+
    '<h2>Bölümler</h2>'+sectionMenu(s)+'<h2>Bölüm '+(s+1)+' · '+esc(sec.level)+' · '+(sec.part+1)+'</h2>'+
    (!p.admitted.includes(s)?'<p>Bu bölüm kilitli. Önceki bölümü tamamla veya seviye testini geç.</p>'+link('Seviye testi','place/'+s,'btn'):'')+
@@ -163,6 +164,15 @@ function create({app,store,esc,lang,speak,addXP,sections,startSound,questionSoun
   const all=sections.flatMap(s=>s.units.flatMap(u=>u.pairs));
   return {review:true,i:0,score:0,answered:false,questions:refs.map(ref=>{const [s,u,i]=ref.split('/').map(Number);return makeQuestion(sections[s].units[u].pairs[i],lang,'words',all,ref);})};
  }
+ function replaceText(kind,remember){
+  if(!active||active.answered)return;
+  const q=active.questions[active.i];if(!q||!['listen','speak'].includes(q.type))return;
+  if(remember){active.textKinds=[...new Set([...(active.textKinds||[]),kind])];}
+  const pair={[lang]:q.target,tr:q.translation};
+  const all=sections.flatMap(s=>s.units.flatMap(u=>u.pairs));
+  active.questions[active.i]=makeQuestion(pair,lang,kind==='speak'?'build':'words',all,q.ref);
+  stopMic();active.tiles=[];
+ }
  function lesson(){
   if(!active)return '<p>Tekrar edilecek hata yok.</p>'+link('Journey’ye dön','');
   if(active.i>=active.questions.length){
@@ -174,7 +184,8 @@ function create({app,store,esc,lang,speak,addXP,sections,startSound,questionSoun
     (pass&&active.skips?'<p>'+active.skips+' soru atlandı. Atlanan sorular puana dahil edilmedi.</p>':'')+
     (!pass?'<button class="btn" data-j-action="retry">Tekrar dene</button>':'')+' '+link('Journey’ye dön','')+'</div>';
   }
-  const q=active.questions[active.i];
+  let q=active.questions[active.i];
+  if(active.textKinds?.includes(q.type)){replaceText(q.type,false);q=active.questions[active.i];}
   let body='';
   if(q.type==='words'||q.type==='listen'){
    body=(q.type==='listen'?'<p>Sesi dinle ve doğru anlamı seç.</p><button class="btn" data-j-action="audio">🔊 Dinle</button>':'<p>Bu ifadenin Türkçe anlamını seç.</p><h2>'+esc(q.target)+'</h2>')+
@@ -186,13 +197,15 @@ function create({app,store,esc,lang,speak,addXP,sections,startSound,questionSoun
   }else{
    body='<p>Dinle ve cümleyi sesli söyle.</p><h2>'+esc(q.target)+'</h2><p>'+esc(q.translation)+'</p>'+
     '<button class="btn alt" data-j-action="audio">🔊 Dinle</button> '+
-    (window.SPKSPEECH?window.SPKSPEECH.widget(q.target,'read'):'')+
+    (window.SPKSPEECH?window.SPKSPEECH.widget(q.target,'read',{hideSkip:true}):'')+
     '<button class="btn" data-j-action="self" '+(active.answered?'disabled':'')+'>Söyledim</button><p id="j-mic-status" class="muted"></p>';
   }
   return '<div class="j-wrap"><div class="j-summary"><b>'+(active.placement?'Seviye testi':active.daily?'Daily Refresh':active.refresh?'Bölüm tekrarı':active.review?'Hata tekrarı':labels[lessonTypes[active.l]])+'</b><span>'+(active.i+1)+' / '+active.questions.length+'</span></div>'+
    '<progress max="'+active.questions.length+'" value="'+(active.i+(active.answered?1:0))+'"></progress><div class="j-question">'+body+'</div>'+
    (active.answered?'<div class="j-feedback" role="status"><b>'+(active.skippedCurrent?'Atlandı':active.ok?'Doğru!':'Tekrar gözden geçir.')+'</b>'+(active.speechHtml||'')+'<p>'+esc(q.target)+' · '+esc(q.translation)+'</p><button class="btn" data-j-action="next">Devam</button></div>':'')+
-   '<p>'+(!active.answered&&(q.type==='listen'||q.type==='speak')?'<button class="btn alt" data-j-action="skip">Atla · ses kullanamıyorum</button> ':'')+link('Dersi kapat','')+'</p></div>';
+   '<p>'+(!active.answered&&(q.type==='listen'||q.type==='speak')?
+    '<button class="btn alt" data-j-action="replace">'+(q.type==='speak'?'Speaking yapam\u0131yorum':'Listening yapam\u0131yorum')+'</button> '+
+    '<label class="j-fallback"><input type="checkbox" id="j-remember"> Bu ders boyunca bu t\u00fcr\u00fc metinle \u00e7\u00f6z</label> ':'')+link('Dersi kapat','')+'</p></div>';
  }
  function stopMic(){if(recognizer){try{recognizer.abort();}catch{}recognizer=null;}}
  function paint(){
@@ -249,11 +262,12 @@ function create({app,store,esc,lang,speak,addXP,sections,startSound,questionSoun
     recognizer.onerror=()=>{if(status)status.textContent='Mikrofon kullanılamıyor. Söyledim seçeneğini kullanabilirsin.';};
     try{recognizer.start();}catch{if(status)status.textContent='Mikrofon açılamadı.';}break;
    }
+   case 'replace':if(q&&(q.type==='listen'||q.type==='speak')){const remember=!!document.getElementById('j-remember')?.checked;replaceText(q.type,remember);paint();}break;
    case 'skip':
     if(active.answered||!q)break;
     active.answered=true;active.ok=false;active.skips=(active.skips||0)+1;active.skippedCurrent=true;stopMic();paint();break;
    case 'next':
-    active.i++;active.answered=false;active.speechHtml='';active.skippedCurrent=false;active.tiles=[];if(active.i<active.questions.length)questionSound?.();
+    active.i++;active.answered=false;active.showAlternatives=false;active.speechHtml='';active.skippedCurrent=false;active.tiles=[];if(active.i<active.questions.length)questionSound?.();
     if(active.i===active.questions.length){
      if(active.placement&&active.score>=PASS_SCORE){p.admitted=[...new Set([...p.admitted,active.s])];p.focus=active.s;save();}
      else if(active.refresh&&active.score>=PASS_SCORE){if(!p.reviews.includes(active.s)){p.reviews.push(active.s);save();addXP?.(10);}}
@@ -276,7 +290,7 @@ function create({app,store,esc,lang,speak,addXP,sections,startSound,questionSoun
  }
  document.addEventListener('spk-speech-result',e=>{
   if(!active||!e.target.closest('.j-question')||active.answered)return;
-  if(e.detail.skipped){active.answered=true;active.skips=(active.skips||0)+1;active.skippedCurrent=true;paint();return;}
+  if(e.detail.skipped){const q=active.questions[active.i];if(q?.type==='speak'){replaceText('speak',false);paint();}return;}
   active.speechHtml=e.target.querySelector('.speech-result')?.innerHTML||'';
   answer(e.detail.pct>=70);
  });

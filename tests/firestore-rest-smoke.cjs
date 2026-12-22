@@ -43,7 +43,11 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
   await no('PATCH','games/123456/players/ada',{name:'Ada',cls:'9A',score:999},'ada');
 
   async function commit(who,records,expect=true){
-   const writes=records.map(([p,d])=>({update:{name:'projects/'+project+'/databases/(default)/documents/'+p,fields:Object.fromEntries(Object.entries(d).filter(([k])=>k!=='createdAt').map(([k,v])=>[k,val(v)]))},...(d.createdAt?{updateTransforms:[{fieldPath:'createdAt',setToServerValue:'REQUEST_TIME'}]}:{})}));
+   const writes=records.map(([p,d])=>{
+    const times=Object.entries(d).filter(([k,v])=>v==='__TIME__').map(([k])=>k);
+    if(d.createdAt===true)times.push('createdAt');
+    return {update:{name:'projects/'+project+'/databases/(default)/documents/'+p,fields:Object.fromEntries(Object.entries(d).filter(([k,v])=>!times.includes(k)).map(([k,v])=>[k,val(v)]))},...(times.length?{updateTransforms:times.map(fieldPath=>({fieldPath,setToServerValue:'REQUEST_TIME'}))}:{})};
+   });
    const res=await fetch(base.replace('/documents/','/documents:commit'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token(who)},body:JSON.stringify({writes})});
    const body=await res.text();assert.equal(res.ok,expect,'commit '+who+' '+res.status+' '+body);
   }
@@ -56,6 +60,18 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
   await commit('s1',[['schoolEnrollments/s1',{code:'ABCDEF123456'}],['schoolProfiles/s1',student2]]);
   await no('PATCH','schoolProfiles/s1',{...student2,approved:true},'s1');
   await ok('PATCH','schoolProfiles/s1',{...student2,approved:true},'t1');
+  const jgame={host:'t1',schoolId:'t1',lang:'en',phase:'lobby',round:0,total:5,question:'Hello',options:[],correct:-1,openedAt:null,board:[],seconds:20};
+  await ok('PATCH','journeyGames/123456',jgame,'t1');
+  await ok('GET','journeyGames/123456',null,'s1');
+  await no('GET','journeyGames/123456',null,'outsider');
+  await no('PATCH','journeyGames/123456',{...jgame,phase:'q'},'s1');
+  const jq={...jgame,phase:'q',options:['Merhaba','Hoşça kal'],openedAt:'__TIME__'};
+  await commit('t1',[['journeyGames/123456',jq]]);
+  const ja={uid:'s1',name:'Ada',round:0,choice:0,submittedAt:'__TIME__'};
+  await commit('s1',[['journeyGames/123456/answers/s1_0',ja]]);
+  await commit('s1',[['journeyGames/123456/answers/s1_0',ja]],false);
+  await commit('s1',[['journeyGames/123456/answers/other_0',ja]],false);
+  await no('GET','journeyGames/123456/answers/s1_0',null,'outsider');
   await no('PATCH','schools/t1/classes/c2',{name:'Intrusion',teacherId:'s1'},'s1');
   await no('PATCH','schoolProfiles/s1',{...student2,approved:true,points:999},'outsider');
   await no('GET','schoolProfiles/s1',null,'outsider');

@@ -25,3 +25,6 @@
 .speech-result:empty{display:none}.speech-result,.speech-feedback{margin-top:10px;line-height:1.5}
 .speech-feedback{border-left:3px solid var(--sun);padding-left:12px}
 .speech-feedback p{font-size:.85rem;color:var(--mut)}.speech-feedback ul{padding-left:20px}
+
+.jd-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.jd-panel{min-width:0}.jd-option{display:block;width:100%;margin:8px 0;white-space:normal;overflow-wrap:anywhere;text-align:left}.jd-actions{margin:12px 0}.jd-panel button:disabled{opacity:.65}
+@media(max-width:600px){.jd-split{grid-template-columns:1fr 1fr;gap:6px}.jd-panel{padding:8px}.jd-option{padding:8px;font-size:.85rem}.jd-panel h2{font-size:1rem;overflow-wrap:anywhere}.jd-actions .btn{flex:1;min-width:0;text-align:center}}

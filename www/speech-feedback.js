@@ -69,10 +69,10 @@ function feedback(items){
  (x.heard?' · Algılanan: '+esc(x.heard):' · Algılanmadı')+
  (x.contrast?' · Olası ses farkı /'+esc(x.contrast[0]||'∅')+'/ → /'+esc(x.contrast[1]||'∅')+'/'+(articulation[x.contrast[0]]?'<p>'+esc(articulation[x.contrast[0]])+'</p>':''):'')+'</li>').join('')+'</ul></div>';
 }
-function widget(target='',mode='free'){
+function widget(target='',mode='free',options={}){
  return '<div class="speech-widget" data-speech-widget data-mode="'+esc(mode)+'" data-target="'+esc(target)+'">'+
  '<div class="row"><button class="btn sm" data-speech="assess">🎤 '+(mode==='read'?'Telaffuzumu değerlendir':'Cevabımı değerlendir')+'</button>'+
- '<button class="btn sm alt" data-speech="skip">Atla · mikrofon yok</button></div>'+
+ (options.hideSkip?'':'<button class="btn sm alt" data-speech="skip">Atla · mikrofon yok</button>')+'</div>'+
  (mode==='free'?'<details><summary>Belirli bir cümlenin telaffuzunu çalış</summary><label>Okuyacağın cümle <input data-speech-text placeholder="İngilizce veya İtalyanca cümle"></label><button class="btn sm alt" data-speech="read">Metni değerlendir</button></details>':'')+
  '<div class="speech-result" role="status" aria-live="polite"></div></div>';
 }

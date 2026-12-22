@@ -57,7 +57,7 @@ export function createSchool(getContext) {
     if(p.role==='parent')body='<p>Bağlı öğrenci: <b>'+esc(myChild?.name||'—')+'</b></p>'+body;
    }else if(tab==='manage'&&p.role==='teacher'){
     const own=cls.filter(c=>c.teacherId===u.uid);
-    body='<div class="qcard"><h2>Sınıf ekle</h2><form data-school-form="class">'+field('className','Sınıf adı','text','required maxlength="40" placeholder="9A"')+' <button class="btn">Sınıf oluştur</button></form>'+
+    body='<p><a class="btn alt" href="#tresources">Teacher Resources</a></p><div class="qcard"><h2>Sınıf ekle</h2><form data-school-form="class">'+field('className','Sınıf adı','text','required maxlength="40" placeholder="9A"')+' <button class="btn">Sınıf oluştur</button></form>'+
     (school.ownerId===u.uid?'<p>'+button('teacher-invite','Öğretmen davet kodu oluştur')+'</p>':'')+'</div>'+
     own.map(c=>'<div class="qcard"><h2>'+esc(c.name)+'</h2>'+button('class-invite','Öğrenci davet kodu','data-id="'+esc(c.id)+'"')+
      pending.filter(m=>m.classId===c.id).map(m=>'<p><b>'+esc(m.name)+'</b> · '+m.points+' puan '+(m.approved?'':button('approve','Onayla','data-id="'+esc(m.id)+'"'))+' '+(m.approved?button('plus','+10','data-id="'+esc(m.id)+'"')+' '+button('minus','−10','data-id="'+esc(m.id)+'"')+' '+button('parent-invite','Ebeveyn kodu','data-id="'+esc(m.id)+'"'):'')+'</p>').join('')+'</div>').join('');

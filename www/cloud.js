@@ -1,17 +1,21 @@
 // Speakopat English: class features (accounts, rankings, class goals, chat, messages, live game).
 // Needs firebase-config.js with the project's web config. Without it the app runs offline as before.
 import { createSchool } from './school.js';
+import { createJourneyLive } from './journey-live.js';
+import { createTeacherResources } from './teacher-resources.js';
 import { FIREBASE_CONFIG } from './firebase-config.js';
 
 const A = window.SPKAPP;
 const { esc, notify, store, shuffle, U, PK, CLASSES } = A;
 const CLS = CLASSES.map(n => ({ id: n.replace('/', ''), name: n })); // 9A, 10A, 11A, 11B
 const clsName = id => (CLS.find(c => c.id === id) || { name: id || '' }).name;
-const ROUTES = ['account','school', 'login', 'class', 'rank', 'chat', 'dm', 'live', 'teacher', 'media', 'profile', 'classstory'];
+const ROUTES = ['tresources','jlive','account','school', 'login', 'class', 'rank', 'chat', 'dm', 'live', 'teacher', 'media', 'profile', 'classstory'];
 const ready = !!(FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey);
 
 let authReady = false, fb = null, me = null, profile = null, family = null, isAdmin = false, unsub = [];
 const school = createSchool(() => ({fb, me}));
+const journeyLive=createJourneyLive({context:()=>({fb,me}),esc,store});
+const teacherResources=createTeacherResources({context:()=>({fb,me,isAdmin}),esc});
 const S = { tclass: store.get('tclass', '9A'), chatCls: null, dmWith: null, game: null, pin: null };
 
 function weekId(d = new Date()) {
@@ -113,8 +117,10 @@ function badge() {
 
 /* ---------- views ---------- */
 function has(h) { return ROUTES.includes(h.split('-')[0]) }
-function tab(h) { return h === 'school' || h === 'account' ? h : 'class' }
+function tab(h) { return h === 'jlive' ? 'journey' : h === 'school' || h === 'account' ? h : 'class' }
 function view(h) {
+  if(h==='tresources')return teacherResources.view();
+  if(h==='jlive')return journeyLive.view();
   if (h === 'school' || h === 'account') return school.view();
   clear();
   if (!ready) return `<h1>Class features</h1><p>Sınıf özellikleri henüz bağlanmadı. Öğretmen Firebase ayarlarını ekleyince giriş, sıralama ve sohbet açılacak.</p>`;
@@ -514,6 +520,8 @@ setInterval(() => { document.querySelectorAll('[data-ends]').forEach(t => { cons
 
 /* ---------- live data per view ---------- */
 function bind(h) {
+  if(h==='tresources')return teacherResources.bind();
+  if(h==='jlive')return journeyLive.bind();
   if (h === 'school' || h === 'account') return school.bind();
   if (!fb || !ready) return;
   const r = h.split('-')[0];

@@ -107,6 +107,38 @@ service cloud.firestore {
       }
     }
 
+    function journeyHost(d) { return teacher(d.schoolId) && d.host == request.auth.uid; }
+    function journeyPlayer(d) { return member(d.schoolId) && sp().role == 'student' && sp().teacherId == d.host; }
+    match /journeyGames/{pin} {
+      allow get: if signedIn() && (journeyHost(resource.data) || journeyPlayer(resource.data));
+      allow list: if false;
+      allow create: if signedIn() && pin.matches('[0-9]{6}') && journeyHost(request.resource.data)
+        && request.resource.data.keys().hasOnly(['host','schoolId','lang','phase','round','total','question','options','correct','openedAt','board','seconds'])
+        && request.resource.data.phase == 'lobby' && request.resource.data.round == 0
+        && request.resource.data.total is int && request.resource.data.total >= 1 && request.resource.data.total <= 20
+        && request.resource.data.seconds == 20 && request.resource.data.lang in ['en','it'];
+      allow update: if signedIn() && journeyHost(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase','round','question','options','correct','openedAt','board'])
+        && request.resource.data.phase in ['q','reveal','end']
+        && request.resource.data.round is int && request.resource.data.round >= 0 && request.resource.data.round < resource.data.total
+        && request.resource.data.options is list && request.resource.data.options.size() <= 4
+        && (request.resource.data.phase != 'q' || request.resource.data.openedAt == request.time);
+      allow delete: if false;
+      match /answers/{aid} {
+        function game() { return get(/databases/$(database)/documents/journeyGames/$(pin)).data; }
+        allow get: if signedIn() && (journeyHost(game()) || (journeyPlayer(game()) && aid.matches(request.auth.uid + '_[0-9]+')));
+        allow list: if signedIn() && journeyHost(game());
+        allow create: if signedIn() && journeyPlayer(game()) && game().phase == 'q'
+          && request.time < game().openedAt + duration.value(20, 's')
+          && request.resource.data.keys().hasOnly(['uid','name','round','choice','submittedAt'])
+          && request.resource.data.uid == request.auth.uid && request.resource.data.name == sp().name
+          && request.resource.data.round == game().round && aid == request.auth.uid + '_' + string(game().round)
+          && request.resource.data.choice is int && request.resource.data.choice >= 0
+          && request.resource.data.choice < game().options.size() && request.resource.data.submittedAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
     function spPath(uid) { return /databases/$(database)/documents/schoolProfiles/$(uid); }
     function sp() { return get(spPath(request.auth.uid)).data; }
     function sameSchool(sid) { return signedIn() && exists(spPath(request.auth.uid)) && sp().schoolId == sid; }

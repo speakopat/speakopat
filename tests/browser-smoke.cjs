@@ -19,6 +19,19 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  const practice=await evalJS("(()=>{let c=document.querySelector('#multi-practice'),r=c?.getBoundingClientRect();return {visible:!!r&&r.width>0&&r.height>0,checks:c?.querySelectorAll('[data-mp-topic]').length,parent:c?.parentElement.id}})()");
  assert.ok(practice.visible&&practice.checks>0,JSON.stringify(practice));
  const nav=async h=>{await evalJS("location.hash="+JSON.stringify(h));await delay(400);};
+
+ const waitFor=async expr=>{for(let i=0;i<50;i++){if(await evalJS(expr))return;await delay(200);}throw Error('Timed out: '+expr+' '+JSON.stringify(await evalJS("({mode:document.querySelector('#lex-mode')?.value,query:document.querySelector('#lex-query')?.value,result:document.querySelector('#lex-results')?.innerText})")));};
+ await nav('dictionary');
+ await evalJS("document.querySelector('#lex-mode').value='tr-en';document.querySelector('#lex-mode').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#lex-query').value='\u0131\u015f\u0131k';document.querySelector('#lex-query').dispatchEvent(new Event('input',{bubbles:true}))");
+ await waitFor("document.querySelector('#lex-results')?.innerText.toLowerCase().includes('light')");
+ await nav('litcat/numerology');
+ await waitFor("document.querySelector('[data-lit-list]')?.innerText.includes('Digital root')");
+ await nav('litcat/symbolism');
+ await waitFor("document.querySelector('[data-lit-count]')?.innerText.includes('entries')");
+ await nav('jduo');assert.ok(await evalJS("!!document.querySelector('#jd-u option')"));
+ await evalJS("document.querySelector('[data-jd=start]').click()");
+ assert.ok(await evalJS("document.querySelectorAll('.jd-panel').length===2"));
+
  assert.ok(await evalJS("!!document.querySelector('footer a[href=\"https://www.instagram.com/speakopat/\"]') && !!document.querySelector('footer a[href=\"https://www.youtube.com/@speakopat\"]')"));
  assert.ok(await evalJS("!!document.querySelector('#tabs a[href=\"#school\"]')"));
  await evalJS("document.querySelector('.install-guide-button').click()");
