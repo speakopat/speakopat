@@ -20,6 +20,51 @@ function rows(data,group,lesson,units,basics){
  }
  const seen=new Set();return out.filter(q=>{const k=norm(q[1]);if(seen.has(k))return false;seen.add(k);return true;});
 }
+// ---- ders metnini başlık, liste, örnek ve nota çevirir. PDF'lerdeki madde işaretleri özel yazı tipi karakteridir, tarayıcıda boş görünür.
+const FIX={'Ŷ':'n','ď':'b','Đ':'c','ŵ':'m','Ϳ':')','\u037e':'(','\uf04a':'🙂','\uf04c':'🙁','\r':'','ǀ':'v','ǁ':'w','Ϭ':'0','ϭ':'1','Ϯ':'2','ϯ':'3','ϰ':'4','ϱ':'5','\u035e':'“','\u035f':'”'},DOT='\uf076\uf0d8\uf071\uf0a7\uf075\uf097\uf0b7•▪●',TICK='\uf0fc✓✔',CROSS='\uf0fb✘✗';
+function quotes(line){ // ‘’söz’’ → “söz”: çift sayıdaysa sırayla, tekse çevresine bakarak
+ let k=0;const r=/‘’|’’|‘‘|''/g,even=(line.match(r)||[]).length%2===0;
+ return line.replace(r,(m,i)=>even?(k++%2?'”':'“'):/[\s([{:,;/=>-]|^$/.test(line[i-1]||'')&&/\S/.test(line[i+2]||'')?'“':'”');
+}
+function clean(text){
+ return String(text||'').replace(/[ŶďĐŵͿǀǁϬϭϮϯϰϱ\u035e\u035f\u037e\uf04a\uf04c\r]/g,c=>FIX[c]).replace(/[\u035a\u035b]{2}/g,'’’').replace(/[\u035a\u035b]/g,'’').split('\n').map(quotes).join('\n')
+  .replace(/ ?>{2,3} ?/g,' → ').replace(new RegExp('(\\S[^\\n]*?)[ \\t]+(?=['+DOT+TICK+'] ?\\S)','g'),'$1\n').replace(/[\uf0fc]\s*$/gm,'✓').replace(/[ \t]+$/gm,'');
+}
+function blocks(text,wrap){ // → [{t:'h'|'s'|'li'|'p'|'ex'|'note', ...}]
+ const out=[],lines=clean(text).split('\n');let fresh=true,main=false,last='',raw=0;
+ const add=b=>{out.push(b);fresh=false;return b;};
+ lines.forEach((line,n)=>{
+  const s=line.trim(),prev=out[out.length-1];if(!s){fresh=true;raw=0;return;}
+  let m=s.match(new RegExp('^(['+DOT+TICK+CROSS+']|[-–](?=\\s)|[oO](?=\\s+[^\\s=]))\\s*(.*)$')),long=raw;raw=line.length;
+  if(m&&/^[oO]$/.test(m[1])&&!/^o\s+[A-ZÇĞİÖŞÜ0-9(“"‘]/.test(s))m=null;
+  if(m){if(!m[2])return;const c=m[1],k=TICK.includes(c)?'ok':CROSS.includes(c)?'no':'dot',top=k!=='dot'||DOT.includes(c);if(top)main=true;add({t:'li',k,l:!top&&main?2:1,x:m[2]});return;}
+  m=s.match(/^(\d{1,2})\s?[.)-]\s+(\S.*)$/)||s.match(/^([a-hA-H])\)\s*(\S.*)$/);
+  if(m&&!(/^\d/.test(m[1])&&/^Bölüm\b/i.test(m[2]))){main=true;add({t:'li',k:'num',n:m[1],l:1,x:m[2]});return;}
+  // PDF satır sonunda bölünmüş cümle: önceki satır uzunsa ya da küçük harfle sürüyorsa birleştir
+  if(wrap&&prev&&!fresh&&prev.t!=='s'&&!/^https?:/.test(s)&&(long>=78&&!/[.?!:;…”)]$/.test(prev.x)||long>=34&&/^[a-zçğıöşü]/.test(s)&&!/^[^:]{2,40}:/.test(s)&&!/[.?!:]$/.test(prev.x))){prev.x+=' '+s;return;}
+  if(prev&&prev.t==='h'&&prev.open&&wrap&&!fresh&&s.length<60&&prev.x.length<90&&!/[:→]/.test(s)&&long>=16&&!/[.:?!]$/.test(prev.x)&&!/^(not|e\.?g|örn)/i.test(s)){prev.x+=' '+s;last=prev.x;return;}
+  if(prev)prev.open=false;
+  const next=(lines[n+1]||'').trim();
+  if(fresh&&s.length<=80&&!/[.;,…]$/.test(s)&&!/^https?:/.test(s)&&(next||out.length===0)&&!/^(e\.?g|örn|not)\b/i.test(s)){main=false;if(s===last){fresh=false;return;}last=s;add({t:'h',x:s,open:true});return;}
+  if(s===last&&(fresh||!next))return;
+  if(/^(e\.?g\.?|örn(ek)?(ler)?|example)\s*[.:;]/i.test(s)){add({t:'ex',x:s.replace(/^[^:.;]*(?:\.g)?\.?\s*[:.;]\s*/i,'')});return;}
+  if(/^\**\s*(not|dikkat|önemli|note|ayrıca)\s*:/i.test(s)){add({t:'note',x:s.replace(/^\*+\s*/,'')});return;}
+  if(s.length<=70&&/:$/.test(s)){main=false;add({t:'s',x:s.replace(/\s*:$/,'')});return;}
+  if(prev&&prev.t==='p'&&!fresh){prev.x+='\n'+s;return;}add({t:'p',x:s});
+ });
+ return out.filter(b=>b.x);
+}
+function format(text,esc,wrap=true){
+ const tx=x=>esc(x).replace(/\bhttps?:\/\/[^\s<]+/g,u=>{const tail=(u.match(/(?:&quot;|&#39;|[).,;])+$/)||[''])[0],a=u.slice(0,u.length-tail.length);return '<a href="'+a+'" target="_blank" rel="noopener noreferrer">'+a+'</a>'+tail;});
+ let html='',open=false;
+ for(const b of blocks(text,wrap)){
+  if((b.t==='li')!==open){html+=open?'</ul>':'<ul class="bsl">';open=!open;}
+  if(b.t==='li')html+='<li class="'+b.k+(b.l>1?' alt':'')+'">'+(b.k==='num'?'<b class="no">'+esc(b.n)+'</b>':b.k==='ok'?'<b class="no" aria-hidden="true">✓</b>':b.k==='no'?'<b class="no" aria-label="Yanlış">✗</b>':'')+'<span>'+tx(b.x)+'</span></li>';
+  else if(b.t==='h')html+='<h2>'+tx(b.x)+'</h2>';else if(b.t==='s')html+='<h3>'+tx(b.x)+'</h3>';
+  else html+='<p'+(b.t==='ex'?' class="bex"><b>Örnek</b> ':b.t==='note'?' class="bnote">':'>')+tx(b.x)+'</p>';
+ }
+ return html+(open?'</ul>':'');
+}
 function create({app,esc,units,store,refresh,startSound,questionSound,answerSound,doneSound}){
  let data=null,loading=null,error=false,run=null;
  const key='bastan-sona-progress-v1';
@@ -41,7 +86,7 @@ function create({app,esc,units,store,refresh,startSound,questionSound,answerSoun
  }
  function lesson(l){
   const g=grp(l.group),all=ordered(data),next=all[all.indexOf(l)+1];
-  return shell(l.title,'<p class="muted">'+esc(g.title)+' · '+esc(l.type.toUpperCase())+' · '+esc(l.source)+'</p><article class="qcard"><div style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65">'+esc(l.text)+'</div></article>'+
+  return shell(l.title,'<p class="muted">'+esc(g.title)+' · '+esc(l.type.toUpperCase())+' · '+esc(l.source)+'</p><article class="bsd">'+format(l.text,esc,l.type==='pdf')+'</article>'+
    (l.duplicateOf!==undefined?'<p class="muted">Bu belgenin aynı içerikli bir kopyası da bulunuyor.</p>':'')+
    '<div class="row sec">'+link('Ders pratiği',practiceLink('lesson',l.id),true)+link('Bölüme dön','bastan-sona-unit/'+g.id)+(next?link('Sonraki ders',lessonLink(next)):'')+'</div>');
  }
@@ -85,5 +130,5 @@ function create({app,esc,units,store,refresh,startSound,questionSound,answerSoun
  });
  return {route};
 }
-return {ordered,valid,matchingTopics,rows,create};
+return {clean,blocks,format,ordered,valid,matchingTopics,rows,create};
 });

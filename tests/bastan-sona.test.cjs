@@ -16,6 +16,13 @@ test('every lesson and section has valid practice questions',()=>{
   }
  }
 });
+test('lesson text turns lost PDF symbols into visible lists without losing words',()=>{
+ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),h=course.format('Konu\n\uf076 Bir\n- Alt\n\uf0fc Tamam\n1. İlk\nNot: Dikkat <b>\nE.g: I am here.',esc);
+ assert.match(h,/<h2>Konu<\/h2><ul class="bsl"><li class="dot"><span>Bir/);assert.match(h,/<li class="dot alt"><span>Alt/);assert.match(h,/<li class="ok">/);assert.match(h,/<b class="no">1<\/b><span>İlk/);assert.match(h,/class="bnote">Not: Dikkat &#60;b&#62;/);assert.match(h,/class="bex"><b>Örnek<\/b> I am here\./);
+ let li=0;for(const l of data.lessons){const html=course.format(l.text,esc,l.type==='pdf');assert.doesNotMatch(html,/[\ue000-\uf8ff]/,'ders '+l.id);assert.equal((html.match(/<ul/g)||[]).length,(html.match(/<\/ul>/g)||[]).length);li+=(html.match(/<li/g)||[]).length;
+  const words=s=>new Set(s.toLowerCase().match(/[a-zçğıöşü]{3,}/g)||[]),got=words(course.blocks(l.text,l.type==='pdf').map(b=>b.x).join('\n'));for(const w of words(course.clean(l.text)))assert.ok(got.has(w)||/^(örn|example)/.test(w),'ders '+l.id+' kelime '+w);}
+ assert.ok(li>4500,'madde '+li);
+});
 test('course routes render after loading, including individual lessons and practice',async()=>{
  const app={innerHTML:''},state=new Map(),store={get:(k,d)=>state.get(k)||d,set:(k,v)=>state.set(k,v)};
  const previous={window:global.window,location:global.location,fetch:global.fetch};
