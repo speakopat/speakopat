@@ -503,9 +503,17 @@ service cloud.firestore {
       allow update: if signedIn() && arcadeHost(resource.data) && (
         (resource.data.phase == 'lobby' && request.resource.data.phase == 'seeding'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase']))
-        || (resource.data.phase == 'seeding' && request.resource.data.phase == 'play'
+        || (resource.data.phase == 'seeding' && (request.resource.data.phase == 'play'
+            || request.resource.data.phase == 'running' && resource.data.mode in ['sprint','shots','clash'])
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase','state','players','openedAt'])
           && arcadeState(request.resource.data) && request.resource.data.openedAt == request.time)
+        || (resource.data.phase == 'running' && request.resource.data.phase == 'realtime-finish'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase','closedAt'])
+          && request.resource.data.closedAt == request.time)
+        || (resource.data.phase == 'realtime-finish' && request.resource.data.phase == 'end'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase','state','result','reviewedAt'])
+          && arcadeState(request.resource.data) && request.resource.data.result is map
+          && request.resource.data.reviewedAt == request.time)
         || (resource.data.phase == 'play' && request.resource.data.phase == 'grading'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase']))
         || (resource.data.phase == 'grading' && request.resource.data.phase in ['review','end']
@@ -526,6 +534,28 @@ service cloud.firestore {
           && request.resource.data.name == sp().name
           && request.resource.data.pilot is int && request.resource.data.pilot >= 0 && request.resource.data.pilot < 14
           && request.resource.data.deck in ['swift','guard','tact'];
+      }
+
+      match /signals/{id} {
+        allow get, list: if signedIn() && arcadeActive(arcadeRoom())
+          && (arcadeHost(arcadeRoom()) || request.auth.uid in arcadeRoom().players
+            || exists(/databases/$(database)/documents/verseArcadeRooms/$(pin)/members/$(request.auth.uid)));
+        allow create: if signedIn() && arcadeActive(arcadeRoom()) && arcadeRoom().phase == 'running'
+          && request.auth.uid in arcadeRoom().players
+          && request.resource.data.keys().hasOnly(['uid','slot','kind','value','question','submittedAt'])
+          && request.resource.data.uid == request.auth.uid && request.resource.data.slot is int
+          && request.resource.data.slot >= 0 && request.resource.data.slot < 360
+          && id == request.auth.uid + '_' + string(request.resource.data.slot)
+          && request.resource.data.value is int && request.resource.data.question is int
+          && ((request.resource.data.kind == 'lane' && request.resource.data.value in [0,1,2] && request.resource.data.question == -1)
+            || (request.resource.data.kind == 'answer' && request.resource.data.value in [0,1,2,3]
+              && request.resource.data.question >= 0 && request.resource.data.question <= 120)
+            || (request.resource.data.kind == 'shot' && arcadeRoom().mode == 'shots'
+              && request.resource.data.value in [0,1,2] && request.resource.data.question == -1)
+            || (request.resource.data.kind == 'attack' && arcadeRoom().mode == 'clash'
+              && request.resource.data.value in [0,1,2] && request.resource.data.question == -1))
+          && request.resource.data.submittedAt == request.time
+          && request.time < arcadeRoom().openedAt + duration.value(36, 's');
       }
       match /moves/{id} {
         allow get: if signedIn() && arcadeActive(arcadeRoom())
