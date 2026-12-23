@@ -22,7 +22,7 @@ test('Doğa Run bridge reports sign-in state and writes only to the race room',a
 });
 test('Doğa tab switches between the two games',()=>{
  const w={},doc={getElementById:()=>({dataset:{game:'doga-kafa'}})};vm.runInNewContext(read('doga-run.js'),{window:w,document:doc,location:{}});
- assert.match(w.SPKDOGA.view('doga-kafa'),/src="doga-kafa\/index\.html"/);assert.match(w.SPKDOGA.view('doga-run'),/src="doga-run\/index\.html"/);assert.doesNotMatch(w.SPKDOGA.view('doga-kafa'),/\.apk/);
+ assert.match(w.SPKDOGA.view('doga-kafa'),/src="doga-kafa\/index\.html"/);assert.match(w.SPKDOGA.view('doga-run'),/src="doga-run\/index\.html"/);assert.match(w.SPKDOGA.view('doga-kafa'),/\.apk/);
  assert.equal(w.SPKDOGA.open('doga-kafa'),true);assert.equal(w.SPKDOGA.open('doga-run'),false);
 });
 test('Leaderboard and head soccer bridges write only their own documents',async()=>{

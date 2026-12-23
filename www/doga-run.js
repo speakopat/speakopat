@@ -5,7 +5,7 @@
  const ctx=()=>window.DOGA_CTX?.()||{};
  const native=()=>!!window.Capacitor?.isNativePlatform?.();
  const GAMES={'doga-run':['Koşu','doga-run/index.html','Doğa 10.5 Run oyunu'],'doga-kafa':['Kafa Topu','doga-kafa/index.html','Doğa 10.5 Kafa Topu oyunu']};
- const view=(id='doga-run')=>'<div class="dogawrap"><div class="dogabar"><h1>Doğa 10.5</h1><nav class="dogaseg" aria-label="Oyun seç">'+Object.keys(GAMES).map(k=>'<a href="#'+k+'"'+(k===id?' aria-current="page"':'')+'>'+GAMES[k][0]+'</a>').join('')+'</nav><div class="dogabtns">'+(native()||id!=='doga-run'?'':'<a class="btn alt" id="dogaApk" href="doga-run/Doga-10.5-Run.apk" download="Doga-10.5-Run.apk" title="Android uygulamasını indir">APK indir</a>')+'<button type="button" class="btn alt" id="dogaFull">Tam ekran</button></div></div>'
+ const view=(id='doga-run')=>'<div class="dogawrap"><div class="dogabar"><h1>Doğa 10.5</h1><nav class="dogaseg" aria-label="Oyun seç">'+Object.keys(GAMES).map(k=>'<a href="#'+k+'"'+(k===id?' aria-current="page"':'')+'>'+GAMES[k][0]+'</a>').join('')+'</nav><div class="dogabtns">'+(native()?'':'<a class="btn alt" id="dogaApk" href="doga-run/Doga-10.5-Run.apk" download="Doga-10.5-Run.apk" title="Android uygulamasını indir">APK indir</a>')+'<button type="button" class="btn alt" id="dogaFull">Tam ekran</button></div></div>'
   +'<iframe id="dogaFrame" data-game="'+id+'" src="'+GAMES[id][1]+'" title="'+GAMES[id][2]+'" allow="fullscreen; autoplay; vibrate" allowfullscreen></iframe></div>';
  function mount(){
   const f=document.getElementById('dogaFrame'),b=document.getElementById('dogaFull');if(!f)return;
