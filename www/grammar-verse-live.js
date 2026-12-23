@@ -56,6 +56,7 @@
       stop();
       unsubscribe=fb.onSnapshot(room(),snapshot=>{
         if(!supported())return stop();
+        if(snapshot.metadata.hasPendingWrites)return;
         if(!snapshot.exists())return status('Oda bulunamadı.');
         game=snapshot.data();
         if(game.host===me.uid&&game.phase==="lobby"&&!stopRoster&&!screen){
@@ -230,7 +231,7 @@
       const state=game;
       if(ownChoice!==undefined||state.phase!=='q')return;
       await fb.setDoc(answer(state.round),{uid:me.uid,round:state.round,choice:index,submittedAt:fb.serverTimestamp()});
-      if(game.round===state.round&&supported()){ownChoice=index;render();}
+      if(game?.round===state.round&&supported()){ownChoice=index;render();}
     }
     async function act(operation){
       if(busy)return;
@@ -248,7 +249,8 @@
     root.onclick=event=>{
       const b=event.target.closest('[data-live]');
       if(!b)return; if(!game&&!["league","leave"].includes(b.dataset.live))return;
-      const actions={leave,league:schoolLeague,next:openNext,grade,end:()=>fb.updateDoc(room(),{phase:'end'}),pick:()=>pick(+b.dataset.choice)};
+      if(b.dataset.live==='leave'){leave();return;}
+      const actions={league:schoolLeague,next:openNext,grade,end:()=>fb.updateDoc(room(),{phase:'end'}),pick:()=>pick(+b.dataset.choice)};
       if(actions[b.dataset.live])act(actions[b.dataset.live]);
     };
     async function boot(){
