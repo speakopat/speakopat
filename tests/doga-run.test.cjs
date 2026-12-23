@@ -28,6 +28,6 @@ test('Doğa tab switches between the two games',()=>{
 test('Leaderboard and head soccer bridges write only their own documents',async()=>{
  const calls=[],fb={db:{},doc:(db,...p)=>p.join('/'),getDoc:async()=>({exists:()=>false}),setDoc:async(r,d)=>calls.push([r,d]),updateDoc:async(r,d)=>calls.push([r,d]),deleteDoc:async r=>calls.push([r]),serverTimestamp:()=>'now'};
  const w={DOGA_CTX:()=>({fb,me:{uid:'u1'},authReady:true})};vm.runInNewContext(read('doga-run.js'),{window:w,document:{},location:{},Object,Error});
- const b=w.DOGA_NET.board();assert.equal(await b.mine(),null);await b.save({name:'Ada',char:0,best:5});await b.win('u2_u1',9);const s=w.DOGA_NET.signal();await s.create('123456',{hostName:'Ada',offer:'x'});await s.answer('654321',{guestName:'Ada',answer:'y'});await s.remove('123456');
- assert.deepEqual(calls.map(c=>c[0]),['raceScores/u1','raceDuels/u2_u1','kafaRooms/123456','kafaRooms/654321','kafaRooms/123456']);assert.equal(calls[2][1].host,'u1');assert.equal(calls[3][1].guest,'u1');
+ const b=w.DOGA_NET.board();assert.equal(await b.mine(),null);await b.save({name:'Ada',char:0,best:5});await b.win('u2_u1',9);const s=w.DOGA_NET.signal();await s.create('123456',{hostName:'Ada',offer:'x'});await s.answer('654321',{guestName:'Ada',answer:'y'});await s.remove('123456');await s.peers.join('123456',{name:'Can',offer:'z'});await s.peers.answer('123456','u2','k');await s.peers.drop('123456','u2');
+ assert.deepEqual(calls.map(c=>c[0]),['raceScores/u1','raceDuels/u2_u1','kafaRooms/123456','kafaRooms/654321','kafaRooms/123456','kafaRooms/123456/peers/u1','kafaRooms/123456/peers/u2','kafaRooms/123456/peers/u2']);assert.equal(calls[2][1].host,'u1');assert.equal(calls[3][1].guest,'u1');
 });

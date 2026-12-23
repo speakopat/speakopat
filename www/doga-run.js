@@ -47,14 +47,22 @@
  // Kafa Topu: iki cihaz birbirini buradan bulur, maç doğrudan aralarında oynanır.
  function signal(){
   const {fb:f,me}=ctx();if(!f||!me)throw Error('Önce giriş yap.');
-  const own=x=>JSON.parse(JSON.stringify(x)),room=p=>f.doc(f.db,'kafaRooms',p),taken=()=>Object.assign(Error('taken'),{code:'taken'});
+  const own=x=>JSON.parse(JSON.stringify(x)),room=p=>f.doc(f.db,'kafaRooms',p),peer=(p,u)=>f.doc(f.db,'kafaRooms',p,'peers',u),taken=()=>Object.assign(Error('taken'),{code:'taken'});
   return {
    uid:me.uid,
    async create(p,r){let s;try{s=await f.getDoc(room(p));}catch(e){throw e.code==='permission-denied'?taken():e;}if(s.exists())throw taken();await f.setDoc(room(p),{...own(r),host:me.uid,createdAt:f.serverTimestamp()});},
    async get(p){try{const s=await f.getDoc(room(p));return s.exists()?s.data():null;}catch(e){if(e.code==='permission-denied')return null;throw e;}},
    answer:(p,r)=>f.updateDoc(room(p),{...own(r),guest:me.uid}),
    watch:(p,cb)=>f.onSnapshot(room(p),s=>cb(s.exists()?s.data():null),()=>{}),
-   remove:p=>f.deleteDoc(room(p))
+   remove:p=>f.deleteDoc(room(p)),
+   // takım maçı: her misafirin ayrı el sıkışma belgesi
+   peers:{
+    join:(p,d)=>f.setDoc(peer(p,me.uid),own(d)),
+    answer:(p,u,answer)=>f.updateDoc(peer(p,u),{answer}),
+    drop:(p,u)=>f.deleteDoc(peer(p,u)),
+    mine:(p,cb)=>f.onSnapshot(peer(p,me.uid),s=>cb(s.exists()?s.data():null),()=>{}),
+    watch:(p,cb)=>f.onSnapshot(f.collection(f.db,'kafaRooms',p,'peers'),s=>cb(s.docs.map(d=>({uid:d.id,...d.data()}))),()=>{})
+   }
   };
  }
  window.DOGA_NET={

@@ -57,7 +57,7 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
    const body=await res.text();assert.equal(res.ok,expect,'commit '+who+' '+res.status+' '+body);
   }
   // Doğa 10.5 Run canlı yarış odaları
-  const rm={host:'racer1',seed:7,limit:120,phase:'lobby',t:0,board:[]},pl={name:'Ali',char:0,score:0,d:0,lane:0,over:false};
+  const rm={host:'racer1',seed:7,limit:120,phase:'lobby',t:0,board:[]},pl={name:'Ali',char:3,score:0,d:0,lane:0,over:false};
   await commit('racer1',[['raceRooms/654321',{...rm,createdAt:true}]]);
   await commit('racer2',[['raceRooms/654322',{...rm,createdAt:true}]],false);
   await commit('racer1',[['raceRooms/12',{...rm,createdAt:true}]],false);
@@ -87,6 +87,12 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
   await ok('GET','kafaRooms/111222',null,'k2');await no('GET','kafaRooms/111222',null,null);await no('GET','kafaRooms',null,'k2');
   await no('PATCH','kafaRooms/111222'+am,{...an,guest:'k1'},'k1');await no('PATCH','kafaRooms/111222'+am,{...an,guest:'k3'},'k2');await no('PATCH','kafaRooms/111222'+mask('offer'),{offer:'x'},'k2');
   await ok('PATCH','kafaRooms/111222'+am,an,'k2');await no('PATCH','kafaRooms/111222'+am,{...an,guest:'k3'},'k3');await no('DELETE','kafaRooms/111222',null,'k3');await ok('DELETE','kafaRooms/111222',null,'k1');
+  // Takım odası
+  await commit('k1',[['kafaRooms/333444',{...kr,offer:'team'}]]);const pr={name:'Can',offer:'sdp'},pp='kafaRooms/333444/peers/';
+  await no('PATCH','kafaRooms/333444'+am,an,'k2');await ok('PATCH',pp+'k2',pr,'k2');await no('PATCH',pp+'k3',pr,'k2');await no('PATCH',pp+'k1',pr,'k1');await no('PATCH',pp+'k3',{...pr,answer:'x'},'k3');await no('PATCH',pp+'k3',{...pr,name:'x'.repeat(17)},'k3');
+  await ok('GET','kafaRooms/333444/peers',null,'k1');await no('GET','kafaRooms/333444/peers',null,'k2');await no('GET',pp+'k2',null,'k3');await ok('GET',pp+'k2',null,'k2');
+  await no('PATCH',pp+'k2'+mask('answer'),{answer:'x'},'k2');await no('PATCH',pp+'k2'+mask('offer'),{offer:'x'},'k1');await ok('PATCH',pp+'k2'+mask('answer'),{answer:'x'},'k1');await no('DELETE',pp+'k2',null,'k3');await ok('DELETE',pp+'k2',null,'k2');
+  await no('PATCH','kafaRooms/999888/peers/k2',pr,'k2');await ok('DELETE','kafaRooms/333444',null,'k1');
   await no('DELETE','raceRooms/654321',null,'racer2');await ok('DELETE','raceRooms/654321/players/racer2',null,'racer1');await ok('DELETE','raceRooms/654321',null,'racer1');
 
   const t={name:'Teacher',role:'teacher',schoolId:'t1',teacherId:'t1',classId:'',childUid:'',approved:true,points:0};
