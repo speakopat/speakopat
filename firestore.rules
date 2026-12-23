@@ -30,6 +30,18 @@ service cloud.firestore {
       allow delete: if isTeacher();
     }
 
+    // Legacy class codes can be looked up individually after sign-in.
+    match /classJoinCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if isTeacher() && code.matches('[A-Z0-9]{6,8}')
+        && request.resource.data.keys().hasOnly(['classId'])
+        && getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.code == code;
+      allow update: if isTeacher() && request.resource.data.classId == resource.data.classId
+        && getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.code == code;
+      allow delete: if isTeacher();
+    }
+
     // Directory contains class names only. Join codes stay in the protected class documents.
     match /classDirectory/{cls} { allow read: if true; allow write: if isTeacher(); }
     match /classBoards/{cls} { allow read, write: if isTeacher(); }

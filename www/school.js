@@ -1,8 +1,10 @@
+import {normalizeInvite,inviteError,inviteLink} from './school-invite.js';
 import {videoId,transcribe} from './school-transcript.js';
 import {QUESTIONS,ROUNDS,chooseQuestions,standings,classStandings,displayOrder} from './school-battle.js';
 
 export function createSchool(getContext) {
- let nativePlugin=null, enrolling=false, changingClass=false, mode='login', tab='hub', activeCode='', timer=0, notice='', nearbyHandle=null, nearbyFound=new Map();
+ const params=new URLSearchParams(location.search);let sharedInvite=normalizeInvite(params.get('invite')||''), sharedRole=['student','teacher','parent'].includes(params.get('role'))?params.get('role'):'student', lastInvite=null, useCurrent=false;
+ let nativePlugin=null, enrolling=!!sharedInvite, changingClass=false, mode=sharedInvite?sharedRole:'login', tab='hub', activeCode='', timer=0, notice='', nearbyHandle=null, nearbyFound=new Map();
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const code=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
  const root=()=>document.getElementById('school-root');
@@ -25,9 +27,9 @@ export function createSchool(getContext) {
   const modes=[['login','Giriş'],['user','Normal kullanıcı kaydı'],['teacher','Öğretmen kaydı'],['student','Öğrenci kaydı'],['parent','Ebeveyn kaydı']];
   return '<h1>Hesap ve School Tournament</h1><p>Normal hesap açabilir, öğrenci veya ebeveyn olarak davet koduyla katılabilirsin.</p><div class="row">'+modes.filter(([k])=>changingClass?k==='student':!enrolling||!['login','user'].includes(k)).map(([k,l])=>button('mode',l,'data-value="'+k+'" '+(mode===k?'aria-current="true"':''))).join('')+'</div><form class="qcard" style="max-width:560px;margin-top:16px">'+
    (mode==='login'?'':field('name','Görünen ad','text','required maxlength="24" placeholder="Adın" autocomplete="nickname" value="'+esc(ctx().me?.displayName||'')+'"'))+
-   (mode==='teacher'?field('school','Yeni okul adı','text','maxlength="60" placeholder="Okul açacaksan yaz"')+field('invite','Mevcut okula öğretmen davet kodu','text','maxlength="12" placeholder="Yeni okul açıyorsan boş bırak"'):mode==='student'||mode==='parent'?field('invite','Öğretmeninden aldığın davet kodu','text','required maxlength="12" autocomplete="off"'):'')+
-   (enrolling?'':field('email','E-posta','email','required autocomplete="email"')+field('password','Parola','password','required minlength="8" autocomplete="'+(mode==='login'?'current-password':'new-password')+'"'))+
-   '<div style="margin-top:12px"><button class="btn">'+(mode==='login'?'Giriş yap':'Hesap oluştur')+'</button></div></form>'+(enrolling?button('cancel-enroll','Vazgeç'):'');
+   (mode==='teacher'?field('school','Yeni okul adı','text','maxlength="60" placeholder="Okul açacaksan yaz"')+field('invite','Mevcut okula öğretmen davet kodu','text','maxlength="12" placeholder="Yeni okul açıyorsan boş bırak"'):mode==='student'||mode==='parent'?field('invite','Öğretmeninden aldığın davet kodu','text','required maxlength="32" autocomplete="off" value="'+esc(sharedInvite)+'"'):'')+
+   (ctx().me&&useCurrent?'<p class="muted">Mevcut oturum: '+esc(ctx().me.email||'')+'. Bu hesabı bağlıyorsun.</p>'+button('new-account','Yeni hesap aç'):field('email','E-posta','email','required autocomplete="email"')+field('password','Parola','password','required minlength="8" autocomplete="'+(mode==='login'?'current-password':'new-password')+'"')+(ctx().me?'<p>'+button('use-current','Mevcut hesabı bağla')+'</p>':''))+
+   (mode==='student'?'<p class="muted">6–8 haneli eski sınıf kodları ve 12 haneli School Tournament kodları desteklenir. Yeni hesap için e-posta ve parola gerekir.</p>':'')+'<div style="margin-top:12px"><button class="btn">'+(mode==='login'?'Giriş yap':ctx().me&&useCurrent?'Hesabı bağla':'Hesap oluştur')+'</button></div></form>'+(enrolling?button('cancel-enroll','Vazgeç'):'');
  }
  async function draw(){
   const el=root();if(!el)return;const {fb:f,me:u}=ctx();if(!f){el.innerHTML='<p>Firebase bağlantısı gerekli.</p>';return;}
@@ -78,7 +80,7 @@ export function createSchool(getContext) {
       (activeCode?'<div class="qcard" id="school-game"></div>':'');
     }
    }else{tab='hub';return draw();}
-   el.innerHTML='<h1>School Tournament</h1><p><b>'+esc(school.name||'Okul')+'</b> · '+esc(myClass?.name|| (p.role==='teacher'?'Öğretmen':p.role==='parent'?'Ebeveyn':''))+' · '+esc(p.name)+'</p><div class="row">'+tabs.map(([k,l])=>button('tab',l,'data-value="'+k+'" '+(tab===k?'aria-current="true"':''))).join('')+(p.role==='student'?button('change-class','Başka sınıf kodu gir'):'')+button('logout','Çıkış')+(p.role!=='parent'?'<a class="btn" href="#slive">Live Game · PIN</a>':'')+'</div><p data-school-msg role="status">'+esc(notice)+'</p>'+body;
+   el.innerHTML='<h1>School Tournament</h1><p><b>'+esc(school.name||'Okul')+'</b> · '+esc(myClass?.name|| (p.role==='teacher'?'Öğretmen':p.role==='parent'?'Ebeveyn':''))+' · '+esc(p.name)+'</p><div class="row">'+tabs.map(([k,l])=>button('tab',l,'data-value="'+k+'" '+(tab===k?'aria-current="true"':''))).join('')+(p.role==='student'?button('change-class','Başka sınıf kodu gir'):'')+button('logout','Çıkış')+(p.role!=='parent'?'<a class="btn" href="#slive">Live Game · PIN</a>':'')+'</div><p data-school-msg role="status">'+esc(notice)+'</p>'+invitePanel(p)+body;
    if(tab==='battle'&&activeCode&&p.role==='student')await drawGame(f,u,p,el);
   }catch(e){if(root()===el){el.innerHTML='<h1>School Tournament</h1><p role="alert">'+(e.code==='permission-denied'?'Firestore erişim izni reddedildi. Okul kurallarının Firebase’de yayımlandığını kontrol edin.':'Okul verileri açılamadı. Bağlantını kontrol edip yeniden dene.')+'</p>'+button('refresh','Yeniden dene')+button('logout','Çıkış');msg(e.code||e.message);}}
  }
@@ -97,11 +99,15 @@ export function createSchool(getContext) {
   }
   clearTimeout(timer);timer=setTimeout(()=>{if(root()===el&&tab==='battle'&&activeCode)drawGame(f,u,p,el).catch(()=>{});},3000);
  }
+ function invitePanel(p){
+  if(!lastInvite||p.role!=='teacher')return '';
+  return '<div class="qcard"><h2>Son davet kodu</h2><p><b style="font-size:24px;user-select:all">'+esc(lastInvite.token)+'</b></p><div class="row">'+button('copy-code','Kodu kopyala')+button('copy-link','Kayıt bağlantısını kopyala')+'</div></div>';
+ }
  async function invite(f,p,u,type,id=''){
   const token=code();let classId=type==='class'?id:'',childUid=type==='parent'?id:'';
   if(type==='parent'){const s=await f.getDoc(ref(f,'schoolProfiles',id));classId=s.data().classId;}
   await f.setDoc(ref(f,'schoolInvites',token),{type,schoolId:p.schoolId,teacherId:u.uid,classId,childUid,claimedBy:''});
-  msg('Davet kodu: '+token+' · '+(type==='teacher'?'Öğretmen':type==='parent'?'Ebeveyn':'Öğrenci')+' ile paylaşın.');
+  lastInvite={token,type};notice='Davet kodu oluşturuldu.';await draw();
  }
  async function onSubmit(e){
   const form=e.target.closest('form');if(!form)return;e.preventDefault();
@@ -118,29 +124,59 @@ export function createSchool(getContext) {
    }
    if(form.dataset.schoolForm==='join'){await joinBattle(f,u,String(v.code).trim().toUpperCase());return;}
    if(mode==='login'){await f.signInWithEmailAndPassword(f.auth,v.email,v.password);notice='';await draw();return;}
-   let user=u;
-   if(!user){const cred=await f.createUserWithEmailAndPassword(f.auth,v.email,v.password);user=cred.user;}
+   const selectedMode=mode, token=normalizeInvite(v.invite||'');
+   if(selectedMode==='student'||selectedMode==='parent'||(selectedMode==='teacher'&&token)){
+    const problem=selectedMode==='student'&&/^[A-Z0-9]{6,8}$/.test(token)?'':inviteError(token);
+    if(problem)throw Error(problem);
+   }
+   if(selectedMode==='teacher'&&!token&&!String(v.school||'').trim())throw Error('Okul adı veya öğretmen davet kodu gerekli.');
+   let user=useCurrent?u:null;
+   if(!user){
+    if(!v.email||!v.password)throw Error('E-posta ve parola gerekli.');
+    try{const cred=await f.createUserWithEmailAndPassword(f.auth,v.email,v.password);user=cred.user;}
+    catch(e){
+     if(e.code!=='auth/email-already-in-use')throw e;
+     const cred=await f.signInWithEmailAndPassword(f.auth,v.email,v.password);user=cred.user;
+     if(await getProfile(f,user))throw Error('Bu hesabın okul profili zaten var. Hesabına giriş yapıldı.');
+    }
+   }
+   if(!changingClass&&selectedMode!=='user'){
+    const [schoolExisting,legacyExisting]=await Promise.all([getProfile(f,user),f.getDoc(ref(f,'users',user.uid))]);
+    if(legacyExisting.exists())throw Error('Bu hesabın zaten bir sınıfa bağlı. Sınıf ekranını aç.');
+    if(schoolExisting)throw Error('Bu hesabın okul profili zaten var. School Tournament ekranını aç.');
+   }
    const previous=changingClass?await getProfile(f,user):null;
    const name=String(previous?.name||v.name||user.displayName||'').trim().slice(0,24);if(!name)throw Error('Görünen ad gerekli.');
-   if(mode==='user'){
+   if(selectedMode==='user'){
     await f.updateProfile(user,{displayName:name});mode='login';enrolling=false;notice='Hesabın oluşturuldu.';await draw();return;
    }
-   if(!user.displayName)await f.updateProfile(user,{displayName:name});
-   let p={name,role:mode,schoolId:'',teacherId:'',classId:'',childUid:'',approved:true,points:0};
-   const token=String(v.invite||'').trim().toUpperCase();
-   const batch=f.writeBatch(f.db);
-   if(mode==='teacher'&&!token){
-    const school=String(v.school||'').trim();if(!school)throw Error('Okul adı veya öğretmen davet kodu gerekli.');
-    p.schoolId=user.uid;p.teacherId=user.uid;batch.set(ref(f,'schools',user.uid),{name:school,ownerId:user.uid});
-   }else{
-    const s=await f.getDoc(ref(f,'schoolInvites',token));if(!s.exists())throw Error('Davet kodu bulunamadı.');
-    const i=s.data(), expected=mode==='student'?'class':mode;
-    if(i.type!==expected)throw Error('Bu kod seçilen hesap türüne ait değil.');
-    batch.set(ref(f,'schoolEnrollments',user.uid),{code:token}); if(mode==='teacher'||mode==='parent')batch.update(ref(f,'schoolInvites',token),{claimedBy:user.uid}); p.schoolId=i.schoolId;p.teacherId=mode==='teacher'?user.uid:i.teacherId;p.classId=i.classId;p.childUid=i.childUid;p.approved=mode!=='student';
+   if(selectedMode==='student'&&/^[A-Z0-9]{6,8}$/.test(token)){
+    const idx=await f.getDocFromServer(ref(f,'classJoinCodes',token));
+    if(!idx.exists())throw Error('Eski sınıf kodu bulunamadı. Öğretmenin sınıf kodunu yenileyip tekrar paylaşmalı.');
+    const cls=idx.data().classId;
+    await f.setDoc(ref(f,'users',user.uid),{name,username:String(user.email||name).split('@')[0].slice(0,24),cls,joinCode:token,role:'student',approved:false,muted:false,xpTotal:0,weekXP:0,weekId:'',streak:0,todayXP:0,createdAt:f.serverTimestamp(),updatedAt:f.serverTimestamp()});
+    if(!user.displayName)await f.updateProfile(user,{displayName:name}).catch(()=>{});
+    enrolling=false;location.hash='class';location.reload();return;
    }
-   if(previous){if(previous.role!=='student'||mode!=='student')throw Error('Bu hesap sınıf değiştiremez.');p.points=previous.schoolId===p.schoolId?previous.points:0;}
-   batch.set(ref(f,'schoolProfiles',user.uid),p);await batch.commit();enrolling=false;changingClass=false;notice=mode==='student'?'Sınıf başvurusu gönderildi. Öğretmen onayını bekle.':'Hesap bağlandı.';mode='login';tab='hub';await draw();
-  }catch(err){msg(err.message||err.code);}finally{if(submit)submit.disabled=false;}
+   let p={name,role:selectedMode,schoolId:'',teacherId:'',classId:'',childUid:'',approved:true,points:0};
+   const batch=f.writeBatch(f.db);
+   if(selectedMode==='teacher'&&!token){
+    p.schoolId=user.uid;p.teacherId=user.uid;batch.set(ref(f,'schools',user.uid),{name:String(v.school).trim(),ownerId:user.uid});
+   }else{
+    const s=await f.getDocFromServer(ref(f,'schoolInvites',token));if(!s.exists())throw Error('Davet kodu bulunamadı. Öğretmeninden yeni kod veya kayıt bağlantısı iste.');
+    const i=s.data(), expected=selectedMode==='student'?'class':selectedMode;
+    if(i.type!==expected)throw Error('Bu kod seçilen hesap türüne ait değil.');
+    if(i.claimedBy&&i.claimedBy!==user.uid)throw Error('Bu davet kodu daha önce kullanılmış.');
+    batch.set(ref(f,'schoolEnrollments',user.uid),{code:token});if(selectedMode==='teacher'||selectedMode==='parent')batch.update(ref(f,'schoolInvites',token),{claimedBy:user.uid});p.schoolId=i.schoolId;p.teacherId=selectedMode==='teacher'?user.uid:i.teacherId;p.classId=i.classId;p.childUid=i.childUid;p.approved=selectedMode!=='student';
+   }
+   if(previous){if(previous.role!=='student'||selectedMode!=='student')throw Error('Bu hesap sınıf değiştiremez.');p.points=previous.schoolId===p.schoolId?previous.points:0;}
+   batch.set(ref(f,'schoolProfiles',user.uid),p);await batch.commit();
+   if(!user.displayName)await f.updateProfile(user,{displayName:name}).catch(()=>{});
+   enrolling=false;changingClass=false;sharedInvite='';notice=selectedMode==='student'?'Sınıf başvurusu gönderildi. Öğretmen onayını bekle.':'Hesap bağlandı.';mode='login';tab='hub';await draw();
+  }catch(err){
+   const messages={'auth/admin-restricted-operation':'Firebase hesap açmayı reddetti. Mevcut hesabın varsa giriş yap; yeni hesap için öğretmenine bildir.','auth/wrong-password':'E-posta veya parola yanlış.','auth/invalid-credential':'E-posta veya parola yanlış.','permission-denied':'Sınıf kaydına izin verilmedi. Kodunu öğretmeninle kontrol et.','unavailable':'Bağlantı kurulamadı. Yeniden dene.'};
+   notice=messages[err.code]||err.message||err.code;await draw();msg(notice);
+  }finally{if(submit)submit.disabled=false;}
  }
  async function joinBattle(f,u,codeValue){
   if(!/^[A-F0-9]{12}$/.test(codeValue))throw Error('12 haneli düello kodunu girin.');
@@ -151,13 +187,18 @@ export function createSchool(getContext) {
  async function onClick(e){
   const b=e.target.closest('[data-school-act]');if(!b)return;
   const {fb:f,me:u}=ctx();if(!f)return;const a=b.dataset.schoolAct;
-  if(a==='mode'){mode=b.dataset.value;notice='';draw();return;}
-  if(a==='enroll'||a.startsWith('enroll-')){enrolling=true;changingClass=false;mode=a==='enroll'?'teacher':a.slice(7);notice='';draw();return;}
-  if(a==='change-class'){enrolling=true;changingClass=true;mode='student';notice='';draw();return;}
+  if(a==='new-account'||a==='use-current'){useCurrent=a==='use-current';notice='';await draw();return;}
+  if(a==='copy-code'||a==='copy-link'){
+   if(!lastInvite)return;const value=a==='copy-code'?lastInvite.token:inviteLink(location.href,lastInvite.token,lastInvite.type==='class'?'student':lastInvite.type);
+   try{await navigator.clipboard.writeText(value);msg('Kopyalandı.');}catch{msg('Kopyalanacak metin: '+value);}return;
+  }
+  if(a==='mode'){mode=b.dataset.value;useCurrent=false;enrolling=!['login','user'].includes(mode);notice='';draw();return;}
+  if(a==='enroll'||a.startsWith('enroll-')){enrolling=true;changingClass=false;useCurrent=true;mode=a==='enroll'?'teacher':a.slice(7);notice='';draw();return;}
+  if(a==='change-class'){enrolling=true;changingClass=true;useCurrent=true;mode='student';notice='';draw();return;}
   if(a==='tab'){stopNearby();tab=b.dataset.value;notice='';clearTimeout(timer);draw();return;}
   if(a==='refresh'){draw();return;}
   if(a==='cancel-enroll'){enrolling=false;changingClass=false;mode='login';notice='';draw();return;}
-  if(a==='logout'){stopNearby();clearTimeout(timer);activeCode='';tab='hub';mode='login';enrolling=false;changingClass=false;notice='';await f.signOut(f.auth);draw();return;}
+  if(a==='logout'){stopNearby();clearTimeout(timer);activeCode='';lastInvite=null;tab='hub';mode='login';enrolling=false;changingClass=false;useCurrent=false;notice='';await f.signOut(f.auth);draw();return;}
   b.disabled=true;
   try{
    const p=await getProfile(f,u);

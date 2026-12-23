@@ -193,7 +193,7 @@ function schoolClassApi() {
       if (CLS.some(c => c.name.toLocaleLowerCase('tr') === name.toLocaleLowerCase('tr'))) throw Error('Bu sınıf zaten var.');
       const id = 'C' + hex(6), code = hex(4), batch = fb.writeBatch(fb.db);
       batch.set(fb.doc(fb.db,'classes',id), {name,code,weeklyGoal:3000,chatOpen:true});
-      batch.set(fb.doc(fb.db,'classDirectory',id), {name}); await batch.commit();
+      batch.set(fb.doc(fb.db,'classDirectory',id), {name}); batch.set(fb.doc(fb.db,'classJoinCodes',code),{classId:id}); await batch.commit();
       CLS.push({id,name}); CLASSES.push(name); return {id,code};
     },
     async roster(id) { guard(); const q = await fb.getDocs(fb.query(fb.collection(fb.db,'users'),fb.where('cls','==',id)));
@@ -645,11 +645,23 @@ function bindTeacher() {
      <div class="row" style="margin-top:8px"><label>Weekly class goal <input class="namein" id="cgoalin" type="number" min="100" step="100" value="${d.weeklyGoal || 3000}" style="width:8em"></label><button class="btn sm" data-cset="goal">Save</button></div>
      <div class="row" style="margin-top:8px"><span>Chat is <b>${d.chatOpen === false ? 'closed' : 'open'}</b></span><button class="btn sm alt" data-cset="chat">${d.chatOpen === false ? 'Open chat' : 'Close chat'}</button></div>`
       : `<p>Bu sınıf henüz kurulmadı.</p><button class="btn" data-cset="create">Set up ${clsName(c)}</button>` }));
-  el('tset').onclick = async e => { const b = e.target.closest('[data-cset]'); if (!b) return; const k = b.dataset.cset; const code = () => Math.random().toString(36).slice(2, 8).toUpperCase();
-    if (k === 'create') await fb.setDoc(cref, { name: clsName(c), code: code(), weeklyGoal: 3000, chatOpen: true });
-    if (k === 'newcode') await fb.updateDoc(cref, { code: code() });
-    if (k === 'goal') await fb.updateDoc(cref, { weeklyGoal: Math.max(100, +el('cgoalin').value || 3000) });
-    if (k === 'chat') { const s = await fb.getDoc(cref); await fb.updateDoc(cref, { chatOpen: s.data().chatOpen === false }) } };
+  el('tset').onclick = async e => {
+    const b=e.target.closest('[data-cset]');if(!b)return;const k=b.dataset.cset;
+    try{
+      if(k==='create'||k==='newcode'){
+        const old=await fb.getDoc(cref),prev=old.data()?.code;
+        const code=[...crypto.getRandomValues(new Uint8Array(4))].map(n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
+        const batch=fb.writeBatch(fb.db);
+        if(k==='create')batch.set(cref,{name:clsName(c),code,weeklyGoal:3000,chatOpen:true});
+        else batch.update(cref,{code});
+        batch.set(fb.doc(fb.db,'classJoinCodes',code),{classId:c});
+        if(prev&&prev!==code)batch.delete(fb.doc(fb.db,'classJoinCodes',prev));
+        await batch.commit();
+      }
+      if(k==='goal')await fb.updateDoc(cref,{weeklyGoal:Math.max(100,+el('cgoalin').value||3000)});
+      if(k==='chat'){const s=await fb.getDoc(cref);await fb.updateDoc(cref,{chatOpen:s.data().chatOpen===false});}
+    }catch(err){notify('Sınıf ayarı kaydedilemedi. Yeniden dene.');}
+  };
   unsub.push(fb.onSnapshot(fb.query(fb.collection(fb.db, 'users'), fb.where('cls', '==', c)), snap => {
     const all = snap.docs.map(d => ({ id: d.id, ...d.data() })), pend = all.filter(u => !u.approved), ok = all.filter(u => u.approved).sort((a, b) => (b.weekXP || 0) - (a.weekXP || 0));
     const p = el('tpend'), s = el('tstud'); if (!p) return; p.classList.remove('muted'); s.classList.remove('muted');
