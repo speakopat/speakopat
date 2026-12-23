@@ -1,0 +1,55 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..','www');
+const out=path.join(root,'grammar-verse-3d');
+const modes={
+  sprint:{title:'Syntax Sprint',source:'doga-run',effect:'if(Rt!=="run"||!se||se.over)return false;se.verseBoost=5;if(result.streak%3===0&&se.pow.rocket<=0){se.pow.rocket=3;se.launch()}return true;'},
+  shots:{title:'Word Cup',source:'doga-kafa',effect:'const player=Ne?.p[wt>=0?wt:0];if(!player||Ne.phase!=="play")return false;player.pow=Math.min(600,player.pow+(result.speaking?330:210));return true;'},
+  clash:{title:'Combo Clash',source:'doga-fighter',effect:'const player=ue.S?.p[ue.side>=0?ue.side:0];if(!player||player.hp<=0)return false;player.en=Math.min(100,player.en+(result.streak%3===0?48:25));return true;'},
+  relay:{title:'Signal Relay',source:'doga-stars',effect:'const players=G.S?.p;const own=players?.[G.side>=0?G.side:0];if(!own||own.dead)return false;for(const p of players)if(p.tm===own.tm&&!p.dead){p.am=Math.min(3,p.am+.7);p.sc=Math.min(1000,p.sc+190)}return true;'},
+  story:{title:'Story Quest',source:'doga-rpg',effect:'if(!wn||!Array.isArray(wn.it))return false;const index=result.route==="west"?0:1;wn.it[index]=Math.min(9,(wn.it[index]||0)+1);return true;'},
+  reddertude:{title:'Reddertude',source:'doga-rpg',effect:'if(!wn||!Array.isArray(wn.it))return false;const index=result.route==="west"?1:2;wn.it[index]=Math.min(9,(wn.it[index]||0)+1);return true;'},
+  decks:{title:'Deck Tactics',source:'doga-kart'}
+};
+function replace(source,needle,replacement,label){
+  const index=source.indexOf(needle);
+  assert.notEqual(index,-1,label+' anchor is missing');
+  assert.equal(source.indexOf(needle,index+needle.length),-1,label+' anchor is ambiguous');
+  return source.slice(0,index)+replacement+source.slice(index+needle.length);
+}
+function game(mode,source){
+  const manifest=modes[mode];
+  source=replace(source,'<script type="module">','<script src="lesson-data.js"></script><script src="lesson.js"></script><script src="bridge.js"></script><script type="module">\nconst localStorage=window.V3.local,sessionStorage=window.V3.session;\n','main module');
+  source=source.replace(/window\.parent\.DOGA_NET/g,'window.VERSE_3D_NET');
+  source=source.replaceAll('window.localStorage','window.V3.local').replaceAll('window.sessionStorage','window.V3.session');
+  if(mode==='sprint')source=replace(source,'a=this.speed*e;this.d+=a','a=this.speed*e*(this.verseBoost>0?(this.lane===1?1.5:1.28):1);this.verseBoost=Math.max(0,(this.verseBoost||0)-e);this.d+=a','speed modifier');
+  if(['story','reddertude'].includes(mode)){
+    // A chosen local route can also be queued before the player begins their campaign.
+    source=replace(source,'function Nd(n){$e?.on||Pe.wide()', 'function Nd(n){if(!$e?.on&&window.V3.routePending){const next=window.V3.routePending==="west"?1:2;window.V3.routePending=null;if(Rn[next])n=next}$e?.on||Pe.wide()', 'story route location');
+    // The native action, explanation, accuracy, and critical-hit logic stays in the RPG.
+    source=replace(source,'let t=Jy[e]=ar.next(),i=$e?$e.lim','let t=Jy[e]=window.V3.nativeQuestion(ar.next()),i=$e?$e.lim','RPG question');
+  }
+  if(mode==='decks'){
+    source=replace(source,'i=t.next(),a=Oe.lim','i=window.V3.nativeQuestion(t.next()),a=Oe.lim','native card question');
+  }
+  if(mode==='reddertude'){
+    source=replace(source,'Me.ids=Me.ids.filter(n=>Bi.has(n));wn=Me;', 'Me.ids=Me.ids.filter(n=>Bi.has(n));if(!Pe.store.get("verseRedderSetup",false)){const hero=sn.findIndex(character=>character.id==="redder");if(hero>=0)Me.team=[hero,...Me.team.filter(id=>id!==hero)].slice(0,3);Pe.store.set("verseRedderSetup",true)}wn=Me;', 'Reddertude solo leader');
+    source=replace(source,'let t=e.pl.slice(0,3).map(i=>i.c);','if(!e.on&&e.pl.length)e.pl[0]={...e.pl[0],c:sn.findIndex(character=>character.id==="redder")};let t=e.pl.slice(0,3).map(i=>i.c);','Reddertude party lead');
+  }
+  const scriptEnd=source.lastIndexOf('</script>');
+  assert.ok(scriptEnd>0,'game module ending');
+  if(['story','reddertude'].includes(mode))source=replace(source,'window.V3.nativeQuestion(ar.next())','window.V3.nativeQuestion(ar.next())','story question assertion');
+  const routeHook=['story','reddertude'].includes(mode)?'window.V3.chooseRoute=(route)=>{if(!$e?.on&&typeof at!=="undefined"&&at&&!at.busy&&Ie("fld")&&!Ie("fld").hidden){const target=route==="west"?1:2;if(Rn[target]&&at.r!==target){Nd(target);return true}}return false};':'';
+  const supplement=manifest.effect?'\nwindow.V3.reward=(result)=>{'+manifest.effect+'};\n':'';
+  source=source.slice(0,scriptEnd)+supplement+routeHook+(mode==='relay'?'window.V3.team=()=>G.S?.p[G.side>=0?G.side:0]?.tm||0;':'')+source.slice(scriptEnd);
+  source=source.replace(/<title>[^<]*<\/title>/,'<title>'+manifest.title+' · Grammar Verse</title>');
+  return replace(source,'<head>','<head><link rel="stylesheet" href="lesson.css"><script>window.V3_MODE='+JSON.stringify(mode)+';</script>','head');
+}
+fs.mkdirSync(out,{recursive:true});
+for(const [mode,meta] of Object.entries(modes)){
+  const file=path.join(root,meta.source,'index.html');
+  const source=fs.readFileSync(file,'utf8');
+  fs.writeFileSync(path.join(out,mode+'.html'),game(mode,source));
+  console.log(mode+' · '+meta.source);
+}

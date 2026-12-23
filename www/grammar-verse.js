@@ -218,6 +218,7 @@
     const root=app();
     if(!root || root.dataset.mounted)return;
     root.dataset.mounted=location.hash;root.dataset.auth=live?String(window.DOGA_CTX?.().authReady)+':'+(window.DOGA_CTX?.().me?.uid||''):'local';
+    if(online&&window.SPKVERSEARCADE.handles(location.hash.split('/')[1])){window.SPKVERSEARCADE.mount({root,paint,title,e,audio,meter});return;}
     if(online){window.SPKVERSEONLINE.mount({root,paint,title,e,audio,meter});return;}
     if(live){window.SPKVERSELIVE.mount({root,paint,title,button,topicInputs,e,audio,meter});return;}
     if(location.hash==='#grammar-verse-arcade'||location.hash.startsWith('#grammar-verse-arcade/')){window.SPKVERSEARCADE.mount({root,paint,title,e,audio,meter});return;}

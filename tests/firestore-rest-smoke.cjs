@@ -283,6 +283,20 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
   await verseCommit('t1',rtUpdate({phase:'realtime-finish'},'closedAt'),true);
   await commit('s1',[[real+'/signals/s1_3',{...signal,slot:3}]],false);
   await verseCommit('t1',rtUpdate({phase:'end',state:arena,result:{event:'finished'}},'reviewedAt'),true);
+
+  const separateRace='verse3dSchools/t1/raceRooms/sprint_226666';
+  await commit('t1',[[separateRace,{host:'t1',seed:122,limit:120,phase:'lobby',t:0,board:[],createdAt:true}]]);
+  await ok('GET',separateRace,null,'s1');
+  await no('GET',separateRace,null,'outsider');
+  await ok('PATCH',separateRace+'/players/s1',{name:'Ada',char:1,score:0,d:0,lane:0,over:false},'s1');
+  assert.equal((await req('GET','raceRooms/226666',null,'t1')).status,404);
+  const separateDuel='verse3dSchools/t1/kafaRooms/shots_226666';
+  await commit('t1',[[separateDuel,{host:'t1',hostName:'Test',offer:'team',createdAt:true}]]);
+  await ok('PATCH',separateDuel+'/peers/s1',{name:'Ada',offer:'test-offer'},'s1');
+  await no('PATCH',separateDuel+'/peers/s2',{name:'Ada',offer:'test-offer'},'outsider');
+  await no('GET',separateDuel,null,'outsider');
+  assert.equal((await req('GET','kafaRooms/226666',null,'t1')).status,404);
+
   console.log('Firestore rules smoke passed');
  }finally{proc.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
