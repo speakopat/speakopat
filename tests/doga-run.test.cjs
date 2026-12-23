@@ -3,7 +3,7 @@ const www=path.resolve(__dirname,'..','www'),read=f=>fs.readFileSync(path.join(w
 test('Doğa Run is reachable from desktop and mobile menus and cached for offline use',()=>{
  const html=read('index.html');assert.equal(html.split('href="#doga-run"').length-1,2);
  assert.ok(html.indexOf('doga-run.js')<html.indexOf('"app.js"'));
- const sw=read('sw.js');for(const f of ['doga-run.js','doga-run/index.html','doga-kafa/index.html','doga-fighter/index.html','doga-stars/index.html','doga-rpg/index.html','doga-kart/index.html','doga-tabu/index.html','doga-renk/index.html','doga-intro/index.html','maze-core.js','maze.js']){assert.ok(sw.includes("'"+f+"'"));assert.ok(fs.existsSync(path.join(www,f)));}
+ const sw=read('sw.js');for(const f of ['doga-run.js','doga-run/index.html','doga-kafa/index.html','doga-fighter/index.html','doga-stars/index.html','doga-rpg/index.html','doga-kart/index.html','doga-tabu/index.html','doga-renk/index.html','doga-krallik/index.html','doga-lore/index.html','doga-intro/index.html','maze-core.js','maze.js']){assert.ok(sw.includes("'"+f+"'"));assert.ok(fs.existsSync(path.join(www,f)));}
 });
 test('Doğa Run offers the APK on the web but not inside the store app',()=>{
  const apk=path.join(www,'doga-run/Doga-10.5-Run.apk');assert.equal(fs.readFileSync(apk).subarray(0,2).toString(),'PK');
