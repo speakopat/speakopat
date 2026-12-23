@@ -302,6 +302,7 @@ function teacherView() {
   return `<h1>Teacher panel</h1><p class="muted">Your user id: <code>${esc(me.uid)}</code></p>
   <div class="row" style="margin-bottom:12px">${CLS.map(x => `<button class="btn sm ${x.id === c ? '' : 'alt'}" data-tc="${x.id}">${x.name}</button>`).join('')}</div>
   <div class="grid">
+   <a class="card" href="#tresources"><b>Özel kaynaklar</b><div class="muted">Excellence Grade 11 PDF</div></a>
    <a class="card" href="#classopat"><b>Classopat</b><div class="muted">Puanlar, yoklama, gruplar ve sınıf araçları</div></a>
    <a class="card" href="#live"><b>Start a live game</b><div class="muted">Öğrenciler kendi telefonlarından katılır</div></a>
    <a class="card" href="#battle"><b>Team Battle</b><div class="muted">Projeksiyonda takım oyunu</div></a>

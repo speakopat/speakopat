@@ -9,9 +9,9 @@ export function createTeacherResources({context,esc:E}){
  function message(t){const el=root()?.querySelector('[data-status]');if(el)el.textContent=t;}
  async function bind(){clear();uid='';const el=root(),{fb:f,me,isAdmin}=context(),n=generation;if(!el)return;
   if(!f||!me){el.innerHTML=shell('<p>Öğretmen hesabıyla giriş yapın.</p><a class="btn" href="#account">Hesap</a>');return;}
-  try{const p=await f.getDoc(f.doc(f.db,'schoolProfiles',me.uid)),d=p.data();if(n!==generation||!el.isConnected)return;
-   if(!isAdmin&&!(d?.role==='teacher'&&d.approved)){el.innerHTML=shell('<p>Bu alan onaylı öğretmen hesaplarına açıktır.</p>');return;}
-   uid=me.uid;el.innerHTML=shell('<p>Excellence Grade 11 PDF’sini cihazından seç. Dosya yalnızca bu tarayıcıda saklanır.</p>'+
+  try{if(n!==generation||!el.isConnected)return;
+   if(!isAdmin){el.innerHTML=shell('<p>Bu özel alan yalnızca yönetici hesabına açıktır.</p>');return;}
+   uid=me.uid;el.innerHTML=shell('<p>Excellence Grade 11 PDF’sini cihazından seç. Yalnızca yönetici hesabında görünür ve bu cihazda saklanır.</p>'+
     '<label class="btn">PDF seç <input type="file" data-file accept="application/pdf,.pdf" hidden></label> <button class="btn alt" data-remove>Bu cihazdan kaldır</button><p data-status role="status"></p>'+
     '<div data-view></div>');
    el.querySelector('[data-file]').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>100*1024*1024)throw Error('PDF 100 MB sınırını aşıyor.');await fileOp('put',f);await open(f);}catch(e){message(e.message);}};
@@ -32,6 +32,7 @@ export function createTeacherResources({context,esc:E}){
   renderTask=pg.render({canvasContext:canvas.getContext('2d'),viewport:vp,transform:ratio===1?null:[ratio,0,0,ratio,0,0]});
   try{await renderTask.promise;}catch(e){if(e.name!=='RenderingCancelledException')message('Sayfa görüntülenemedi.');}
  }
+ document.addEventListener('spk-auth-changed',()=>{clear();uid='';const el=root();if(el)el.innerHTML=shell('<p>Hesap erişimi kontrol ediliyor…</p>');});
  window.addEventListener('hashchange',()=>{if(location.hash!=='#tresources'){clear();uid='';}});
  return {view,bind};
 }

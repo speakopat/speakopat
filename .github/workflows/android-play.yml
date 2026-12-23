@@ -26,7 +26,19 @@ jobs:
           "$sdkmanager_bin" "platforms;android-36" "build-tools;36.0.0"
       - run: npm ci
       - run: npm run mobile:sync
-      - run: cd android && chmod +x gradlew && ./gradlew bundleRelease --no-daemon
+      - run: cd android && chmod +x gradlew && ./gradlew bundleRelease assembleRelease --no-daemon
+      - name: Verify packaged app uses local content
+        run: |
+          python3 - <<'PY'
+          import json, zipfile
+          with zipfile.ZipFile('android/app/build/outputs/apk/release/app-release-unsigned.apk') as z:
+            c=json.loads(z.read('assets/capacitor.config.json'))
+            assert not c.get('server',{}).get('url'), 'Remote server URL must not be packaged'
+            for p in ['assets/public/index.html','assets/public/journey-duo.js','assets/public/journey-live.js']:
+              assert p in z.namelist(), p
+          PY
+      - uses: actions/upload-artifact@v4
+        with: {name: speakopat-android-apk-unsigned, path: android/app/build/outputs/apk/release/app-release-unsigned.apk}
       - name: Sign with upload key when configured
         id: signing
         env:

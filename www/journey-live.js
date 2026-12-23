@@ -3,7 +3,7 @@ export function journeySound(previous,pin,game,host,choice){
  if(key===previous)return {key,effect:null};
  let effect=null;
  if(game.phase==='q')effect=game.round===0?'playStartQ':'playNewQ';
- else if(game.phase==='reveal')effect=!host&&choice!==undefined?(choice===game.correct?'playOk':'playFail'):'playNotif';
+ else if(game.phase==='reveal')effect=!host&&choice!==undefined?(choice===game.correct?'playPoints':'playFail'):(host&&game.board?.some(p=>p.score>0)?'playPoints':'playNotif');
  else if(game.phase==='end')effect='playDone';
  return {key,effect};
 }
