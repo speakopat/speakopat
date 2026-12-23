@@ -21,6 +21,82 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  const nav=async h=>{await evalJS("location.hash="+JSON.stringify(h));await delay(400);};
 
 
+ const verifyGrammarVerse=async()=>{
+ await nav('game-studio');
+ assert.ok(await evalJS("!!document.querySelector('#app a[href=\"#grammar-verse\"]')"));
+ await nav('grammar-verse');
+ for (const width of [360, 1200]) {
+  await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+  assert.ok(await evalJS("(() => {const box=document.querySelector('#verse').getBoundingClientRect();return box.left>=0&&box.right<=innerWidth+1})()"));
+ }
+ await send('Emulation.clearDeviceMetricsOverride');
+ await evalJS("document.querySelector('[data-verse=boss]').click();document.querySelector('[data-setup] button').click()");
+ assert.ok(await evalJS("document.querySelector('#verse h1').textContent==='Copper Sentinel'"));
+ for(let i=0;i<4;i++){
+  const roundData=await evalJS("(()=>({prompt:document.querySelector('#verse .verse-card h2')?.textContent, choices:[...document.querySelectorAll('.verse-option')].map(b=>b.textContent.slice(2).trim())}))()");
+  if(!roundData.prompt)break;
+  const verse=require('../www/grammar-verse-core.js');
+  const answer=verse.questions([]).find(q=>q.prompt===roundData.prompt).answer;
+  const correct=roundData.choices.indexOf(answer);
+  await evalJS("document.querySelectorAll('.verse-option')["+correct+"].click();document.querySelector('[data-verse=next]').click()");
+ }
+ assert.ok(await evalJS("document.querySelector('#verse h1').textContent==='Rakip yenildi'"));
+ await evalJS("document.querySelector('#verse nav a').click();document.querySelector('[data-verse=history]').click()");
+ assert.ok(await evalJS("!!document.querySelector('#verse details')"));
+ await evalJS("document.querySelector('#verse nav a').click();document.querySelector('[data-verse=online]').click()");
+ await delay(400);
+ assert.ok(await evalJS("document.querySelector('#verse h1').textContent.includes('Live Code')"));
+ await nav('grammar-verse');
+ assert.ok(await evalJS("!!document.querySelector('.verse-hero')"));
+ await evalJS("document.querySelector('[data-verse=practice]').click();document.querySelector('[name=topic]').checked=true;document.querySelector('[data-setup] button').click()");
+ assert.ok(await evalJS("document.querySelectorAll('.verse-option').length===4"));
+ await nav('grammar-verse-live');
+ await nav('grammar-verse');
+ await evalJS("document.querySelector('[data-verse=bracket]').click();document.querySelector('[data-bracket] button').click()");
+ assert.ok(await evalJS("document.querySelector('#verse').textContent.includes('Takım 7 / Takım 8')"));
+ await evalJS("document.querySelector('[data-verse=match]').click()");
+ assert.ok(await evalJS("document.querySelectorAll('.verse-option').length===4"));
+
+
+ await nav('grammar-verse-arcade');
+ assert.equal(await evalJS("document.querySelectorAll('[data-arc=pilot]').length"),14);
+ await evalJS("document.querySelectorAll('[data-arc=pilot]')[13].click()");
+ assert.ok(await evalJS("document.querySelectorAll('[data-arc=pilot]')[13].getAttribute('aria-pressed')==='true'"));
+ for(const [mode,selector] of [
+  ['sprint','.verse-track'],['shots','.verse-goal'],['clash','[data-arc=attack]'],['relay','[data-arc=relay-pass]'],
+  ['story','[data-arc=story-route]'],['reddertude','[data-arc=story-route]'],['decks','[data-arc=deck]']
+ ]){
+  await evalJS("document.querySelector('[data-id="+mode+"][data-arc=start]').click()");
+  assert.ok(await evalJS("!!document.querySelector("+JSON.stringify(selector)+")"),mode+' opens for play');
+  if(mode==='reddertude'){
+   await evalJS("document.querySelector('[data-id=ridge]').click();[...document.querySelectorAll('.verse-option')].find(button=>button.textContent==='across').click();document.querySelector('[data-arc=continue]').click();document.querySelector('[data-id=beacon]').click()");
+   assert.ok(await evalJS("document.querySelector('#verse').textContent.includes('Beacon at Sundown')"));
+  }
+  if(mode==='decks'){
+   await evalJS("document.querySelector('[data-id=swift]').click();document.querySelector('[data-id=Spark]').click()");
+   assert.equal(await evalJS("document.querySelectorAll('.verse-option').length"),4);
+  }
+  await evalJS("document.querySelector('[data-arc=hub]').click()");
+ }
+
+ };
+ if(process.argv.includes('--verse-only')){
+  await verifyGrammarVerse();
+  assert.deepEqual(errors,[]);
+  await send('Network.setBypassServiceWorker',{bypass:false});
+  const installation=await evalJS("(async()=>{const response=await navigator.serviceWorker.register('sw.js');return Promise.race([navigator.serviceWorker.ready.then(()=>({ready:true})),new Promise(resolve=>setTimeout(async()=>resolve({installing:response.installing?.state,waiting:response.waiting?.state,active:response.active?.state,caches:await caches.keys()}),20000))])})()");
+  assert.ok(installation.ready,'offline service worker available '+JSON.stringify(installation));
+  await send('Network.setBypassServiceWorker',{bypass:false});
+  await send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+  await send('Page.navigate',{url:url+'/?offline-test=1#grammar-verse'});
+  let offlineReady=false;
+  for(let i=0;i<50;i++){if(await evalJS("!!document.querySelector('[data-verse=practice]')")){offlineReady=true;break;}await delay(200);}
+  assert.ok(offlineReady,'Grammar Verse hub loads offline');
+  await evalJS("document.querySelector('[data-verse=practice]').click();document.querySelector('[data-setup] button').click()");
+  assert.ok(await evalJS("document.querySelectorAll('.verse-option').length===4"),'Practice Arena starts offline');
+  console.log('Grammar Verse browser and offline smoke passed');
+  return;
+ }
  // Header stays within the viewport on desktop and mobile.
  for(const width of [1900, 900, 720, 375, 320]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:false});
@@ -31,6 +107,7 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  assert.ok(await evalJS("!![...document.querySelectorAll('.nav-menu a[href=\\\"#dictionary\\\"]')].find(x=>x.getClientRects().length)"));
  await evalJS("document.querySelector('.nav-more').open=false");
  await send('Emulation.clearDeviceMetricsOverride');
+ await verifyGrammarVerse();
  await nav('jduo');
  await evalJS(`window.__journeyFx=[];window.__oldFx={};for(const k of ['playStartQ','playNewQ','playPoints','playFail','playDone']){window.__oldFx[k]=SPKAPP[k];SPKAPP[k]=()=>window.__journeyFx.push(k)}document.querySelector('[data-jd=start]').click()`);
  for(let i=0;i<10;i++)await evalJS("document.querySelector('[data-jd-player=\\\"0\\\"]').click();document.querySelector('[data-jd-player=\\\"1\\\"]').click();document.querySelector('[data-jd=next]').click()");

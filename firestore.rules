@@ -459,5 +459,108 @@ service cloud.firestore {
           && request.resource.data.choice < slGame(pin).questions[slGame(pin).round].o.size();
       }
     }
+
+    match /schools/{sid}/grammarVerseResults/{pin} {
+      function verseResultRoom() {
+        return /databases/$(database)/documents/grammarVerseRooms/$(pin);
+      }
+      allow get, list: if member(sid) && sp().role in ['teacher','student'];
+      allow create: if teacher(sid) && pin.matches('[0-9]{6}')
+        && get(verseResultRoom()).data.schoolId == sid
+        && get(verseResultRoom()).data.host == request.auth.uid
+        && get(verseResultRoom()).data.phase == 'reveal'
+        && get(verseResultRoom()).data.round + 1 == get(verseResultRoom()).data.total
+        && getAfter(verseResultRoom()).data.phase == 'end'
+        && request.resource.data.keys().hasOnly(['finishedAt','classes'])
+        && request.resource.data.finishedAt == request.time
+        && request.resource.data.classes is list && request.resource.data.classes.size() > 0
+        && request.resource.data.classes.size() <= 200;
+    }
+
+    match /grammarVerseRooms/{pin} {
+      function verseRoom() { return get(/databases/$(database)/documents/grammarVerseRooms/$(pin)).data; }
+      function verseHost(d) { return teacher(d.schoolId) && d.host == request.auth.uid; }
+      function verseStudent(d) { return member(d.schoolId) && sp().role == 'student'; }
+      function verseOpen(d) { return request.time < d.createdAt + duration.value(8, 'h'); }
+      function verseMemberPath(uid) {
+        return /databases/$(database)/documents/grammarVerseRooms/$(pin)/members/$(uid);
+      }
+      function verseNext(before, after) {
+        return ((before.phase == 'lobby' && !('knockoutSize' in before) || before.phase == 'seeding' && 'knockoutSize' in before) && after.round == 0
+          || before.phase == 'reveal' && after.round == before.round + 1)
+          && after.phase == 'q' && after.round < before.total
+          && after.question is string && after.question.size() <= 250
+          && after.options is list && after.options.size() == 4
+          && after.correct == -1 && after.explanation == ''
+          && after.openedAt == request.time;
+      }
+      function verseBracket(d) {
+        return d.knockout is map && d.knockout.keys().hasOnly(['assignments','active','results'])
+          && d.knockout.assignments is map && d.knockout.assignments.size() >= d.knockoutSize
+          && d.knockout.assignments.size() <= 200 && d.knockout.active is list && d.knockout.results is list
+          && d.knockout.active.size() >= 1 && d.knockout.active.size() <= d.knockoutSize
+          && d.knockout.results.size() <= 3;
+      }
+      function verseCanAnswer(d) {
+        return !('knockoutSize' in d) || d.knockout.assignments.get(request.auth.uid, 0) in d.knockout.active;
+      }
+      allow get: if signedIn() && verseOpen(resource.data)
+        && (verseHost(resource.data) || verseStudent(resource.data));
+      allow create: if signedIn() && pin.matches('[0-9]{6}') && verseHost(request.resource.data)
+        && request.resource.data.keys().hasOnly(['host','schoolId','total','seconds','life','teams','round','phase','board','createdAt','knockoutSize'])
+        && (!('knockoutSize' in request.resource.data) || (request.resource.data.knockoutSize in [2,4,8] && request.resource.data.teams == 0))
+        && request.resource.data.total in [4,8,12] && request.resource.data.seconds in [15,25,40,60]
+        && request.resource.data.life in [2000,4000,8000] && request.resource.data.teams in [0,2,3,4]
+        && request.resource.data.round == 0 && request.resource.data.phase == 'lobby'
+        && request.resource.data.board == [] && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && verseHost(resource.data) && verseOpen(resource.data) && (
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['round','phase','question','options','correct','explanation','openedAt','knockout'])
+         && verseNext(resource.data, request.resource.data)
+         && (resource.data.phase == 'seeding' ? verseBracket(request.resource.data)
+            && request.resource.data.knockout.active.size() == resource.data.knockoutSize
+            && request.resource.data.knockout.results.size() == 0
+            : !request.resource.data.diff(resource.data).affectedKeys().hasAny(['knockout'])))
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase'])
+            && 'knockoutSize' in resource.data && resource.data.phase == 'lobby' && request.resource.data.phase == 'seeding')
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase'])
+            && resource.data.phase == 'q' && request.resource.data.phase == 'grading')
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase','correct','explanation','board','knockout'])
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['knockout']) || (
+              'knockoutSize' in resource.data && verseBracket(request.resource.data)
+              && request.resource.data.knockout.assignments == resource.data.knockout.assignments
+              && request.resource.data.knockout.active.size() * 2 == resource.data.knockout.active.size()
+              && resource.data.knockout.active.hasAll(request.resource.data.knockout.active)
+              && request.resource.data.knockout.results.size() == resource.data.knockout.results.size() + 1))
+            && resource.data.phase == 'grading' && request.resource.data.phase == 'reveal'
+            && request.resource.data.correct is int && request.resource.data.correct in [0,1,2,3]
+            && request.resource.data.explanation is string && request.resource.data.explanation.size() <= 500
+            && request.resource.data.board is list && request.resource.data.board.size() <= 200)
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase'])
+            && resource.data.phase != 'end' && request.resource.data.phase == 'end')
+      );
+      match /members/{uid} {
+        allow get: if signedIn() && verseOpen(verseRoom()) && (verseHost(verseRoom())
+          || (uid == request.auth.uid && verseStudent(verseRoom())));
+        allow list: if signedIn() && verseOpen(verseRoom()) && verseHost(verseRoom());
+        allow create: if signedIn() && verseOpen(verseRoom()) && verseStudent(verseRoom())
+          && (verseRoom().phase == 'lobby' || (!('knockoutSize' in verseRoom()) && verseRoom().phase in ['q','reveal']))
+          && uid == request.auth.uid && request.resource.data.keys().hasOnly(['name','classId'])
+          && request.resource.data.name == sp().name && request.resource.data.classId == sp().classId;
+      }
+      match /answers/{id} {
+        allow get: if signedIn() && verseOpen(verseRoom()) && (verseHost(verseRoom())
+          || (verseStudent(verseRoom()) && id.matches(request.auth.uid + '_[0-9]+')));
+        allow list: if signedIn() && verseOpen(verseRoom()) && verseHost(verseRoom());
+        allow create: if signedIn() && verseOpen(verseRoom()) && verseStudent(verseRoom())
+          && exists(verseMemberPath(request.auth.uid)) && verseRoom().phase == 'q' && verseCanAnswer(verseRoom())
+          && request.time < verseRoom().openedAt + duration.value(verseRoom().seconds, 's')
+          && request.resource.data.keys().hasOnly(['uid','round','choice','submittedAt'])
+          && id == request.auth.uid + '_' + string(verseRoom().round)
+          && request.resource.data.uid == request.auth.uid && request.resource.data.round == verseRoom().round
+          && request.resource.data.choice is int && request.resource.data.choice in [0,1,2,3]
+          && request.resource.data.submittedAt == request.time;
+      }
+    }
+
   }
 }

@@ -167,6 +167,67 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
   await commit('s1',[['schoolEnrollments/s1',{code:'000000000000'}],['schoolProfiles/s1',{...moved,classId:'c1'}]],false);
   await no('PATCH','schoolProfiles/s1',{...moved,role:'teacher'},'s1');
   await ok('PATCH','schoolProfiles/s1',{...moved,approved:true},'t1');
+
+  // Grammar Verse rooms, same-school access, write-once answers and locked reveals.
+  const gv='grammarVerseRooms/222333';
+  const gvBase={host:'t1',schoolId:'t1',total:4,seconds:15,life:4000,teams:2,round:0,phase:'lobby',board:[]};
+  await commit('s1',[[gv,{...gvBase,host:'s1',createdAt:true}]],false);
+  await commit('t1',[[gv,{...gvBase,createdAt:true}]]);
+  await ok('GET',gv,null,'s1'); await no('GET',gv,null,'outsider'); await no('GET',gv,null,'p1');
+  await no('GET','grammarVerseRooms',null,'s1');
+  const gvMember={name:moved.name,classId:moved.classId};
+  await no('PATCH',gv+'/members/s1',{...gvMember,name:'Impostor'},'s1');
+  await ok('PATCH',gv+'/members/s1',gvMember,'s1');
+  await no('PATCH',gv+'/members/s1',gvMember,'s1');
+  const gvAnswer={uid:'s1',round:0,choice:1,submittedAt:'__TIME__'};
+  await commit('s1',[[gv+'/answers/s1_0',gvAnswer]],false);
+  await no('PATCH',gv+mask('phase'),{phase:'end'},'s1');
+  // Seed the opening timestamp as a request-time transform while preserving createdAt.
+  const gvRead=JSON.parse((await req('GET',gv,null,'t1')).body).fields;
+  const openWrite={update:{name:'projects/'+project+'/databases/(default)/documents/'+gv,fields:Object.fromEntries(Object.entries({phase:'q',round:0,question:'I ___ ready.',options:['be','am','is','are'],correct:-1,explanation:''}).map(([k,x])=>[k,val(x)]))},
+    updateMask:{fieldPaths:['phase','round','question','options','correct','explanation']},updateTransforms:[{fieldPath:'openedAt',setToServerValue:'REQUEST_TIME'}]};
+  const verseCommit=async(who,write,expected)=>{const r=await fetch(base.replace('/documents/','/documents:commit'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token(who)},body:JSON.stringify({writes:[write]})});assert.equal(r.ok,expected,await r.text());};
+  assert.ok(gvRead.createdAt.timestampValue);
+  await verseCommit('s1',openWrite,false);
+  await verseCommit('t1',openWrite,true);
+  await commit('s1',[[gv+'/answers/s1_0',gvAnswer]]);
+  await commit('s1',[[gv+'/answers/s1_0',gvAnswer]],false);
+  await no('GET',gv+'/answers/s1_0',null,'s2');
+  await ok('GET',gv+'/answers/s1_0',null,'s1');
+  await no('PATCH',gv+mask('phase'),{phase:'reveal'},'t1');
+  await ok('PATCH',gv+mask('phase'),{phase:'grading'},'t1');
+  await commit('s2',[[gv+'/answers/s2_0',{...gvAnswer,uid:'s2'}]],false);
+  await ok('PATCH',gv+mask('phase','correct','explanation','board'),{phase:'reveal',correct:1,explanation:'Use am with I.',board:[]},'t1');
+  await ok('PATCH',gv+mask('phase'),{phase:'end'},'t1');
+  await verseCommit('t1',openWrite,false);
+
+  const leagueResult='schools/t1/grammarVerseResults/222333';
+  await no('PATCH',leagueResult,{classes:[]},'s1');
+  await commit('t1',[[leagueResult,{finishedAt:'__TIME__',classes:[{id:'c1',points:100}]}]],false);
+  // Seed a final reveal, then atomically close the room and record its class summary.
+  const closeWrite={update:{name:'projects/'+project+'/databases/(default)/documents/'+gv,fields:{phase:val('end')}},updateMask:{fieldPaths:['phase']}};
+  const seed=await fetch(base.replace('/documents/','/documents:commit'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer owner'},body:JSON.stringify({writes:[{...closeWrite,update:{...closeWrite.update,fields:{phase:val('reveal'),round:val(3)}},updateMask:{fieldPaths:['phase','round']}}]})});
+  assert.equal(seed.ok,true,await seed.text());
+  const resultWrite={update:{name:'projects/'+project+'/databases/(default)/documents/'+leagueResult,fields:{classes:val([{id:'c1',points:100}])}},updateTransforms:[{fieldPath:'finishedAt',setToServerValue:'REQUEST_TIME'}]};
+  const finish=await fetch(base.replace('/documents/','/documents:commit'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token('t1')},body:JSON.stringify({writes:[closeWrite,resultWrite]})});
+  assert.equal(finish.ok,true,await finish.text());
+  await ok('GET',leagueResult,null,'s1');await no('GET',leagueResult,null,'outsider');
+  await no('PATCH',leagueResult,{classes:[]},'t1');
+
+  const bracketPath='grammarVerseRooms/222334';
+  await commit('t1',[[bracketPath,{...gvBase,teams:0,knockoutSize:2,createdAt:true}]]);
+  await ok('PATCH',bracketPath+'/members/s1',gvMember,'s1');
+  await ok('PATCH',bracketPath+mask('phase'),{phase:'seeding'},'t1');
+  await no('PATCH',bracketPath+'/members/s2',{name:'Ben',classId:student2.classId},'s2');
+  const bracketOpen={...openWrite,update:{...openWrite.update,name:openWrite.update.name.replace(gv,bracketPath)}};
+  await verseCommit('t1',bracketOpen,false);
+  const seededBracket={assignments:{s1:1,s2:2},active:[1,2],results:[]};
+  await verseCommit('t1',{...bracketOpen,update:{...bracketOpen.update,fields:{...bracketOpen.update.fields,knockout:val(seededBracket)}},updateMask:{fieldPaths:[...bracketOpen.updateMask.fieldPaths,'knockout']}},true);
+  await commit('s1',[[bracketPath+'/answers/s1_0',gvAnswer]]);
+  await ok('PATCH',bracketPath+mask('phase'),{phase:'grading'},'t1');
+  await no('PATCH',bracketPath+mask('phase','correct','explanation','board','knockout'),{phase:'reveal',correct:1,explanation:'Use am with I.',board:[],knockout:{...seededBracket,active:[3],results:[{matches:[]}]}},'t1');
+  await ok('PATCH',bracketPath+mask('phase','correct','explanation','board','knockout'),{phase:'reveal',correct:1,explanation:'Use am with I.',board:[],knockout:{...seededBracket,active:[1],results:[{matches:[{a:1,b:2,winner:1}]}]}},'t1');
+
   console.log('Firestore rules smoke passed');
  }finally{proc.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
