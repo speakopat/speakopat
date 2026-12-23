@@ -11,7 +11,21 @@
     const button=(action,label,extra='')=>'<button type="button" data-live="'+action+'" '+extra+'>'+label+'</button>';
     const supported=()=>root.isConnected;
     const status=message=>{const el=root.querySelector('[role=status]');if(el)el.textContent=message;};
-    const output=html=>paint(title('Grammar Verse · Live Code')+html+'<p role="status" aria-live="polite"></p>');
+    function pendingControls(lock) {
+      if(lock){
+        for(const control of root.querySelectorAll('button:not([data-live=leave]):enabled')){
+          control.dataset.livePending='1';control.disabled=true;
+        }
+      }else{
+        for(const control of root.querySelectorAll('[data-live-pending]')){
+          delete control.dataset.livePending;control.disabled=false;
+        }
+      }
+    }
+    const output=html=>{
+      paint(title('Grammar Verse · Live Code')+html+'<p role="status" aria-live="polite"></p>');
+      if(busy)pendingControls(true);
+    };
     function stop(){unsubscribe?.();unsubscribe=null;stopRoster?.();stopRoster=null;rosterCount=0;clearInterval(timer);}
     function leave(){stop();pin='';game=null;ownChoice=undefined;lastRound=-1;lastPhase='';setup();}
     window.addEventListener('hashchange',stop,{once:true});
@@ -235,11 +249,11 @@
     }
     async function act(operation){
       if(busy)return;
-      busy=true;
+      busy=true;pendingControls(true);
       try{await operation();}
       catch(err){
         if(supported())status(err.code==='permission-denied'?'İşlem reddedildi. Oda kodunu, okul hesabını ve soru süresini kontrol et.':err.message||'İşlem tamamlanamadı.');
-      }finally{busy=false;}
+      }finally{busy=false;if(supported())pendingControls(false);}
     }
     root.onsubmit=event=>{
       event.preventDefault();
