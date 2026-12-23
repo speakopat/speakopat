@@ -1,11 +1,12 @@
-// Doğa 10.5 Run: oyunu sekme içinde açar ve canlı yarış için Firestore bağlantısını sağlar.
+// Doğa 10.5 Run ve Kafa Topu: oyunu sekme içinde açar ve canlı yarış için Firestore bağlantısını sağlar.
 // Oyunun kaynağı ayrı bir projede; www/doga-run/index.html derlenmiş tek dosyadır.
 (function(){
  'use strict';
  const ctx=()=>window.DOGA_CTX?.()||{};
  const native=()=>!!window.Capacitor?.isNativePlatform?.();
- const view=()=>'<div class="dogawrap"><div class="dogabar"><h1>Doğa 10.5 Run</h1><div class="dogabtns">'+(native()?'':'<a class="btn alt" id="dogaApk" href="doga-run/Doga-10.5-Run.apk" download="Doga-10.5-Run.apk" title="Android uygulamasını indir">APK indir</a>')+'<button type="button" class="btn alt" id="dogaFull">Tam ekran</button></div></div>'
-  +'<iframe id="dogaFrame" src="doga-run/index.html" title="Doğa 10.5 Run oyunu" allow="fullscreen; autoplay; vibrate" allowfullscreen></iframe></div>';
+ const GAMES={'doga-run':['Koşu','doga-run/index.html','Doğa 10.5 Run oyunu'],'doga-kafa':['Kafa Topu','doga-kafa/index.html','Doğa 10.5 Kafa Topu oyunu']};
+ const view=(id='doga-run')=>'<div class="dogawrap"><div class="dogabar"><h1>Doğa 10.5</h1><nav class="dogaseg" aria-label="Oyun seç">'+Object.keys(GAMES).map(k=>'<a href="#'+k+'"'+(k===id?' aria-current="page"':'')+'>'+GAMES[k][0]+'</a>').join('')+'</nav><div class="dogabtns">'+(native()||id!=='doga-run'?'':'<a class="btn alt" id="dogaApk" href="doga-run/Doga-10.5-Run.apk" download="Doga-10.5-Run.apk" title="Android uygulamasını indir">APK indir</a>')+'<button type="button" class="btn alt" id="dogaFull">Tam ekran</button></div></div>'
+  +'<iframe id="dogaFrame" data-game="'+id+'" src="'+GAMES[id][1]+'" title="'+GAMES[id][2]+'" allow="fullscreen; autoplay; vibrate" allowfullscreen></iframe></div>';
  function mount(){
   const f=document.getElementById('dogaFrame'),b=document.getElementById('dogaFull');if(!f)return;
   f.addEventListener('load',()=>f.contentWindow?.focus());
@@ -28,9 +29,37 @@
    async close(p,ids){await Promise.all(own(ids).map(u=>f.deleteDoc(player(p,u))));await f.deleteDoc(room(p));}
   };
  }
+ function board(){
+  const {fb:f,me}=ctx();if(!f||!me)throw Error('Önce giriş yap.');
+  const own=x=>JSON.parse(JSON.stringify(x)),row=u=>f.doc(f.db,'raceScores',u),duel=i=>f.doc(f.db,'raceDuels',i),col=n=>f.collection(f.db,n);
+  const rows=(s,k)=>s.docs.map(d=>({...d.data(),createdAt:null,[k]:d.id}));
+  return {
+   uid:me.uid,
+   async mine(){const s=await f.getDoc(row(me.uid));if(!s.exists())return null;const d=s.data();return {name:d.name,char:d.char,best:d.best};},
+   save:r=>f.setDoc(row(me.uid),{...own(r),createdAt:f.serverTimestamp()}),
+   top:async()=>rows(await f.getDocs(f.query(col('raceScores'),f.orderBy('best','desc'),f.limit(100))),'uid'),
+   duels:async()=>(await Promise.all(['to','from'].map(k=>f.getDocs(f.query(col('raceDuels'),f.where(k,'==',me.uid)))))).flatMap(s=>rows(s,'id')),
+   send:(i,d)=>f.setDoc(duel(i),{...own(d),createdAt:f.serverTimestamp()}),
+   win:(i,score)=>f.updateDoc(duel(i),{state:'won',score}),
+   drop:i=>f.deleteDoc(duel(i))
+  };
+ }
+ // Kafa Topu: iki cihaz birbirini buradan bulur, maç doğrudan aralarında oynanır.
+ function signal(){
+  const {fb:f,me}=ctx();if(!f||!me)throw Error('Önce giriş yap.');
+  const own=x=>JSON.parse(JSON.stringify(x)),room=p=>f.doc(f.db,'kafaRooms',p),taken=()=>Object.assign(Error('taken'),{code:'taken'});
+  return {
+   uid:me.uid,
+   async create(p,r){let s;try{s=await f.getDoc(room(p));}catch(e){throw e.code==='permission-denied'?taken():e;}if(s.exists())throw taken();await f.setDoc(room(p),{...own(r),host:me.uid,createdAt:f.serverTimestamp()});},
+   async get(p){try{const s=await f.getDoc(room(p));return s.exists()?s.data():null;}catch(e){if(e.code==='permission-denied')return null;throw e;}},
+   answer:(p,r)=>f.updateDoc(room(p),{...own(r),guest:me.uid}),
+   watch:(p,cb)=>f.onSnapshot(room(p),s=>cb(s.exists()?s.data():null),()=>{}),
+   remove:p=>f.deleteDoc(room(p))
+  };
+ }
  window.DOGA_NET={
   state:()=>{const c=ctx();return c.me&&c.fb?'ok':c.authReady?'login':'wait';},
-  name:()=>ctx().name||'',login:()=>{location.hash='account';},transport
+  name:()=>ctx().name||'',login:()=>{location.hash='account';},transport,board,signal
  };
- window.SPKDOGA={view,mount,open:()=>!!document.getElementById('dogaFrame')};
+ window.SPKDOGA={view,mount,open:id=>document.getElementById('dogaFrame')?.dataset.game===(id||'doga-run')};
 })();

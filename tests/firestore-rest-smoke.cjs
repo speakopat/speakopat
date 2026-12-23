@@ -70,6 +70,23 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
   await ok('PATCH','raceRooms/654321?updateMask.fieldPaths=phase&updateMask.fieldPaths=t&updateMask.fieldPaths=board',{phase:'run',t:3,board:[{u:'racer2',n:'Ali',s:50}]},'racer1');
   await no('PATCH','raceRooms/654321?updateMask.fieldPaths=host',{host:'racer1x'},'racer1');
   await ok('PATCH','raceRooms/654321?updateMask.fieldPaths=phase',{phase:'end'},'racer1');await no('PATCH','raceRooms/654321/players/late',pl,'late');
+  // Skor tablosu ve meydan okuma
+  const sc=(name,best)=>({name,char:0,best,createdAt:true}),mask=(...f)=>'?'+f.map(x=>'updateMask.fieldPaths='+x).join('&');
+  await commit('p1',[['raceScores/p1',sc('Ada',100)]]);await commit('p2',[['raceScores/p2',sc('Can',50)]]);await commit('p1',[['raceScores/p1',sc('Ada',900)]]);
+  await commit('p1',[['raceScores/p1',sc('Ada',800)]],false);await commit('p2',[['raceScores/p1',sc('Ada',9999)]],false);await commit('p3',[['raceScores/p3',sc('Ada Yılmaz',1)]],false);await commit('p3',[['raceScores/p3',sc('Ece',30000000)]],false);await commit('p3',[['raceScores/p3',{...sc('Ece',3),mail:'x'}]],false);
+  await ok('GET','raceScores?pageSize=100',null,'p2');await no('GET','raceScores?pageSize=100',null,null);
+  const du={from:'p1',to:'p2',fromName:'Ada',toName:'Can',target:900,state:'open',score:0,createdAt:true};
+  await commit('p1',[['raceDuels/p1_p2',{...du,target:901}]],false);await commit('p1',[['raceDuels/p1_p2',{...du,toName:'Salak'}]],false);await commit('p2',[['raceDuels/p1_p2',du]],false);
+  await commit('p1',[['raceDuels/p1_p2',du]]);await commit('p1',[['raceDuels/p1_p2',du]],false);
+  await ok('GET','raceDuels/p1_p2',null,'p2');await no('GET','raceDuels/p1_p2',null,'p3');await no('GET','raceDuels',null,'p3');
+  await no('PATCH','raceDuels/p1_p2'+mask('state','score'),{state:'won',score:900},'p2');await no('PATCH','raceDuels/p1_p2'+mask('state','score'),{state:'won',score:950},'p1');
+  await ok('PATCH','raceDuels/p1_p2'+mask('state','score'),{state:'won',score:950},'p2');await commit('p1',[['raceDuels/p1_p2',du]]);await no('DELETE','raceDuels/p1_p2',null,'p3');await ok('DELETE','raceDuels/p1_p2',null,'p2');
+  // Kafa Topu el sıkışması
+  const kr={host:'k1',hostName:'Ada',offer:'sdp',createdAt:true},an={guest:'k2',guestName:'Can',answer:'sdp'},am=mask('guest','guestName','answer');
+  await commit('k2',[['kafaRooms/111222',kr]],false);await commit('k1',[['kafaRooms/12',kr]],false);await commit('k1',[['kafaRooms/111222',kr]]);
+  await ok('GET','kafaRooms/111222',null,'k2');await no('GET','kafaRooms/111222',null,null);await no('GET','kafaRooms',null,'k2');
+  await no('PATCH','kafaRooms/111222'+am,{...an,guest:'k1'},'k1');await no('PATCH','kafaRooms/111222'+am,{...an,guest:'k3'},'k2');await no('PATCH','kafaRooms/111222'+mask('offer'),{offer:'x'},'k2');
+  await ok('PATCH','kafaRooms/111222'+am,an,'k2');await no('PATCH','kafaRooms/111222'+am,{...an,guest:'k3'},'k3');await no('DELETE','kafaRooms/111222',null,'k3');await ok('DELETE','kafaRooms/111222',null,'k1');
   await no('DELETE','raceRooms/654321',null,'racer2');await ok('DELETE','raceRooms/654321/players/racer2',null,'racer1');await ok('DELETE','raceRooms/654321',null,'racer1');
 
   const t={name:'Teacher',role:'teacher',schoolId:'t1',teacherId:'t1',classId:'',childUid:'',approved:true,points:0};

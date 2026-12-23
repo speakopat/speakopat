@@ -429,7 +429,7 @@ function route(){
  else if(h.startsWith('vs-')){html=vocabSetView(h.slice(3));tab='vocab'}
  else if(h.startsWith('fc-')){FC=null;html=flashView(h.slice(3));tab='vocab'}
  else if(h.startsWith('vm-')){MT=null;html=matchView(h.slice(3));tab='vocab'}
- else if(h==='doga-run'){html=SPKDOGA.view();tab='doga-run'}
+ else if(h==='doga-run'||h==='doga-kafa'){html=SPKDOGA.view(h);tab='doga-run'}
  else if(h==='practice'){html=practiceMenu();tab='practice'}
  else if(h.startsWith('q-')){html=startQuiz(h.slice(2));tab='practice'}
  else if(h==='speak'){html=speakView('all');tab='speak'}
@@ -439,7 +439,7 @@ function route(){
  else if(h==='battle'){html=battleView();tab='class'}
  else if(window.CLOUD&&CLOUD.has(h)){html=CLOUD.view(h);tab=CLOUD.tab(h)}
  else html=home();
- app.innerHTML=html;if(h.startsWith('litcat/'))SPKLITCAT.mount(h.slice(7));if(h==='dictionary')SPKLIBUI.results();if(h==='doga-run')SPKDOGA.mount();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
+ app.innerHTML=html;if(h.startsWith('litcat/'))SPKLITCAT.mount(h.slice(7));if(h==='dictionary')SPKLIBUI.results();if(h==='doga-run'||h==='doga-kafa')SPKDOGA.mount();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
  window.scrollTo(0,0);bind();pill();try{window.CLOUD&&CLOUD.bind(h)}catch(e){console.error(e)}if(h==='battle'&&B.phase==='q'&&B.left>0)bTick();
 }
 function bind(){
@@ -1918,7 +1918,7 @@ const baseUnitWithDetails=unit;
 unit=function(id){const html=baseUnitWithDetails.apply(this,arguments);return html+(!GIT?deepLibrary.supplement(U.find(u=>u.id===id)):'');};
 const ataturk=SPKATATURK.create({app,esc,store,refresh:()=>route(),startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone});
 const previousRoute=route;
-route=function(){if(location.hash==='#doga-run'&&SPKDOGA.open())return; // oturum yenilenince oyun baştan yüklenmesin
+route=function(){if(/^#doga-(run|kafa)$/.test(location.hash)&&SPKDOGA.open(location.hash.slice(1)))return; // oturum yenilenince oyun baştan yüklenmesin
  if((!GIT&&bastanSona.route())||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;
 quizView=function(){if(Q&&Q.i<Q.pool.length&&(soundedQuiz!==Q||soundedIndex!==Q.i)){const opening=soundedQuiz!==Q&&Q.i===0;soundedQuiz=Q;soundedIndex=Q.i;opening?playStartQ():playNewQ();}return renderQuiz.apply(this,arguments);};

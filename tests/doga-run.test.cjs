@@ -3,7 +3,7 @@ const www=path.resolve(__dirname,'..','www'),read=f=>fs.readFileSync(path.join(w
 test('Doğa Run is reachable from desktop and mobile menus and cached for offline use',()=>{
  const html=read('index.html');assert.equal(html.split('href="#doga-run"').length-1,2);
  assert.ok(html.indexOf('doga-run.js')<html.indexOf('"app.js"'));
- const sw=read('sw.js');for(const f of ['doga-run.js','doga-run/index.html']){assert.ok(sw.includes("'"+f+"'"));assert.ok(fs.existsSync(path.join(www,f)));}
+ const sw=read('sw.js');for(const f of ['doga-run.js','doga-run/index.html','doga-kafa/index.html']){assert.ok(sw.includes("'"+f+"'"));assert.ok(fs.existsSync(path.join(www,f)));}
 });
 test('Doğa Run offers the APK on the web but not inside the store app',()=>{
  const apk=path.join(www,'doga-run/Doga-10.5-Run.apk');assert.equal(fs.readFileSync(apk).subarray(0,2).toString(),'PK');
@@ -19,4 +19,15 @@ test('Doğa Run bridge reports sign-in state and writes only to the race room',a
  c={fb,me:{uid:'u1'},authReady:true,name:'Ali'};assert.equal(w.DOGA_NET.state(),'ok');
  const t=w.DOGA_NET.transport();const board=[];await t.create('123456',{host:'u1',board});assert.notEqual(calls[0][1].board,board,'iframe objects must be copied');assert.notEqual(Object.getPrototypeOf(calls[0][1].board),Array.prototype);await t.close('123456',['u1','u2']);
  assert.deepEqual(calls.map(x=>x[0]),['raceRooms/123456','raceRooms/123456/players/u1','raceRooms/123456/players/u2','raceRooms/123456']);assert.equal(calls[0][1].createdAt,'now');
+});
+test('Doğa tab switches between the two games',()=>{
+ const w={},doc={getElementById:()=>({dataset:{game:'doga-kafa'}})};vm.runInNewContext(read('doga-run.js'),{window:w,document:doc,location:{}});
+ assert.match(w.SPKDOGA.view('doga-kafa'),/src="doga-kafa\/index\.html"/);assert.match(w.SPKDOGA.view('doga-run'),/src="doga-run\/index\.html"/);assert.doesNotMatch(w.SPKDOGA.view('doga-kafa'),/\.apk/);
+ assert.equal(w.SPKDOGA.open('doga-kafa'),true);assert.equal(w.SPKDOGA.open('doga-run'),false);
+});
+test('Leaderboard and head soccer bridges write only their own documents',async()=>{
+ const calls=[],fb={db:{},doc:(db,...p)=>p.join('/'),getDoc:async()=>({exists:()=>false}),setDoc:async(r,d)=>calls.push([r,d]),updateDoc:async(r,d)=>calls.push([r,d]),deleteDoc:async r=>calls.push([r]),serverTimestamp:()=>'now'};
+ const w={DOGA_CTX:()=>({fb,me:{uid:'u1'},authReady:true})};vm.runInNewContext(read('doga-run.js'),{window:w,document:{},location:{},Object,Error});
+ const b=w.DOGA_NET.board();assert.equal(await b.mine(),null);await b.save({name:'Ada',char:0,best:5});await b.win('u2_u1',9);const s=w.DOGA_NET.signal();await s.create('123456',{hostName:'Ada',offer:'x'});await s.answer('654321',{guestName:'Ada',answer:'y'});await s.remove('123456');
+ assert.deepEqual(calls.map(c=>c[0]),['raceScores/u1','raceDuels/u2_u1','kafaRooms/123456','kafaRooms/654321','kafaRooms/123456']);assert.equal(calls[2][1].host,'u1');assert.equal(calls[3][1].guest,'u1');
 });

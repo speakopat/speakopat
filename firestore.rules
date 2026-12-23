@@ -151,6 +151,55 @@ service cloud.firestore {
       }
     }
 
+    // Doğa 10.5 Run skor tablosu: giriş yapan herkes görür, herkes yalnızca kendi satırını yazar.
+    // Boşluksuz ad şartı soyadının yazılmasını engeller; rekor düşürülemez.
+    match /raceScores/{uid} {
+      function scoreRow(d) {
+        return d.keys().hasOnly(['name','char','best','createdAt']) && d.keys().hasAll(['name','char','best','createdAt'])
+          && d.name is string && d.name.matches('[^ \t\r\n<>]{1,16}') && d.char in [0, 1, 2]
+          && d.best is int && d.best >= 0 && d.best <= 20000000 && d.createdAt == request.time;
+      }
+      allow get: if signedIn();
+      allow list: if signedIn() && request.query.limit <= 100;
+      allow create: if signedIn() && request.auth.uid == uid && scoreRow(request.resource.data);
+      allow update: if signedIn() && request.auth.uid == uid && scoreRow(request.resource.data) && request.resource.data.best >= resource.data.best;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+    // "Rekorumu geç" meydan okumaları: iki kişi arasında tek belge, yalnızca o ikisi görür.
+    match /raceDuels/{id} {
+      function scoreOf(u) { return get(/databases/$(database)/documents/raceScores/$(u)).data; }
+      function newDuel(d) {
+        return d.keys().hasOnly(['from','to','fromName','toName','target','state','score','createdAt'])
+          && d.from == request.auth.uid && d.to is string && d.to != d.from && id == d.from + '_' + d.to
+          && d.state == 'open' && d.score == 0 && d.createdAt == request.time && d.target > 0
+          && d.target == scoreOf(d.from).best && d.fromName == scoreOf(d.from).name && d.toName == scoreOf(d.to).name;
+      }
+      allow read: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow create: if signedIn() && newDuel(request.resource.data);
+      allow update: if signedIn() && ((resource.data.from == request.auth.uid && newDuel(request.resource.data)
+            && (resource.data.state == 'won' || request.resource.data.target > resource.data.target))
+          || (resource.data.to == request.auth.uid && resource.data.state == 'open'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','score'])
+            && request.resource.data.state == 'won' && request.resource.data.score is int
+            && request.resource.data.score > resource.data.target && request.resource.data.score <= 20000000));
+      allow delete: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+    }
+    // Doğa 10.5 Kafa Topu: iki cihazın el sıkışması. Maç verisi buradan geçmez, belge bağlanınca silinir.
+    match /kafaRooms/{pin} {
+      function kafaName(n) { return n is string && n.size() >= 1 && n.size() <= 16; }
+      allow get: if signedIn() && (resource == null || resource.data.host == request.auth.uid || request.time < resource.data.createdAt + duration.value(15, 'm'));
+      allow list: if false;
+      allow create: if signedIn() && pin.matches('[0-9]{6}') && request.resource.data.keys().hasOnly(['host','hostName','offer','createdAt'])
+        && request.resource.data.host == request.auth.uid && kafaName(request.resource.data.hostName)
+        && request.resource.data.offer is string && request.resource.data.offer.size() <= 20000 && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && request.auth.uid != resource.data.host && !('guest' in resource.data)
+        && request.time < resource.data.createdAt + duration.value(15, 'm')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest','guestName','answer'])
+        && request.resource.data.guest == request.auth.uid && kafaName(request.resource.data.guestName)
+        && request.resource.data.answer is string && request.resource.data.answer.size() <= 20000;
+      allow delete: if signedIn() && (resource == null || resource.data.host == request.auth.uid || resource.data.get('guest', '') == request.auth.uid);
+    }
+
     function journeyHost(d) { return teacher(d.schoolId) && d.host == request.auth.uid; }
     function journeyPlayer(d) { return member(d.schoolId) && sp().role == 'student' && sp().teacherId == d.host; }
     match /journeyGames/{pin} {
