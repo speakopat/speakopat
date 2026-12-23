@@ -1,0 +1,67 @@
+#verse {
+  --verse-accent: #ffd66d;
+  --verse-surface: #171d32;
+  --verse-text: #f7f5ed;
+  color: var(--verse-text);
+  background: #101527;
+  border: 1px solid #343d58;
+  border-radius: 22px;
+  max-width: 1120px;
+  padding: clamp(16px, 4vw, 44px);
+  margin: 20px auto;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#verse h1 {font-size:clamp(2rem,6vw,4.8rem);line-height:1;letter-spacing:-.05em;margin: .55em 0 .32em;color:var(--verse-text)}
+#verse h2 {font-size:clamp(1.2rem,3vw,1.65rem);margin:.25rem 0 .55rem;color:var(--verse-text)}
+#verse h3,#verse p {margin:.4rem 0 .8rem}
+#verse a {color:var(--verse-accent)}
+#verse button {
+  font:inherit;font-weight:800;min-height:44px;border:1px solid transparent;
+  background:var(--verse-accent);color:#17151f;padding:.6rem .9rem;border-radius:9px;cursor:pointer;
+}
+#verse button:disabled {cursor:default}
+#verse :focus-visible {outline:3px solid #86eafa;outline-offset:3px}
+#verse input:not([type="checkbox"]),#verse select {max-width:100%;min-height:44px;display:block;margin:.2rem 0 .85rem}
+#verse fieldset {padding:.75rem;margin:1rem 0;border:1px solid #495677;border-radius:10px}
+#verse .verse-nav {display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;border-bottom:1px solid #343d58;padding-bottom:14px;font-weight:800}
+#verse .verse-nav span {color:var(--verse-accent)}
+#verse .verse-hero {display:grid;grid-template-columns:1fr minmax(0,220px);gap:1rem;align-items:center;min-height:290px;margin-bottom:24px}
+#verse .verse-hero p:not(.verse-overline) {max-width:49ch;color:#d5dbea}
+#verse .verse-overline {color:var(--verse-accent);font-size:.8rem;font-weight:800;letter-spacing:.11em}
+#verse .verse-emblem {
+  aspect-ratio:1;margin:auto;width:min(100%,200px);display:grid;place-items:center;
+  background:radial-gradient(ellipse,#343567 0%,#25274a 42%,transparent 72%);position:relative;isolation:isolate
+}
+#verse .verse-emblem::before,#verse .verse-emblem::after {
+  content:"";position:absolute;inset:14%;border:1px solid #7778aa;transform:rotate(45deg);border-radius:12px
+}
+#verse .verse-emblem::after {inset:22%;border-color:#b1b0e0;transform:rotate(22.5deg)}
+#verse .verse-emblem span {width:42%;aspect-ratio:1;background:linear-gradient(145deg,#fffde8,var(--verse-accent) 50%,#8d58cb);clip-path:polygon(50% 0,100% 35%,82% 100%,18% 100%,0 35%);transform:rotate(-10deg);z-index:1}
+#verse .verse-moth span {clip-path:polygon(0 6%,50% 38%,100% 6%,90% 75%,50% 96%,10% 75%);background:linear-gradient(135deg,#82f3fa,#ae91fa)}
+#verse .verse-echo span {border-radius:50%;clip-path:none;background:repeating-radial-gradient(circle,#eee8ff 0 9%,#543eb4 10% 23%)}
+#verse .verse-boss {display:grid;grid-template-columns:minmax(60px,128px) 1fr;gap:20px;align-items:center;margin:14px 0}
+#verse .verse-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px;margin:1rem 0}
+#verse .verse-card {background:var(--verse-surface);border:1px solid #3e4867;border-radius:14px;padding:clamp(14px,2vw,23px);margin:10px 0;min-width:0}
+#verse .verse-grid .verse-card {margin:0;display:flex;flex-direction:column;align-items:flex-start}
+#verse .verse-grid .verse-card button {margin-top:auto}
+#verse .verse-topics,#verse .verse-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:9px;margin:.8rem 0}
+#verse .verse-topics label {display:flex;align-items:center;gap:.55rem;min-height:36px}
+#verse button.verse-option {text-align:left;background:#252e4b;color:var(--verse-text);border-color:#536188}
+#verse .verse-option span,#verse .verse-pin strong {color:var(--verse-accent);font-weight:900}
+#verse button.is-right {background:#185446;border-color:#83efc5}
+#verse button.is-wrong {background:#622f49;border-color:#ffa3bd}
+#verse .verse-feedback {margin:.6rem 0 1rem}
+#verse .verse-meter {display:block;margin:.45rem 0}
+#verse .verse-meter b {float:right}
+#verse progress {width:100%;accent-color:var(--verse-accent)}
+#verse summary {cursor:pointer;font-weight:800}
+#verse .verse-dot {display:inline-block;width:.8em;height:.8em;margin-right:.35em;border-radius:50%}
+#verse .verse-pin strong {font-size:1.6em;letter-spacing:.14em}
+#verse .verse-review li {margin-bottom:1.1rem}
+#verse .verse-winner {font-size:1.4rem;color:var(--verse-accent);font-weight:800}
+@media(max-width:520px){
+  #verse .verse-hero {grid-template-columns:1fr 60px;min-height:auto;padding:18px 0}
+  #verse .verse-options {grid-template-columns:1fr}
+}
+

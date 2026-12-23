@@ -25,7 +25,7 @@
   const link=(id)=>'<a class="card" href="#studio-'+id+'"><span style="font-size:1.6em">'+labels[id][0]+'</span><h3>'+esc(labels[id][1])+'</h3><p class="muted">'+esc(labels[id][2])+'</p></a>';
   function hub(){return '<a class="crumb" href="#play">‹ Play</a><h1>Game Studio</h1><p class="muted">Akıllı tahtada aynı ekrandan oynayın. Canlı telefon katılımı ayrı bir seçenek olarak sunulur.</p>'+
    [['LP & card battles',E.categories.slice(0,4)],['Traditional word games',E.categories.slice(4)]].map(([title,ids])=>'<section class="sec"><h2>'+title+'</h2><div class="grid">'+ids.map(link).join('')+'</div></section>').join('')+
-   '<section class="sec qcard"><h2>Phone participation</h2><p>Öğrenciler PIN ile canlı quiz veya LP Duel oyununa katılabilir.</p><a class="btn" href="#live" data-studio-live>Set up live game</a></section>';}
+   '<section class="sec qcard"><h2>Grammar Verse</h2><p>Boss Battles, Practice Arena ve kodla sınıf yarışları.</p><a class="btn" href="#grammar-verse">Grammar Verse</a></section><section class="sec qcard"><h2>Phone participation</h2><p>Öğrenciler PIN ile canlı quiz veya LP Duel oyununa katılabilir.</p><a class="btn" href="#live" data-studio-live>Set up live game</a></section>';}
   function setup(id){const l=labels[id];return '<a class="crumb" href="#game-studio">‹ Game Studio</a><h1>'+l[0]+' '+esc(l[1])+'</h1><p class="muted">'+esc(l[2])+'</p>'+
    (['grammar-cards','skills-cards','speaking-cards'].includes(id)?'<p><a class="btn alt" href="#live" data-studio-card="'+id.split('-')[0]+'">Play on phones</a></p>':'')+
    '<form id="studio-setup" class="qcard" style="display:grid;gap:12px;max-width:640px"><label>Players or teams, one per line<br><textarea id="studio-names" rows="4" required>Team A\nTeam B</textarea></label>'+
