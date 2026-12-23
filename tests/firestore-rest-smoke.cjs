@@ -62,7 +62,7 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
    const body=await res.text();assert.equal(res.ok,expect,'commit '+who+' '+res.status+' '+body);
   }
   // Doğa 10.5 Run canlı yarış odaları
-  const rm={host:'racer1',seed:7,limit:120,phase:'lobby',t:0,board:[]},pl={name:'Ali',char:3,score:0,d:0,lane:0,over:false};
+  const rm={host:'racer1',seed:7,limit:120,phase:'lobby',t:0,board:[]},pl={name:'Ali',char:4,score:0,d:0,lane:0,over:false};
   await commit('racer1',[['raceRooms/654321',{...rm,createdAt:true}]]);
   await commit('racer2',[['raceRooms/654322',{...rm,createdAt:true}]],false);
   await commit('racer1',[['raceRooms/12',{...rm,createdAt:true}]],false);
