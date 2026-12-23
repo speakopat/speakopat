@@ -265,13 +265,14 @@ let WR={lv:'all'};
 function writeView(){
  const pool=WR.lv==='all'?W:W.filter(w=>w.lv===WR.lv);WR.pool=pool;
  const draft=store.get('draft',{p:null,t:''});
+ if(draft.w&&W[draft.p]?.p!==draft.w.p){let i=W.findIndex(x=>x.p===draft.w.p);if(i<0)i=W.push(draft.w)-1;draft.p=i;store.set('draft',draft);} // konu listesi her açılışta yeniden karışıyor
  return `<h1>Writing wheel</h1><p class="muted">Seviyeni seç, çarkı çevir, gelen konuyu yaz. Taslağın bu cihazda otomatik kaydedilir.</p>
  <div class="row" style="margin-bottom:16px"><label for="wlv"><b>Level</b></label><select id="wlv">${['all',...LVS.filter(l=>W.some(w=>w.lv===l))].map(l=>`<option value="${l}" ${WR.lv===l?'selected':''}>${l==='all'?'All levels':l} (${l==='all'?W.length:W.filter(w=>w.lv===l).length})</option>`).join('')}</select></div>
  <div class="spin">${wheelSvg(pool.map(w=>w.lv+' '+w.ty))}<div class="prompt" id="wcard">${draft.p!=null&&W[draft.p]?wCard(W[draft.p]):'<span class="chip">Ready</span><div class="big">Spin the wheel to get a writing task.</div>'}</div></div>
  <div class="sec"><h2>Your writing</h2><textarea id="wta" placeholder="Start writing here…">${esc(draft.t)}</textarea><div class="row"><span id="wc" class="muted">0 words</span><button class="btn sm" id="wcopy">Copy text</button><button class="btn sm alt" id="wclear">Clear</button><button class="btn sm" id="wdone">I finished (+30 XP)</button><span id="wmsg" class="muted"></span></div>
  <h3 style="margin-top:20px">Checklist</h3><ul class="check">${['Paragraflara böldüm (giriş, gelişme, sonuç).','Konunun dilbilgisi yapısını en az 3 kez kullandım.','Bağlaçlar kullandım (first, however, because, so...).','Kelime sayısına uydum.','Büyük harf, nokta ve yazımı kontrol ettim.'].map((c,k)=>`<li><label><input type="checkbox" data-ck="${k}"> ${c}</label></li>`).join('')}</ul></div>`;
 }
-function wCard(w){const u=U.find(x=>x.id===w.u);return `<span class="chip" style="background:${u.color};color:#fff">${w.lv} · ${esc(w.ty)} · ${w.w} words</span><div class="big">${esc(w.p)}</div><p><b>Grammar focus:</b> Unit ${u.n} ${esc(u.title)}<br><span class="muted">${esc(w.h)}</span></p><a href="#u-${u.id}">Review Unit ${u.n} ›</a>`}
+function wCard(w){const u=U.find(x=>x.id===w.u);return `<span class="chip" style="background:${u.color};color:#fff">${w.lv} · ${esc(w.ty)} · ${w.w.replace(/ words$/,'')} words</span><div class="big">${esc(w.p)}</div><p><b>Grammar focus:</b> Unit ${u.n} ${esc(u.title)}<br><span class="muted">${esc(w.h)}</span></p><a href="#u-${u.id}">Review Unit ${u.n} ›</a>`}
 function progressView(){
  const s=scores(),h=store.get('hist',[]);
  const d=daily();
@@ -481,7 +482,7 @@ app.addEventListener('click',e=>{
  if(b.id==='nextq'){Q.i++;Q.answered=false;app.innerHTML=quizView();bind();return}
  if(b.id==='again'&&location.hash==='#q-'+Q.key){e.preventDefault();route();return}
  if(b.id==='spinb'){b.disabled=true;const isW=!!document.getElementById('wcard');const n=isW?WR.pool.length:SP.segs.length;
-  spinTo(n,k=>{b.disabled=false;if(isW){playPracticePrompt('writing-wheel');const w=WR.pool[k];document.getElementById('wcard').innerHTML=wCard(w);const d=store.get('draft',{p:null,t:''});d.p=W.indexOf(w);store.set('draft',d)}else showSpeak(k)});return}
+  spinTo(n,k=>{b.disabled=false;if(isW){playPracticePrompt('writing-wheel');const w=WR.pool[k];document.getElementById('wcard').innerHTML=wCard(w);const d=store.get('draft',{p:null,t:''});d.p=W.indexOf(w);d.w=w;store.set('draft',d)}else showSpeak(k)});return}
  if(b.id==='tgo'){runTimer(+document.getElementById('spt').value);return}
  if(b.id==='again2'){showSpeak(SP.last);return}
  if(b.id==='bigb'){document.body.classList.toggle('big');b.textContent=document.body.classList.contains('big')?'Normal size':'Big screen';return}
@@ -1374,7 +1375,7 @@ const _pmG=practiceMenu;practiceMenu=function(){const h=_pmG.apply(this,argument
  const have=new Set(S.map(x=>x.q));
  (GB.spk||[]).forEach(([u,t,lv,tpl])=>{if(!okU(u))return;fillAll(tpl,24).forEach(q=>{if(!have.has(q)){have.add(q);S.push({u,t,q,lv,src:'gen'})}})});
  const uOf=(ty,lv)=>{const want=/C1|C2/.test(lv)&&U.some(u=>u.id==='adv')?'adv':/essay|for and against|opinion|saggio|argoment/i.test(ty)?'u8':/report|proposal|rapporto|proposta/i.test(ty)?'u4':/review|recensione/i.test(ty)?'u5':/description|sentences|frasi|descrizione/i.test(ty)?'u2':'u1';return (U.find(u=>u.id===want)||U[0]).id};
- const hw=new Set(W.map(x=>x.p));(GB.wr||[]).forEach(([lv,ty,w,tpl,h])=>fillAll(tpl,14).forEach(p=>{if(!hw.has(p)){hw.add(p);W.push({lv,ty,u:uOf(ty,lv),w,p,h})}}));
+ const hw=new Set(W.map(x=>x.p));(GB.wr||[]).forEach(([lv,ty,w,tpl,h])=>fillAll(tpl,14).forEach(p=>{if(!GIT)p=p.replace(/ a app\b/,' an app').replace(/^("(?:Social media|Homework|Fast food|Public transport)) do /,'$1 does ').replace(/(What (?:social media|homework|fast food|public transport)) have /,'$1 has ');if(!hw.has(p)){hw.add(p);W.push({lv,ty,u:uOf(ty,lv),w,p,h})}}));
  const F=SPK.fun;if(F){F.funny=F.funny||[];const hf=new Set(F.funny.map(x=>x[1]));const addf=(lv,q)=>{if(!hf.has(q)){hf.add(q);F.funny.push([lv,q])}};
   const WY=GB.wyr||[];WY.forEach(([a,b])=>addf('A2',GIT?`Preferiresti ${a} o ${b}?`:`Would you rather ${a} or ${b}?`));const flat=WY.flat();for(let i=0;i<160;i++){const a=gpick(flat),b=gpick(flat);if(a!==b)addf(gpick(['A2','B1']),GIT?`Preferiresti ${a} o ${b}?`:`Would you rather ${a} or ${b}?`)}
   (GB.whatif||[]).forEach(q=>addf('B1',q));(GB.roles||[]).forEach(([a,b])=>{addf('B1',GIT?`Gioco di ruolo: tu sei ${a}, il tuo compagno è ${b}. Recitate una conversazione di 1 minuto.`:`Role-play: you are ${a} and your partner is ${b}. Act out a one-minute conversation.`);addf('B2',GIT?`Gioco di ruolo: tu sei ${b}, il tuo compagno è ${a}.`:`Role-play: you are ${b} and your partner is ${a}. Who wins the argument?`)});
@@ -1910,8 +1911,10 @@ SPKSPEECH.install({getPron:()=>window.SPKPRON,getLocal:()=>PH.words||[],lang:fea
 const grammarGuide=SPKGRAMMAR.create({app,esc,lang:featureLang,units:U,source:SPKGRAMMARDATA,sayBtn,curriculum:SPKCURRICULUM});
 const phrasal=SPKPHRASAL.create({app,esc,speak,startSound:playStartQ,questionSound:playNewQ,answerSound,rows:SPKPHRASAL.parse(SPKPHRASALDATA)});
 const bastanSona=SPKBASTAN.create({app,esc,units:U,store,refresh:()=>route(),startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone});
+const writing=GIT?null:SPKWRITE.create({app,esc,store,sayBtn,addXP,notify,refresh:()=>route(),startSound:playStartQ,answerSound,doneSound:playDone,texts:SPKWCTEXT,fixed:SPKWSTEXT,packs:SPKWSDATA,prompts:W});
+if(writing){const cardBefore=wCard,viewBefore=writeView;wCard=function(w){return cardBefore(w)+writing.cardButton(w);};writeView=function(){return viewBefore.apply(this,arguments).replace('</h1>','</h1><div class="row learn-extra" style="margin-bottom:8px">'+writing.button+'</div>').replace('<div class="sec"><h2>Your writing</h2>','<div id="wsample"></div>$&');};}
 const oldLearnGuide=learn;
-learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec learn-extra">'+(!GIT?'<a class="btn" href="#bastan-sona">Baştan Sona İngilizce</a>':'')+'<a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a><a class="btn alt" href="#literature">📚 Literature</a><a class="btn alt" href="#dictionary">📖 Dictionary</a></div>');};
+learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec learn-extra">'+(!GIT?'<a class="btn" href="#bastan-sona">Baştan Sona İngilizce</a>'+writing.button:'')+'<a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a><a class="btn alt" href="#literature">📚 Literature</a><a class="btn alt" href="#dictionary">📖 Dictionary</a></div>');};
 const oldVocabGuide=vocabHome;
 vocabHome=function(){return oldVocabGuide.apply(this,arguments).replace('</h1>','</h1>'+(!GIT?'<div class="row sec"><a class="btn" href="#phrasal">Phrasal verbs</a></div>':''));};
 const deepLibrary=SPKDEEP.create({app,esc,sayBtn});
@@ -1926,7 +1929,7 @@ const maze=window.SPKMAZE?.create({app,esc,store,startSound:playStartQ,answerSou
  }});
 const previousRoute=route;
 route=function(){if(window.SPKVERSE?.active())return;if(window.SPKDOGA?.has(location.hash.slice(1))&&SPKDOGA.open(location.hash.slice(1)))return; // oturum yenilenince oyun baştan yüklenmesin
- if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
+ if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||writing?.route()||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;
 quizView=function(){if(Q&&Q.i<Q.pool.length&&(soundedQuiz!==Q||soundedIndex!==Q.i)){const opening=soundedQuiz!==Q&&Q.i===0;soundedQuiz=Q;soundedIndex=Q.i;opening?playStartQ():playNewQ();}return renderQuiz.apply(this,arguments);};
 SPKMULTISOURCES.install(app);
