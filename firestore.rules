@@ -477,6 +477,71 @@ service cloud.firestore {
         && request.resource.data.classes.size() <= 200;
     }
 
+
+    match /verseArcadeRooms/{pin} {
+      function arcadeRoomPath() {
+        return /databases/$(database)/documents/verseArcadeRooms/$(pin);
+      }
+      function arcadeRoom() { return get(arcadeRoomPath()).data; }
+      function arcadeActive(d) {
+        return member(d.schoolId) && sp().role in ['teacher','student']
+          && request.time < d.createdAt + duration.value(4, 'h');
+      }
+      function arcadeHost(d) { return arcadeActive(d) && d.host == request.auth.uid; }
+      function arcadeState(d) {
+        return d.state is map && d.state.players is list && d.state.players.size() == d.players.size()
+          && d.players is list && d.players.size() >= 2 && d.players.size() <= 8;
+      }
+      allow get: if signedIn() && arcadeActive(resource.data);
+      allow create: if signedIn() && pin.matches('[0-9]{6}')
+        && arcadeHost(request.resource.data)
+        && request.resource.data.keys().hasOnly(['host','schoolId','mode','seed','phase','round','createdAt'])
+        && request.resource.data.mode in ['sprint','shots','clash','relay','story','reddertude','decks','boss','practice','daily']
+        && request.resource.data.seed is int && request.resource.data.seed >= 0 && request.resource.data.seed <= 4294967295
+        && request.resource.data.phase == 'lobby' && request.resource.data.round == 0
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && arcadeHost(resource.data) && (
+        (resource.data.phase == 'lobby' && request.resource.data.phase == 'seeding'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase']))
+        || (resource.data.phase == 'seeding' && request.resource.data.phase == 'play'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase','state','players','openedAt'])
+          && arcadeState(request.resource.data) && request.resource.data.openedAt == request.time)
+        || (resource.data.phase == 'play' && request.resource.data.phase == 'grading'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase']))
+        || (resource.data.phase == 'grading' && request.resource.data.phase in ['review','end']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase','state','result','reviewedAt'])
+          && arcadeState(request.resource.data) && request.resource.data.result is map
+          && request.resource.data.reviewedAt == request.time)
+        || (resource.data.phase == 'review' && request.resource.data.phase == 'play'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase','round','openedAt'])
+          && request.resource.data.round == resource.data.round + 1 && request.resource.data.round <= 11
+          && request.resource.data.openedAt == request.time)
+      );
+      match /members/{uid} {
+        allow get, list: if signedIn() && arcadeActive(arcadeRoom());
+        allow create: if signedIn() && uid == request.auth.uid
+          && arcadeActive(getAfter(arcadeRoomPath()).data) && getAfter(arcadeRoomPath()).data.phase == 'lobby'
+          && request.resource.data.keys().hasOnly(['name','pilot','deck','joinedAt'])
+          && request.resource.data.joinedAt == request.time
+          && request.resource.data.name == sp().name
+          && request.resource.data.pilot is int && request.resource.data.pilot >= 0 && request.resource.data.pilot < 14
+          && request.resource.data.deck in ['swift','guard','tact'];
+      }
+      match /moves/{id} {
+        allow get: if signedIn() && arcadeActive(arcadeRoom())
+          && (arcadeHost(arcadeRoom()) || id.matches(request.auth.uid + '_[0-9]+'));
+        allow list: if signedIn() && arcadeHost(arcadeRoom());
+        allow create: if signedIn() && arcadeActive(arcadeRoom()) && arcadeRoom().phase == 'play'
+          && request.auth.uid in arcadeRoom().players
+          && request.resource.data.keys().hasOnly(['uid','round','move','answer','spoken','submittedAt'])
+          && request.resource.data.uid == request.auth.uid && request.resource.data.round == arcadeRoom().round
+          && id == request.auth.uid + '_' + string(arcadeRoom().round)
+          && request.resource.data.move is int && request.resource.data.move >= -1 && request.resource.data.move <= 3
+          && request.resource.data.answer is int && request.resource.data.answer >= -1 && request.resource.data.answer <= 3
+          && request.resource.data.spoken is bool && request.resource.data.submittedAt == request.time
+          && request.time < arcadeRoom().openedAt + duration.value(25, 's');
+      }
+    }
     match /grammarVerseRooms/{pin} {
       function verseRoom() { return get(/databases/$(database)/documents/grammarVerseRooms/$(pin)).data; }
       function verseHost(d) { return teacher(d.schoolId) && d.host == request.auth.uid; }

@@ -228,6 +228,43 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
   await no('PATCH',bracketPath+mask('phase','correct','explanation','board','knockout'),{phase:'reveal',correct:1,explanation:'Use am with I.',board:[],knockout:{...seededBracket,active:[3],results:[{matches:[]}]}},'t1');
   await ok('PATCH',bracketPath+mask('phase','correct','explanation','board','knockout'),{phase:'reveal',correct:1,explanation:'Use am with I.',board:[],knockout:{...seededBracket,active:[1],results:[{matches:[{a:1,b:2,winner:1}]}]}},'t1');
 
+
+  const arcade='verseArcadeRooms/224466';
+  const arcadeBase={host:'t1',schoolId:'t1',mode:'reddertude',seed:123,phase:'lobby',round:0};
+  const arcadeMember={name:gvMember.name,pilot:0,deck:'swift',joinedAt:'__TIME__'};
+  await commit('t1',[[arcade,{...arcadeBase,createdAt:true}],[arcade+'/members/t1',{name:t.name,pilot:1,deck:'tact',joinedAt:'__TIME__'}]]);
+  await no('GET',arcade,null,'outsider');
+  await no('GET','verseArcadeRooms',null,'s1');
+  await ok('GET',arcade,null,'s1');
+  await commit('s1',[[arcade+'/members/s1',{...arcadeMember,name:'Forged'}]],false);
+  await commit('s1',[[arcade+'/members/s1',arcadeMember]]);
+  await no('PATCH',arcade+mask('phase'),{phase:'seeding'},'s1');
+  await ok('PATCH',arcade+mask('phase'),{phase:'seeding'},'t1');
+  await commit('s2',[[arcade+'/members/s2',{...arcadeMember,name:'Ben'}]],false);
+  function arcadeUpdate(fields,transform){
+    return {update:{name:'projects/'+project+'/databases/(default)/documents/'+arcade,
+      fields:Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,val(v)]))},
+      updateMask:{fieldPaths:Object.keys(fields)},
+      ...(transform?{updateTransforms:[{fieldPath:transform,setToServerValue:'REQUEST_TIME'}]}:{})};
+  }
+  const arena={players:[{uid:'t1'},{uid:'s1'}],node:'start'};
+  await verseCommit('s1',arcadeUpdate({phase:'play',players:['t1','s1'],state:arena},'openedAt'),false);
+  await verseCommit('t1',arcadeUpdate({phase:'play',players:['t1','s1'],state:arena},'openedAt'),true);
+  const move={uid:'s1',round:0,answer:-1,move:1,spoken:false,submittedAt:'__TIME__'};
+  await commit('s1',[[arcade+'/moves/s1_0',{...move,uid:'t1'}]],false);
+  await commit('s1',[[arcade+'/moves/s1_0',move]]);
+  await commit('s1',[[arcade+'/moves/s1_0',move]],false);
+  await commit('s2',[[arcade+'/moves/s2_0',{...move,uid:'s2'}]],false);
+  await no('GET',arcade+'/moves',null,'s1');
+  await ok('GET',arcade+'/moves/s1_0',null,'s1');
+  await ok('GET',arcade+'/moves',null,'t1');
+  await no('GET',arcade+'/moves/s1_0',null,'s2');
+  await ok('PATCH',arcade+mask('phase'),{phase:'grading'},'t1');
+  await verseCommit('s1',arcadeUpdate({phase:'review',state:arena,result:{event:'route'}},'reviewedAt'),false);
+  await verseCommit('t1',arcadeUpdate({phase:'review',state:{...arena,node:'rail'},result:{event:'route'}},'reviewedAt'),true);
+  await verseCommit('t1',arcadeUpdate({phase:'play',round:2},'openedAt'),false);
+  await verseCommit('t1',arcadeUpdate({phase:'play',round:1},'openedAt'),true);
+
   console.log('Firestore rules smoke passed');
  }finally{proc.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

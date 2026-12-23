@@ -16,6 +16,7 @@
     catch { /* The current session is still playable. */ }
   }
   const button = (name, label, extra = '') => '<button type="button" data-verse="'+name+'" '+extra+'>'+label+'</button>';
+  const roomLinks = mode => '<div class="verse-room-links"><a href="#grammar-verse-play/'+mode+'/host">Oda Aç</a><a href="#grammar-verse-play/'+mode+'/join">Kodla Katıl</a></div>';
   const topicInputs = () => '<fieldset><legend>Konular</legend><div class="verse-topics">'+Object.entries(C.topics).map(([id,title])=>'<label><input type="checkbox" name="topic" value="'+id+'"> '+title+'</label>').join('')+'</div></fieldset>';
   function paint(content, focus = true) {
     const root = app();
@@ -41,7 +42,7 @@
   }
   function setup(mode) {
     const boss = mode === 'boss';
-    paint(title(boss?'Boss Battles':'Practice Arena')+'<form class="verse-card" data-setup="'+mode+'">'+
+    paint(title(boss?'Boss Battles':'Practice Arena')+roomLinks(mode)+'<form class="verse-card" data-setup="'+mode+'">'+
       (boss?'<label>Rakip <select name="boss">'+C.bosses.map(x=>'<option value="'+x.id+'">'+x.name+' · '+x.hp+' HP</option>').join('')+'</select></label><p>Her üçüncü ardışık doğru cevap iki hasar verir. Yanlış cevapta bir can gider.</p>':'<p>Cevabından sonra kuralı oku. Süre sınırı yok.</p>')+
       topicInputs()+'<p>Seçim boşsa tüm konular kullanılır.</p><button>Başlat</button></form>');
   }
@@ -75,7 +76,7 @@
     const q = round.deck[round.index];
     const last = round.log.at(-1);
     const isBoss = round.mode==='boss';
-    paint(title(isBoss?round.boss.name:round.mode==='daily'?'Günlük Görev':'Practice Arena')+
+    paint(title(isBoss?round.boss.name:round.mode==='daily'?'Günlük Görev':'Practice Arena')+roomLinks(round.mode)+
       (isBoss?'<div class="verse-boss"><div class="verse-emblem verse-'+round.boss.id+'" aria-hidden="true"><span></span></div><div>'+meter('Rakip',round.hp,round.boss.hp)+meter('Sen',round.life,round.boss.life)+'<p>Seri: '+round.chain+'</p></div></div>':'')+
       '<section class="verse-card"><p class="verse-overline">'+e(C.topics[q.topic])+' · '+(round.index+1)+' / '+round.deck.length+'</p><h2>'+e(q.prompt)+'</h2>'+
       choices(q,'answer',round.feedback,last?.choice)+
@@ -112,8 +113,9 @@
       C.skins.map(skin=>'<article class="verse-card"><h2><span class="verse-dot" style="background:'+skin.hue+'"></span>'+skin.label+'</h2>'+
       (progress.skin===skin.id?'<p>Seçili görünüm</p>':button('skin',progress.unlocked.includes(skin.id)?'Kullan':skin.cost+' jetonla aç','data-id="'+skin.id+'"'))+'</article>').join('')+'</div><p role="status" data-verse-status></p>');
   }
+  const bracketRoomLinks='<div class="verse-room-links"><a href="#grammar-verse-live/tournament">Oda Aç</a><a href="#grammar-verse-live">Kodla Katıl</a></div>';
   function bracketSetup() {
-    paint(title('Tahta Turnuvası')+'<form class="verse-card" data-bracket><p>Takımlar aynı cihazda sırayla cevaplar. Eşitlikte sonraki tura çıkmak için yeni bir eşleşme oynanır.</p><div class="verse-grid">'+
+    paint(title('Tahta Turnuvası')+bracketRoomLinks+'<form class="verse-card" data-bracket><p>Takımlar aynı cihazda sırayla cevaplar. Eşitlikte sonraki tura çıkmak için yeni bir eşleşme oynanır.</p><div class="verse-grid">'+
       Array.from({length:8},(_,i)=>'<label>Takım '+(i+1)+' <input name="team" maxlength="25" required value="Takım '+(i+1)+'"></label>').join('')+
       '</div>'+topicInputs()+'<button>Fikstürü oluştur</button><p role="status" data-verse-status></p></form>');
   }
@@ -124,12 +126,12 @@
     const p=bracket.current;
     if (!p) {
       const champ=bracket.stages[2]?.[0]?.winner;
-      paint(title('Turnuva Fikstürü')+'<div class="verse-grid">'+stages+'</div>'+
+      paint(title('Turnuva Fikstürü')+bracketRoomLinks+'<div class="verse-grid">'+stages+'</div>'+
         (champ?'<p class="verse-winner">Şampiyon: '+e(champ)+'</p>'+button('league','Sınıf Ligini aç'):button('match','Sonraki maçı aç')));
       return;
     }
     const q=p.deck[p.turn];
-    paint(title('Tahta Turnuvası')+'<p>'+p.match.teams.map((x,i)=>e(x)+' '+p.score[i]).join(' · ')+'</p><section class="verse-card">'+
+    paint(title('Tahta Turnuvası')+bracketRoomLinks+'<p>'+p.match.teams.map((x,i)=>e(x)+' '+p.score[i]).join(' · ')+'</p><section class="verse-card">'+
       (q?'<p>Sıra: <b>'+e(p.match.teams[p.turn%2])+'</b></p><h2>'+e(q.prompt)+'</h2>'+choices(q,'match-answer',!!p.feedback,p.feedback?.choice)+
       (p.feedback?'<p role="status">'+e(q.explanation)+'</p>'+button('match-next','Devam et'):''):'')+'</section>');
     if(p.feedback)app()?.querySelector('[data-verse="match-next"]')?.focus();
@@ -211,12 +213,14 @@
     bracketView();
   }
   function mount() {
-    const live=location.hash.startsWith('#grammar-verse-live');
+    const online=location.hash.startsWith('#grammar-verse-play/');
+    const live=online||location.hash.startsWith('#grammar-verse-live');
     const root=app();
     if(!root || root.dataset.mounted)return;
     root.dataset.mounted=location.hash;root.dataset.auth=live?String(window.DOGA_CTX?.().authReady)+':'+(window.DOGA_CTX?.().me?.uid||''):'local';
+    if(online){window.SPKVERSEONLINE.mount({root,paint,title,e,audio,meter});return;}
     if(live){window.SPKVERSELIVE.mount({root,paint,title,button,topicInputs,e,audio,meter});return;}
-    if(location.hash==='#grammar-verse-arcade'){window.SPKVERSEARCADE.mount({root,paint,title,e,audio,meter});return;}
+    if(location.hash==='#grammar-verse-arcade'||location.hash.startsWith('#grammar-verse-arcade/')){window.SPKVERSEARCADE.mount({root,paint,title,e,audio,meter});return;}
     root.addEventListener('click',actions);root.addEventListener('submit',submit);
     home();
   }

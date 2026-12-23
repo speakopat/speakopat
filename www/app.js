@@ -429,7 +429,7 @@ function route(){
  else if(h.startsWith('vs-')){html=vocabSetView(h.slice(3));tab='vocab'}
  else if(h.startsWith('fc-')){FC=null;html=flashView(h.slice(3));tab='vocab'}
  else if(h.startsWith('vm-')){MT=null;html=matchView(h.slice(3));tab='vocab'}
- else if(h==='grammar-verse'||h==='grammar-verse-arcade'||h==='grammar-verse-live'||/^grammar-verse-live\/[0-9]{6}$/.test(h)){html=SPKVERSE.view();tab='grammar-verse'}
+ else if(h==='grammar-verse'||(h==='grammar-verse-arcade'||h.startsWith('grammar-verse-arcade/'))||h.startsWith('grammar-verse-play/')||h==='grammar-verse-live'||h==='grammar-verse-live/tournament'||/^grammar-verse-live\/[0-9]{6}$/.test(h)){html=SPKVERSE.view();tab='grammar-verse'}
  else if(window.SPKDOGA?.has(h)){html=SPKDOGA.view(h);tab='doga-run'}
  else if(h==='practice'){html=practiceMenu();tab='practice'}
  else if(h.startsWith('q-')){html=startQuiz(h.slice(2));tab='practice'}

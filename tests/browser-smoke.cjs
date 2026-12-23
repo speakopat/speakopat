@@ -76,6 +76,8 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
    await evalJS("document.querySelector('[data-id=swift]').click();document.querySelector('[data-id=Spark]').click()");
    assert.equal(await evalJS("document.querySelectorAll('.verse-option').length"),4);
   }
+  const roomLinks=await evalJS("Array.from(document.querySelectorAll('.verse-arc-header + .verse-room-links a')).map(a=>a.hash)");
+  assert.deepEqual(roomLinks,['#grammar-verse-play/'+mode+'/host','#grammar-verse-play/'+mode+'/join']);
   await evalJS("document.querySelector('[data-arc=hub]').click()");
  }
 

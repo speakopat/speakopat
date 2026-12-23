@@ -3,7 +3,8 @@
   const C=window.SPKVERSECORE;
   function mount({root,paint,title,topicInputs,e,audio,meter}) {
     let unsubscribe, stopRoster, rosterCount=0, timer, pin='', profile, game, me, fb, busy=false, ownChoice, lastRound=-1, lastPhase='';
-    const screen=location.hash.split('/')[1]||'';
+    const entry=location.hash.split('/')[1]||'';
+    const screen=/^[0-9]{6}$/.test(entry)?entry:'';
     const sessionKey=()=> 'spk-verse-live:'+me.uid+':'+pin;
     const room=()=>fb.doc(fb.db,'grammarVerseRooms',pin);
     const answer=round=>fb.doc(room(),'answers',me.uid+'_'+round);
@@ -36,7 +37,7 @@
         '<label>Soru süresi <select name="seconds"><option>15</option><option selected>25</option><option>40</option><option>60</option></select></label>'+
         '<label>Can puanı <select name="life"><option>2000</option><option selected>4000</option><option>8000</option></select></label>'+
         '<label>Takım sayısı <select name="teams"><option value="0">Bireysel</option><option>2</option><option>3</option><option>4</option></select></label></div>'+
-        '<label>Çevrimiçi eleme turnuvası <select name="knockout"><option value="0">Kapalı</option><option value="2">2 takım · Final</option><option value="4">4 takım · Yarı final</option><option value="8">8 takım · Çeyrek final</option></select></label><p>Onaylı okul öğrencileri kodla katılır. Eleme turnuvasında takımlar lobi kapanınca dengeli dağıtılır. Fikstür, eşitlikte önce doğru cevap hızını, ardından takım numarasını kullanır.</p><button>Kod oluştur</button></form>':'';
+        '<label>Çevrimiçi eleme turnuvası <select name="knockout"><option value="0">Kapalı</option><option value="2"'+(entry==='tournament'?' selected':'')+'>2 takım · Final</option><option value="4">4 takım · Yarı final</option><option value="8">8 takım · Çeyrek final</option></select></label><p>Onaylı okul öğrencileri kodla katılır. Eleme turnuvasında takımlar lobi kapanınca dengeli dağıtılır. Fikstür, eşitlikte önce doğru cevap hızını, ardından takım numarasını kullanır.</p><button>Kod oluştur</button></form>':'';
       output(button('league','Okul Ligi')+create+'<form class="verse-card" data-live-join><h2>'+(host?'Odayı yeniden aç':'Oyun koduyla katıl')+'</h2><label>6 haneli kod <input name="pin" pattern="[0-9]{6}" inputmode="numeric" maxlength="6" required></label><button>Odayı aç</button></form>');
     }
     async function create(data) {

@@ -15,7 +15,7 @@
     let game,timer,keyHandler;
     const button=(action,label,extra='')=>'<button type="button" data-arc="'+action+'" '+extra+'>'+label+'</button>';
     const header=(name,body)=>paint(title(name)+'<div class="verse-arc-header">'+portrait(D.roster[pilot])+
-      ' <span>'+e(D.roster[pilot][0])+'</span>'+button('hub','Arcade menüsü')+'</div>'+body);
+      ' <span>'+e(D.roster[pilot][0])+'</span>'+button('hub','Arcade menüsü')+'</div><div class="verse-room-links"><a href="#grammar-verse-play/'+game.mode+'/host">Oda Aç</a><a href="#grammar-verse-play/'+game.mode+'/join">Kodla Katıl</a></div>'+body);
     const card=body=>'<section class="verse-card">'+body+'</section>';
     function portrait([name,hue,mark]){
       return '<span class="verse-pilot" style="--pilot:'+hue+'" aria-hidden="true">'+mark+'</span>';
@@ -25,7 +25,7 @@
       stop();game=null;
       paint(title('Grammar Verse Arcade')+'<p>Bir karakter seç, ardından kendi kuralları olan bir oyuna gir.</p>'+card('<h2>Karakterler</h2><div class="verse-roster">'+
         D.roster.map((entry,i)=>button('pilot',portrait(entry)+' '+e(entry[0]),'data-index="'+i+'" aria-pressed="'+(pilot===i)+'"')).join('')+'</div>')+
-        '<div class="verse-grid">'+Object.entries(D.titles).map(([id,[name,desc]])=>'<article class="verse-card"><h2>'+e(name)+'</h2><p>'+e(desc)+'</p>'+button('start','Oyna','data-id="'+id+'"')+'</article>').join('')+'</div>');
+        '<div class="verse-grid">'+Object.entries(D.titles).map(([id,[name,desc]])=>'<article class="verse-card"><h2>'+e(name)+'</h2><p>'+e(desc)+'</p>'+button('start','Oyna','data-id="'+id+'"')+'<div class="verse-room-links"><a href="#grammar-verse-play/'+id+'/host">Oda Aç</a><a href="#grammar-verse-play/'+id+'/join">Kodla Katıl</a></div></article>').join('')+'</div>');
     }
     function end(name,result) {
       game.finished=true;
@@ -200,7 +200,9 @@
       else if(arc==='story-route'&&g.story?.[id])jump(id);
     });
     window.addEventListener('hashchange',stop,{once:true});
-    hub();
+    const target=location.hash.split('/')[1];
+    if(Object.hasOwn(D.titles,target||''))start(target);
+    else hub();
   }
   window.SPKVERSEARCADE={mount};
 })();
