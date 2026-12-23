@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  const E=window.SPKVERSEONLINECORE, D=window.SPKVERSEARCADEDATA;
+  const E=window.SPKVERSEONLINECORE, D=window.SPKVERSEARCADEDATA, R=window.SPKVERSEREALCORE;
   function mount({root,paint,title,e,audio,meter}){
     const [,mode,entry]=location.hash.split('/');
     if(!Object.hasOwn(E.titles,mode)){paint(title('Oyun bulunamadı'));return;}
@@ -8,6 +8,7 @@
     let fb,me,profile,pin='',roomState,members=[],moves=new Map(),ownChoice=false;
     let closing=false,busy=false,session=0,lastRound=-1,lastAudio='',hostJob='',reviewSince=0;
     let roomOff,detailOff,clock,watchKey='';
+    let rtEvents=[],rtLatest,rtLastSlot=-1;const rtPending=new Map();
     const address=(suffix)=>'#grammar-verse-play/'+mode+(suffix?'/'+suffix:'');
     const el=()=>root.isConnected&&!closing;
     const room=()=>fb.doc(fb.db,'verseArcadeRooms',pin);
@@ -75,7 +76,7 @@
       if(el())enter();
     }
     function enter(){
-      stop();lastRound=-1;lastAudio='';setAddress(pin);const token=session;
+      stop();lastRound=-1;lastAudio='';rtEvents=[];rtLatest=null;rtLastSlot=-1;rtPending.clear();setAddress(pin);const token=session;
       roomOff=fb.onSnapshot(room(),{includeMetadataChanges:true},snap=>{
         if(!el()||token!==session||snap.metadata.hasPendingWrites)return;
         if(!snap.exists()){status('Oda kapanmış.');return;}
@@ -83,7 +84,7 @@
         if(g.round!==lastRound){lastRound=g.round;selection.answer=-1;selection.move=-1;ownChoice=false;}
         if(roomState?.phase!==g.phase&&g.phase==='review')reviewSince=Date.now();
         roomState=g;
-        const key=g.phase==='lobby'?'lobby':g.phase==='play'?'play:'+g.round:'';
+        const key=g.phase==='lobby'?'lobby':g.phase==='play'?'play:'+g.round:['running','realtime-finish'].includes(g.phase)?'realtime':'';
         if(key!==watchKey){detailOff?.();detailOff=null;watchKey=key;moves=new Map();if(key)observe(key,token);}
         render();auto();
       },err=>{if(el()&&token===session)status(message(err));});
@@ -91,11 +92,16 @@
         if(!el()){stop();return;}
         const label=root.querySelector('[data-vo-clock]');
         if(label)label.textContent='Kalan süre: '+secondsLeft()+' sn';
-        auto();
-      },500);
+        updateRealtime();auto();
+      },100);
     }
     function observe(key,token){
-      if(key==='lobby'){
+      if(key==='realtime'){
+        detailOff=fb.onSnapshot(sub('signals'),{includeMetadataChanges:true},snap=>{
+          if(token!==session||!el())return;
+          rtEvents=eventList(snap.docs,roomState);updateRealtime();auto();
+        },err=>status(message(err)));
+      }else if(key==='lobby'){
         detailOff=fb.onSnapshot(sub('members'),snap=>{
           if(token!==session||!el())return;
           members=snap.docs.map(doc=>({uid:doc.id,...doc.data()}));render();
@@ -145,6 +151,110 @@
           button('send','Hamleyi gönder')+'</div>':'<p>'+(sent?'Hamlen kaydedildi.':host()?'Oyuncuların hamlelerini bekle.':'Bu turu izliyorsun.')+'</p>')+
         (host()?'<p>'+moves.size+' hamle geldi.</p>':''));
     }
+
+    function stamp(value){return value?.toMillis?.()||0;}
+    const isRealtime=()=>R.modes.includes(mode);
+    function rtElapsed(g=roomState){
+      const start=stamp(g?.openedAt);
+      if(!start)return 0;
+      return Math.min(R.duration,Math.max(0,(stamp(g.closedAt)||Date.now())-start));
+    }
+    function eventList(docs,g){
+      const origin=stamp(g.openedAt);
+      return docs.filter(d=>!d.metadata.hasPendingWrites&&d.data().submittedAt).map(d=>{
+        const data=d.data();return {...data,at:stamp(data.submittedAt)-origin};
+      });
+    }
+    function rtModels(){
+      if(!roomState?.state)return null;
+      const recorded=new Map(rtEvents.map(a=>[a.uid+'_'+a.slot,a]));
+      for(const [id,a] of rtPending)if(!recorded.has(id))recorded.set(id,a);
+      return R.simulate(roomState,[...recorded.values()],rtElapsed());
+    }
+    function rtSection(g){
+      const playing=Boolean(player());
+      const controls=mode==='shots'?'<p>Şut için bir köşe seç. İki doğru cevap özel şut açar.</p>'+
+        ['Sol şut','Orta şut','Sağ şut'].map((label,i)=>button('rt-shot',label,'data-index="'+i+'"')).join(' '):
+        mode==='clash'?'<p>Rakibin şeridine geçip vur. Sorular özel hamleyi ve komboyu güçlendirir.</p>'+
+        ['Sol','Orta','Sağ'].map((label,i)=>button('rt-lane',label,'data-index="'+i+'"')).join(' ')+' '+
+        ['Vur','Savun','Özel vuruş'].map((label,i)=>button('rt-attack',label,'data-index="'+i+'"')).join(' '):
+        '<p>Engellerden şerit değiştirerek kaç. Cevapladığın sorular koşuyu kesmeden hız kazandırır.</p>'+
+        ['Sol','Orta','Sağ'].map((label,i)=>button('rt-lane',label,'data-index="'+i+'"')).join(' ');
+      return card('<p data-rt-clock></p><div class="verse-rt-field" data-rt-field></div>'+
+        (playing&&g.phase==='running'?'<div class="verse-rt-controls">'+controls+'</div><div data-rt-quiz></div>':'<p>Maçı izliyorsun.</p>')+
+        '<div data-rt-board></div>');
+    }
+    function updateRealtime(){
+      if(!el()||!['running','realtime-finish'].includes(roomState?.phase))return;
+      const field=root.querySelector('[data-rt-field]');
+      if(!field)return;
+      const match=rtModels();rtLatest=match;
+      if(!match)return;
+      const clock=root.querySelector('[data-rt-clock]');
+      clock.textContent=match.finish?'Maç sona erdi. Sonuç eşitleniyor…':'Eşzamanlı maç · '+Math.ceil((R.duration-match.clock)/1000)+' sn';
+      const current=match.players.find(p=>p.uid===me.uid);
+      const laneName=['Sol','Orta','Sağ'];
+      if(mode==='sprint'){
+        field.innerHTML=laneName.map((name,lane)=>'<div class="verse-rt-lane"><b>'+name+'</b>'+
+          match.barriers.filter(b=>b.lane===lane).map(b=>'<span class="verse-rt-barrier" style="--x:'+b.at+'%">▲</span>').join('')+
+          match.players.filter(p=>p.lane===lane).map(p=>'<span class="verse-rt-runner '+(p.uid===me.uid?'mine':'')+'" style="--x:'+Math.min(96,p.meters)+'%" title="'+e(p.name)+'">'+e(D.roster[p.pilot]?.[2]||'●')+'</span>').join('')+'</div>').join('');
+      }else if(mode==='shots'){
+        field.innerHTML='<div class="verse-rt-goal">'+laneName.map((name,lane)=>'<span class="'+(match.keeper===lane?'keeper':'')+'">'+name+(match.keeper===lane?' · Kaleci':'')+'</span>').join('')+
+          '</div><p>Takım 1 '+match.totals[0]+' · '+match.totals[1]+' Takım 2</p>'+
+          (match.ball&&match.clock-match.ball.at<1000?'<p>⚽ '+laneName[match.ball.to]+' · '+(match.ball.goal?'Gol!':'Kurtarış')+(match.ball.special?' · Özel şut':'')+'</p>':'');
+      }else{
+        field.innerHTML=laneName.map((name,lane)=>'<div class="verse-rt-lane verse-rt-fighters"><b>'+name+'</b>'+
+          match.players.filter(p=>p.lane===lane&&p.hp>0).map(p=>'<span class="verse-rt-fighter team-'+p.team+(p.uid===me.uid?' mine':'')+'">'+e(D.roster[p.pilot]?.[2]||'●')+' '+e(p.name)+'</span>').join('')+'</div>').join('')+
+          (match.flash&&match.clock-match.flash.at<900?'<p>'+e(match.flash.text)+'</p>':'');
+      }
+      root.querySelector('[data-rt-board]').innerHTML='<ul class="verse-online-board">'+match.players.map(p=>'<li>'+portrait(p)+' · '+
+        (mode==='sprint'?Math.floor(p.meters)+' m · '+p.hp+' can':mode==='shots'?p.goals+' gol · '+p.charge+' güç':p.hp+' can · '+p.charge+' güç')+'</li>').join('')+'</ul>';
+      const quiz=root.querySelector('[data-rt-quiz]');
+      if(current&&quiz){
+        const alive=mode==='shots'||current.hp>0;
+        const key=current.q+':'+Number(alive)+':'+Number(match.finish);
+        if(quiz.dataset.key!==key){
+          quiz.dataset.key=key;
+          const q=R.deck(mode,roomState.seed)[current.q%R.deck(mode,roomState.seed).length];
+          quiz.innerHTML=alive&&!match.finish?'<h3>'+e(q.prompt)+'</h3><div class="verse-options">'+q.choices.map((choice,i)=>button('rt-answer',e(choice),'data-index="'+i+'" class="verse-option"')).join('')+'</div>':'';
+        }
+      }
+      for(const button of root.querySelectorAll('.verse-rt-controls button')){
+        const disabled=match.finish||!current||((mode==='clash'||mode==='sprint')&&current.hp<=0)||
+          (button.dataset.vo==='rt-attack'&&Number(button.dataset.index)===2&&current.charge<2);
+        button.disabled=disabled;
+        if(button.dataset.vo==='rt-lane')button.setAttribute('aria-pressed',String(current?.lane===Number(button.dataset.index)));
+      }
+    }
+    async function realtimeAction(button){
+      const current=rtLatest?.players.find(p=>p.uid===me.uid);
+      if(!current||roomState?.phase!=='running'||rtLatest.finish)return;
+      const elapsed=rtElapsed(),slot=Math.floor(elapsed/100),kind=button.dataset.vo.slice(3);
+      if(elapsed>=R.duration||slot===rtLastSlot)return;
+      const item={uid:me.uid,slot,kind,value:Number(button.dataset.index),question:kind==='answer'?current.q:-1};
+      if(!R.valid(mode,item))return;
+      const id=me.uid+'_'+slot, token=session;
+      rtLastSlot=slot;rtPending.set(id,{...item,at:elapsed});
+      updateRealtime();
+      try{await fb.setDoc(fb.doc(sub('signals'),id),{...item,submittedAt:fb.serverTimestamp()});}
+      catch(err){if(token===session&&el())status(message(err));}
+      finally{if(token===session){rtPending.delete(id);updateRealtime();}}
+    }
+    async function endRealtime(){
+      const ref=room(),g=roomState,token=session;
+      if(g.phase==='running')await fb.updateDoc(ref,{phase:'realtime-finish',closedAt:fb.serverTimestamp()});
+      const confirmed=(await fb.getDocFromServer(ref)).data();
+      if(!confirmed||confirmed.phase!=='realtime-finish'||token!==session)return;
+      const signals=await fb.getDocsFromServer(fb.collection(ref,'signals'));
+      if(token!==session)return;
+      const match=R.simulate(confirmed,eventList(signals.docs,confirmed),rtElapsed(confirmed));
+      await fb.runTransaction(fb.db,async tx=>{
+        const latest=(await tx.get(ref)).data();
+        if(latest.phase==='realtime-finish')tx.update(ref,{phase:'end',state:R.finalState(confirmed,match),
+          result:{event:mode==='shots'?'Takım skoru '+match.totals.join(' – '):'Eşzamanlı maç tamamlandı.',answer:'',explanation:'',correct:[]},
+          reviewedAt:fb.serverTimestamp()});
+      });
+    }
     function render(){
       const g=roomState;if(!g||!el())return;
       const old=root.querySelector('[data-vo-spoken]')?.checked;
@@ -155,6 +265,8 @@
           (host()?button('start','Başlat',members.length<2?'disabled':''):'<p>Oda sahibinin oyunu başlatması bekleniyor.</p>'));
       }else if(g.phase==='seeding'){
         html+=card('<h2>Oyuncular hazırlanıyor</h2>'+(host()?button('start','Başlatmayı tamamla'):''));
+      }else if(['running','realtime-finish'].includes(g.phase)){
+        html+=rtSection(g);
       }else if(g.phase==='play'){
         html+=card('<p>Tur '+(g.round+1)+' / '+E.limit[mode]+'</p>')+prompt(g)+scores(g);
       }else if(g.phase==='grading'){
@@ -171,13 +283,13 @@
           (g.phase==='end'&&!g.state?.ending&&g.state?.winners&&!won.length&&['clash','decks'].includes(mode)?'<p>Maç berabere.</p>':''))+scores(g);
       }
       html+=button('leave','Odadan çık');
-      shell(html);
+      shell(html);updateRealtime();
       if(old&&root.querySelector('[data-vo-spoken]'))root.querySelector('[data-vo-spoken]').checked=true;
       syncControls();
       const soundKey=g.phase+':'+g.round;
       if(soundKey!==lastAudio){
         lastAudio=soundKey;
-        if(g.phase==='play')audio(g.round===0?'playStartQ':'playNewQ');
+        if(g.phase==='play'||g.phase==='running')audio(g.round===0?'playStartQ':'playNewQ');
         else if(g.phase==='end')audio('playDone');
         else if(g.phase==='review')audio(g.result?.correct?.includes(me.uid)?'playPoints':'playNotif');
       }
@@ -200,7 +312,7 @@
       const state=E.createState(mode,entries.slice(0,E.MAX_PLAYERS));
       await fb.runTransaction(fb.db,async tx=>{
         const latest=(await tx.get(ref)).data();
-        if(latest.phase==='seeding')tx.update(ref,{phase:'play',players:state.players.map(p=>p.uid),state,openedAt:fb.serverTimestamp()});
+        if(latest.phase==='seeding')tx.update(ref,{phase:isRealtime()?'running':'play',players:state.players.map(p=>p.uid),state,openedAt:fb.serverTimestamp()});
       });
     }
     async function send(){
@@ -233,7 +345,8 @@
       const g=roomState;
       const expected=g.state?.players.filter(p=>E.expected(g,p))||[];
       const due=g.phase==='play'&&(secondsLeft()===0||expected.every(p=>moves.has(p.uid)));
-      const operation=due||g.phase==='grading'?finishRound:g.phase==='review'&&Date.now()-reviewSince>4500?next:null;
+      const realtimeDone=g.phase==='realtime-finish'||g.phase==='running'&&(rtElapsed()>=R.duration||rtLatest?.finish);
+      const operation=realtimeDone?endRealtime:due||g.phase==='grading'?finishRound:g.phase==='review'&&Date.now()-reviewSince>4500?next:null;
       const key=g.phase+':'+g.round;
       if(operation&&hostJob!==key){hostJob=key;run(operation);}
     }
@@ -256,6 +369,7 @@
       const action=event.target.closest('[data-vo]');
       if(!action)return;
       if(action.dataset.vo==='leave'){leave();return;}
+      if(action.dataset.vo.startsWith('rt-')){realtimeAction(action);return;}
       if(action.dataset.vo==='copy'){navigator.clipboard.writeText(location.href).then(()=>status('Oda bağlantısı kopyalandı.'),()=>status('Oda kodunu paylaşabilirsin: '+pin));return;}
       if(['move','answer'].includes(action.dataset.vo)){
         selection[action.dataset.vo]=Number(action.dataset.index);

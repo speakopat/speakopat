@@ -265,6 +265,24 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
   await verseCommit('t1',arcadeUpdate({phase:'play',round:2},'openedAt'),false);
   await verseCommit('t1',arcadeUpdate({phase:'play',round:1},'openedAt'),true);
 
+
+  const real='verseArcadeRooms/224467';
+  await commit('t1',[[real,{...arcadeBase,mode:'clash',createdAt:true}],[real+'/members/t1',{name:t.name,pilot:1,deck:'tact',joinedAt:'__TIME__'}]]);
+  await commit('s1',[[real+'/members/s1',arcadeMember]]);
+  await ok('PATCH',real+mask('phase'),{phase:'seeding'},'t1');
+  const rtUpdate=(data,time)=>{const write=arcadeUpdate(data,time);write.update.name=write.update.name.replace(arcade,real);return write;};
+  await verseCommit('t1',rtUpdate({phase:'running',players:['t1','s1'],state:arena},'openedAt'),true);
+  const signal={uid:'s1',slot:2,kind:'attack',value:0,question:-1,submittedAt:'__TIME__'};
+  await commit('s1',[[real+'/signals/s1_2',signal]]);
+  await commit('s1',[[real+'/signals/s1_2',signal]],false);
+  await commit('s1',[[real+'/signals/s1_3',{...signal,slot:3,kind:'shot'}]],false);
+  await commit('s2',[[real+'/signals/s2_2',{...signal,uid:'s2'}]],false);
+  await ok('GET',real+'/signals',null,'s1');
+  await no('GET',real+'/signals',null,'outsider');
+  await verseCommit('s1',rtUpdate({phase:'realtime-finish'},'closedAt'),false);
+  await verseCommit('t1',rtUpdate({phase:'realtime-finish'},'closedAt'),true);
+  await commit('s1',[[real+'/signals/s1_3',{...signal,slot:3}]],false);
+  await verseCommit('t1',rtUpdate({phase:'end',state:arena,result:{event:'finished'}},'reviewedAt'),true);
   console.log('Firestore rules smoke passed');
  }finally{proc.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
