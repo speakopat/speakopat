@@ -78,7 +78,7 @@ export function createSchool(getContext) {
       (activeCode?'<div class="qcard" id="school-game"></div>':'');
     }
    }else{tab='hub';return draw();}
-   el.innerHTML='<h1>School Tournament</h1><p><b>'+esc(school.name||'Okul')+'</b> · '+esc(myClass?.name|| (p.role==='teacher'?'Öğretmen':p.role==='parent'?'Ebeveyn':''))+' · '+esc(p.name)+'</p><div class="row">'+tabs.map(([k,l])=>button('tab',l,'data-value="'+k+'" '+(tab===k?'aria-current="true"':''))).join('')+(p.role==='student'?button('change-class','Başka sınıf kodu gir'):'')+button('logout','Çıkış')+'</div><p data-school-msg role="status">'+esc(notice)+'</p>'+body;
+   el.innerHTML='<h1>School Tournament</h1><p><b>'+esc(school.name||'Okul')+'</b> · '+esc(myClass?.name|| (p.role==='teacher'?'Öğretmen':p.role==='parent'?'Ebeveyn':''))+' · '+esc(p.name)+'</p><div class="row">'+tabs.map(([k,l])=>button('tab',l,'data-value="'+k+'" '+(tab===k?'aria-current="true"':''))).join('')+(p.role==='student'?button('change-class','Başka sınıf kodu gir'):'')+button('logout','Çıkış')+(p.role!=='parent'?'<a class="btn" href="#slive">Live Game · PIN</a>':'')+'</div><p data-school-msg role="status">'+esc(notice)+'</p>'+body;
    if(tab==='battle'&&activeCode&&p.role==='student')await drawGame(f,u,p,el);
   }catch(e){if(root()===el){el.innerHTML='<h1>School Tournament</h1><p role="alert">'+(e.code==='permission-denied'?'Firestore erişim izni reddedildi. Okul kurallarının Firebase’de yayımlandığını kontrol edin.':'Okul verileri açılamadı. Bağlantını kontrol edip yeniden dene.')+'</p>'+button('refresh','Yeniden dene')+button('logout','Çıkış');msg(e.code||e.message);}}
  }

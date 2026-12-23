@@ -1,6 +1,9 @@
 name: Publish Firestore rules
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [firestore.rules, .github/workflows/firestore-rules.yml]
 permissions:
   contents: read
 jobs:

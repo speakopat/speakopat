@@ -288,5 +288,56 @@ service cloud.firestore {
         && request.resource.data.correct == (request.resource.data.choice == right(battle().qids[request.resource.data.round]));
     }
 
+
+    // School-scoped live games. Students must be approved members of a selected class.
+    function slGame(p) { return get(/databases/$(database)/documents/schoolLiveGames/$(p)).data; }
+    function slHost(d) { return teacher(d.schoolId) && d.host == request.auth.uid; }
+    function slPlayer(d) {
+      return member(d.schoolId) && sp().role == 'student' && sp().teacherId == d.host
+        && sp().classId in d.classes;
+    }
+    function slClass(sid, cid) {
+      return get(/databases/$(database)/documents/schools/$(sid)/classes/$(cid)).data.teacherId == request.auth.uid;
+    }
+    match /schoolLiveGames/{pin} {
+      allow get: if signedIn() && (slHost(resource.data) || slPlayer(resource.data));
+      allow list: if false;
+      allow create: if signedIn() && pin.matches('[0-9]{6}') && slHost(request.resource.data)
+        && request.resource.data.keys().hasOnly(['schoolId','host','classes','questions','phase','round','createdAt'])
+        && request.resource.data.classes is list && request.resource.data.classes.size() > 0
+        && request.resource.data.classes.size() <= 5
+        && slClass(request.resource.data.schoolId, request.resource.data.classes[0])
+        && (request.resource.data.classes.size() < 2 || slClass(request.resource.data.schoolId, request.resource.data.classes[1]))
+        && (request.resource.data.classes.size() < 3 || slClass(request.resource.data.schoolId, request.resource.data.classes[2]))
+        && (request.resource.data.classes.size() < 4 || slClass(request.resource.data.schoolId, request.resource.data.classes[3]))
+        && (request.resource.data.classes.size() < 5 || slClass(request.resource.data.schoolId, request.resource.data.classes[4]))
+        && (request.resource.data.classes.size() < 6 || slClass(request.resource.data.schoolId, request.resource.data.classes[5]))
+        && (request.resource.data.classes.size() < 7 || slClass(request.resource.data.schoolId, request.resource.data.classes[6]))
+        && (request.resource.data.classes.size() < 8 || slClass(request.resource.data.schoolId, request.resource.data.classes[7]))
+        && (request.resource.data.classes.size() < 9 || slClass(request.resource.data.schoolId, request.resource.data.classes[8]))
+        && (request.resource.data.classes.size() < 10 || slClass(request.resource.data.schoolId, request.resource.data.classes[9]))
+        && request.resource.data.questions is list && request.resource.data.questions.size() > 0
+        && request.resource.data.questions.size() <= 20 && request.resource.data.phase == 'lobby'
+        && request.resource.data.round == 0 && request.resource.data.createdAt == request.time;
+      allow update: if slHost(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase','round'])
+        && ((resource.data.phase == 'lobby' && request.resource.data.phase == 'q' && request.resource.data.round == 0)
+         || (resource.data.phase == 'q' && request.resource.data.phase == 'reveal' && request.resource.data.round == resource.data.round)
+         || (resource.data.phase == 'reveal' && request.resource.data.phase == 'q'
+             && request.resource.data.round == resource.data.round + 1 && request.resource.data.round < resource.data.questions.size())
+         || (resource.data.phase == 'reveal' && request.resource.data.phase == 'end'
+             && request.resource.data.round == resource.data.round && resource.data.round == resource.data.questions.size() - 1));
+      match /answers/{aid} {
+        allow get: if signedIn() && (slHost(slGame(pin)) || (slPlayer(slGame(pin)) && aid.matches(request.auth.uid + '_[0-9]+')));
+        allow list: if signedIn() && slHost(slGame(pin));
+        allow create: if signedIn() && slPlayer(slGame(pin))
+          && request.resource.data.keys().hasOnly(['uid','round','choice'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.round == slGame(pin).round && slGame(pin).phase == 'q'
+          && aid == request.auth.uid + '_' + string(request.resource.data.round)
+          && request.resource.data.choice is int && request.resource.data.choice >= 0
+          && request.resource.data.choice < slGame(pin).questions[slGame(pin).round].o.size();
+      }
+    }
   }
 }

@@ -1,6 +1,7 @@
 // Speakopat English: class features (accounts, rankings, class goals, chat, messages, live game).
 // Needs firebase-config.js with the project's web config. Without it the app runs offline as before.
 import { createSchool } from './school.js';
+import { createSchoolLive } from './school-live.js';
 import { createJourneyLive } from './journey-live.js';
 import { createTeacherResources } from './teacher-resources.js';
 import { FIREBASE_CONFIG } from './firebase-config.js';
@@ -9,11 +10,12 @@ const A = window.SPKAPP;
 const { esc, notify, store, shuffle, U, PK, CLASSES } = A;
 const CLS = CLASSES.map(n => ({ id: n.replace('/', ''), name: n })); // 9A, 10A, 11A, 11B
 const clsName = id => (CLS.find(c => c.id === id) || { name: id || '' }).name;
-const ROUTES = ['tresources','jlive','account','school', 'login', 'class', 'rank', 'chat', 'dm', 'live', 'teacher', 'media', 'profile', 'classstory'];
+const ROUTES = ['tresources','jlive','slive','account','school', 'login', 'class', 'rank', 'chat', 'dm', 'live', 'teacher', 'media', 'profile', 'classstory'];
 const ready = !!(FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey);
 
-let authReady = false, fb = null, me = null, profile = null, family = null, isAdmin = false, unsub = [];
+let authReady = false, fb = null, me = null, profile = null, schoolProfile = null, schoolOff = null, family = null, isAdmin = false, unsub = [];
 const school = createSchool(() => ({fb, me}));
+const schoolLive=createSchoolLive({context:()=>({fb,me}),esc,units:U});
 const journeyLive=createJourneyLive({context:()=>({fb,me}),esc,store});
 const teacherResources=createTeacherResources({context:()=>({fb,me,isAdmin}),esc});
 const S = { tclass: store.get('tclass', '9A'), chatCls: null, dmWith: null, game: null, pin: null };
@@ -46,12 +48,18 @@ async function boot() {
     });
   } catch (e) { }
   fb.onAuthStateChanged(fb.auth, async u => {
-    authReady = true; me = u; profile = null; family = null; isAdmin = false;
+    schoolOff?.(); schoolOff=null;
+    authReady = true; me = u; profile = null; schoolProfile = null; family = null; isAdmin = false;
     document.dispatchEvent(new Event("spk-auth-changed"));
     document.dispatchEvent(new Event("spk-auth-changed"));
     if (u) {
       try { isAdmin = (await fb.getDoc(fb.doc(fb.db, 'admins', u.uid))).exists() } catch (e) { }
       try { const s = await fb.getDoc(fb.doc(fb.db, 'users', u.uid)); profile = s.exists() ? s.data() : null } catch (e) { }
+      try { const s = await fb.getDoc(fb.doc(fb.db, 'schoolProfiles', u.uid)); schoolProfile = s.exists() ? s.data() : null; } catch (e) {}
+      schoolOff=fb.onSnapshot(fb.doc(fb.db,'schoolProfiles',u.uid),s=>{
+        const before=JSON.stringify(schoolProfile);schoolProfile=s.exists()?s.data():null;
+        if(before!==JSON.stringify(schoolProfile)&&/^(#class|#live|#teacher|#slive)$/.test(location.hash))A.route();
+      },()=>{});
       if (!profile && !isAdmin) { try { const f = await fb.getDoc(fb.doc(fb.db,'families',u.uid)); family = f.exists()?f.data():null; } catch (e) {} }
       if (profile) unsub.push(fb.onSnapshot(fb.doc(fb.db, 'users', u.uid), s => { profile = s.data() || profile }));
     }
@@ -119,6 +127,7 @@ function badge() {
 function has(h) { return ROUTES.includes(h.split('-')[0]) }
 function tab(h) { return h === 'jlive' ? 'journey' : h === 'school' || h === 'account' ? h : 'class' }
 function view(h) {
+  if(h==='slive')return schoolLive.view();
   if(h==='tresources')return teacherResources.view();
   if(h==='jlive')return journeyLive.view();
   if (h === 'school' || h === 'account') return school.view();
@@ -130,7 +139,12 @@ function view(h) {
   if (!me || r === 'login') return loginView();
   if (isAdmin && r === 'class') return teacherView();
   if (family && !isAdmin) return familyView();
-  if (!profile && !isAdmin) return `<h1>Almost there</h1><p>Hesabın oluşturuldu ama profilin bulunamadı. <button class="btn sm alt" id="signout">Sign out</button></p>`;
+  if (schoolProfile && !isAdmin && r==='live') return schoolLive.view();
+  if (schoolProfile && !isAdmin && ['class','teacher'].includes(r)) {
+    if (!schoolProfile.approved) return '<h1>Öğretmen onayı bekleniyor</h1><p>Öğretmenin School Tournament → Sınıf yönetimi bölümünden başvurunu onaylamalı.</p><a class="btn" href="#school">Okul hesabını aç</a>';
+    return '<h1>School Tournament</h1><p>Okul hesabın sınıfına bağlı.</p><div class="row"><a class="btn" href="#school">Sınıfım</a><a class="btn" href="#slive">Live Game · PIN</a></div>';
+  }
+  if (!profile && !isAdmin) return `<h1>Almost there</h1><p>Hesabın var ancak henüz bir sınıfa bağlanmamış. Öğretmeninden sınıf davet kodunu alıp hesabına ekle. <a class="btn" href="#account">Sınıfa katıl</a> <button class="btn sm alt" id="signout">Sign out</button></p>`;
   if (!isAdmin && !profile.approved) return `<h1>Waiting for your teacher</h1><p>Merhaba ${esc(profile.name)}! Öğretmenin hesabını onaylayınca sıralama, sohbet ve canlı oyunlar açılacak. Bu sırada derslere ve alıştırmalara devam edebilirsin.</p><div class="row"><a class="btn" href="#learn">Keep learning</a><button class="btn alt" id="signout">Sign out</button></div>`;
   if (r === 'classstory') return classStoryView();
   if (r === 'profile') return profileView();
@@ -521,6 +535,7 @@ setInterval(() => { document.querySelectorAll('[data-ends]').forEach(t => { cons
 
 /* ---------- live data per view ---------- */
 function bind(h) {
+  if(h==='slive'||(h==='live'&&schoolProfile&&!isAdmin))return schoolLive.bind();
   if(h==='tresources')return teacherResources.bind();
   if(h==='jlive')return journeyLive.bind();
   if (h === 'school' || h === 'account') return school.bind();
