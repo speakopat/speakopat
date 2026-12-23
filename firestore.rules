@@ -119,6 +119,38 @@ service cloud.firestore {
       }
     }
 
+    // Doğa 10.5 Run canlı yarış odaları. Kod bilen, giriş yapmış herkes katılabilir. Oyuncu yalnızca kendi
+    // satırını yazar; sıralamayı ve oyunun akışını yalnızca odayı kuran değiştirir.
+    match /raceRooms/{pin} {
+      function raceHost() { return get(/databases/$(database)/documents/raceRooms/$(pin)).data.host == request.auth.uid; }
+      function raceBoard(d) { return d.board is list && d.board.size() <= 40 && d.t is int && d.t >= 0 && d.t <= 86400; }
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && pin.matches('[0-9]{6}')
+        && request.resource.data.keys().hasOnly(['host','seed','limit','phase','t','board','createdAt'])
+        && request.resource.data.host == request.auth.uid && request.resource.data.seed is int
+        && request.resource.data.limit in [0, 120, 180, 300] && request.resource.data.phase == 'lobby'
+        && request.resource.data.createdAt == request.time
+        && raceBoard(request.resource.data) && request.resource.data.board.size() == 0;
+      allow update: if signedIn() && resource.data.host == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase','t','board'])
+        && request.resource.data.phase in ['lobby', 'run', 'end'] && raceBoard(request.resource.data);
+      allow delete: if signedIn() && resource.data.host == request.auth.uid;
+      match /players/{uid} {
+        function racePlayer(d) {
+          return d.keys().hasOnly(['name','char','score','d','lane','over']) && d.keys().hasAll(['name','char','score','d','lane','over'])
+            && d.name is string && d.name.size() >= 1 && d.name.size() <= 16 && d.char in [0, 1, 2] && d.lane in [-1, 0, 1] && d.over is bool
+            && d.score is int && d.score >= 0 && d.score <= 100000000 && d.d is int && d.d >= 0 && d.d <= 100000000;
+        }
+        allow get: if signedIn() && (request.auth.uid == uid || raceHost());
+        allow list: if signedIn() && raceHost();
+        allow create: if signedIn() && request.auth.uid == uid && racePlayer(request.resource.data)
+          && get(/databases/$(database)/documents/raceRooms/$(pin)).data.phase in ['lobby', 'run'];
+        allow update: if signedIn() && request.auth.uid == uid && racePlayer(request.resource.data);
+        allow delete: if signedIn() && (request.auth.uid == uid || raceHost());
+      }
+    }
+
     function journeyHost(d) { return teacher(d.schoolId) && d.host == request.auth.uid; }
     function journeyPlayer(d) { return member(d.schoolId) && sp().role == 'student' && sp().teacherId == d.host; }
     match /journeyGames/{pin} {

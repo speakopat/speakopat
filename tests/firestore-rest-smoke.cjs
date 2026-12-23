@@ -56,6 +56,22 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
    const res=await fetch(base.replace('/documents/','/documents:commit'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token(who)},body:JSON.stringify({writes})});
    const body=await res.text();assert.equal(res.ok,expect,'commit '+who+' '+res.status+' '+body);
   }
+  // Doğa 10.5 Run canlı yarış odaları
+  const rm={host:'racer1',seed:7,limit:120,phase:'lobby',t:0,board:[]},pl={name:'Ali',char:0,score:0,d:0,lane:0,over:false};
+  await commit('racer1',[['raceRooms/654321',{...rm,createdAt:true}]]);
+  await commit('racer2',[['raceRooms/654322',{...rm,createdAt:true}]],false);
+  await commit('racer1',[['raceRooms/12',{...rm,createdAt:true}]],false);
+  await ok('GET','raceRooms/654321',null,'racer2');await no('GET','raceRooms/654321',null,null);await no('GET','raceRooms',null,'racer2');
+  await ok('PATCH','raceRooms/654321/players/racer2',pl,'racer2');await no('PATCH','raceRooms/654321/players/racer2',{...pl,score:99},'racer3');
+  await no('PATCH','raceRooms/654321/players/racer3',{...pl,name:'x'.repeat(17)},'racer3');await no('PATCH','raceRooms/654321/players/racer3',{...pl,admin:true},'racer3');
+  await ok('PATCH','raceRooms/654321/players/racer2',{...pl,score:50,lane:-1},'racer2');
+  await ok('GET','raceRooms/654321/players',null,'racer1');await no('GET','raceRooms/654321/players',null,'racer2');
+  await no('PATCH','raceRooms/654321?updateMask.fieldPaths=phase',{phase:'end'},'racer2');
+  await ok('PATCH','raceRooms/654321?updateMask.fieldPaths=phase&updateMask.fieldPaths=t&updateMask.fieldPaths=board',{phase:'run',t:3,board:[{u:'racer2',n:'Ali',s:50}]},'racer1');
+  await no('PATCH','raceRooms/654321?updateMask.fieldPaths=host',{host:'racer1x'},'racer1');
+  await ok('PATCH','raceRooms/654321?updateMask.fieldPaths=phase',{phase:'end'},'racer1');await no('PATCH','raceRooms/654321/players/late',pl,'late');
+  await no('DELETE','raceRooms/654321',null,'racer2');await ok('DELETE','raceRooms/654321/players/racer2',null,'racer1');await ok('DELETE','raceRooms/654321',null,'racer1');
+
   const t={name:'Teacher',role:'teacher',schoolId:'t1',teacherId:'t1',classId:'',childUid:'',approved:true,points:0};
   await commit('t1',[['schools/t1',{name:'School One',ownerId:'t1'}],['schoolProfiles/t1',t]]);
   await ok('PATCH','schools/t1/classes/c1',{name:'9A',teacherId:'t1'},'t1');

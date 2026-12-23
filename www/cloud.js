@@ -797,6 +797,7 @@ function renderActivity(m) {
   };
 }
 
+window.DOGA_CTX = () => ({ fb, me, authReady, name: profile?.name || schoolProfile?.name || me?.displayName || '' });
 window.CLOUD = { has, tab, view, bind, addXP, userId:()=>me?.uid||"", getIdToken:()=>me?.getIdToken?.()||null, guestReady:()=>authReady&&!me };
 badge();
 boot().catch(e => console.error('Class features could not start', e));
