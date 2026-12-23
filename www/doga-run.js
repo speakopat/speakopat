@@ -1,14 +1,25 @@
-// Doğa 10.5 oyunları (Koşu, Kafa Topu, Fighter, Stars, Destan): oyunu sekme içinde açar ve canlı yarış için Firestore bağlantısını sağlar.
+// Doğa 10.5 oyunları (Koşu, Kafa Topu, Fighter, Stars, Destan, King of Grammars): oyunu sekme içinde açar ve canlı yarış için Firestore bağlantısını sağlar.
 // Oyunun kaynağı ayrı bir projede; www/doga-run/index.html derlenmiş tek dosyadır.
 (function(){
  'use strict';
  const ctx=()=>window.DOGA_CTX?.()||{};
  const native=()=>!!window.Capacitor?.isNativePlatform?.();
- const GAMES={'doga-run':['Koşu','doga-run/index.html','Doğa 10.5 Run oyunu'],'doga-kafa':['Kafa Topu','doga-kafa/index.html','Doğa 10.5 Kafa Topu oyunu'],'doga-fighter':['Fighter','doga-fighter/index.html','10.5 Fighter oyunu'],'doga-stars':['Stars','doga-stars/index.html','Doğa Stars 10.5 oyunu'],'doga-rpg':['Destan','doga-rpg/index.html','10.5 Destanı oyunu']};
- const view=(id='doga-run')=>'<div class="dogawrap"><div class="dogabar"><h1>Doğa 10.5</h1><nav class="dogaseg" aria-label="Oyun seç">'+Object.keys(GAMES).map(k=>'<a href="#'+k+'"'+(k===id?' aria-current="page"':'')+'>'+GAMES[k][0]+'</a>').join('')+'</nav><div class="dogabtns">'+(native()?'':'<a class="btn alt" id="dogaApk" href="doga-run/Doga-10.5-Run.apk" download="Doga-10.5-Run.apk" title="Android uygulamasını indir">APK indir</a>')+'<button type="button" class="btn alt" id="dogaFull">Tam ekran</button></div></div>'
-  +'<iframe id="dogaFrame" data-game="'+id+'" src="'+GAMES[id][1]+'" title="'+GAMES[id][2]+'" allow="fullscreen; autoplay; vibrate" allowfullscreen></iframe><button type="button" id="dogaExit" aria-label="Tam ekrandan çık">✕</button></div>';
+ const GAMES={'doga-run':['Koşu','doga-run/index.html','Doğa 10.5 Run oyunu'],'doga-kafa':['Kafa Topu','doga-kafa/index.html','Doğa 10.5 Kafa Topu oyunu'],'doga-fighter':['Fighter','doga-fighter/index.html','10.5 Fighter oyunu'],'doga-stars':['Stars','doga-stars/index.html','Doğa Stars 10.5 oyunu'],'doga-rpg':['Destan','doga-rpg/index.html','10.5 Destanı oyunu'],'doga-kart':['Grammars','doga-kart/index.html','King of Grammars kart oyunu']};
+ // Sinematik açılış: her ziyarette bir kez, istenirse 🎬 düğmesiyle yeniden
+ const introVar=()=>{try{return !!window.sessionStorage&&!sessionStorage.getItem('doga_intro');}catch{return false;}};
+ const view=(id='doga-run')=>'<div class="dogawrap"><div class="dogabar"><h1>Doğa 10.5</h1><nav class="dogaseg" aria-label="Oyun seç">'+Object.keys(GAMES).map(k=>'<a href="#'+k+'"'+(k===id?' aria-current="page"':'')+'>'+GAMES[k][0]+'</a>').join('')+'</nav><div class="dogabtns">'+(native()?'':'<a class="btn alt" id="dogaApk" href="doga-run/Doga-10.5-Run.apk" download="Doga-10.5-Run.apk" title="Android uygulamasını indir">APK indir</a>')+'<button type="button" class="btn alt" id="dogaIntroBtn" aria-label="Açılışı izle" title="Açılışı izle">🎬</button><button type="button" class="btn alt" id="dogaFull">Tam ekran</button></div></div>'
+  +'<iframe id="dogaFrame" data-game="'+id+'" '+(introVar()?'data-src':'src')+'="'+GAMES[id][1]+'" title="'+GAMES[id][2]+'" allow="fullscreen; autoplay; vibrate" allowfullscreen></iframe><button type="button" id="dogaExit" aria-label="Tam ekrandan çık">✕</button></div>';
+ function intro(son){
+  document.getElementById('dogaIntro')?.remove();try{sessionStorage.setItem('doga_intro','1');}catch{}
+  const i=document.createElement('iframe');i.id='dogaIntro';i.title='Speakopat Studios: 10.5 Cinematic Universe';i.allow='autoplay';i.src='doga-intro/index.html';
+  let bitti=false;const bit=()=>{if(bitti)return;bitti=true;clearTimeout(tm);window.removeEventListener('message',ms);window.removeEventListener('hashchange',bit);i.remove();document.documentElement.classList.remove('pdf-full');son?.();};
+  const ms=e=>{if(e.source===i.contentWindow&&e.data?.dogaIntro)bit();},tm=setTimeout(bit,22000);
+  window.addEventListener('message',ms);window.addEventListener('hashchange',bit);i.onerror=bit;i.onload=()=>i.contentWindow?.focus();document.documentElement.classList.add('pdf-full');document.body.append(i);
+ }
  function mount(){
   const f=document.getElementById('dogaFrame'),b=document.getElementById('dogaFull');if(!f)return;
+  const ac=()=>{if(f.dataset.src){f.src=f.dataset.src;f.removeAttribute('data-src');}};
+  if(f.dataset.src)intro(ac);document.getElementById('dogaIntroBtn').onclick=()=>intro(()=>f.contentWindow?.focus());
   f.addEventListener('load',()=>f.contentWindow?.focus());
   // iPhone'da gerçek tam ekran yok: oyun sayfanın tamamını kaplar, ✕ ile çıkılır
   const fill=on=>{f.parentNode.classList.toggle('dogamax',on);document.documentElement.classList.toggle('pdf-full',on);if(on)window.scrollTo(0,0);f.contentWindow?.focus();};

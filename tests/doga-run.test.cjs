@@ -3,7 +3,7 @@ const www=path.resolve(__dirname,'..','www'),read=f=>fs.readFileSync(path.join(w
 test('Doğa Run is reachable from desktop and mobile menus and cached for offline use',()=>{
  const html=read('index.html');assert.equal(html.split('href="#doga-run"').length-1,2);
  assert.ok(html.indexOf('doga-run.js')<html.indexOf('"app.js"'));
- const sw=read('sw.js');for(const f of ['doga-run.js','doga-run/index.html','doga-kafa/index.html','doga-fighter/index.html','doga-stars/index.html','doga-rpg/index.html','maze-core.js','maze.js']){assert.ok(sw.includes("'"+f+"'"));assert.ok(fs.existsSync(path.join(www,f)));}
+ const sw=read('sw.js');for(const f of ['doga-run.js','doga-run/index.html','doga-kafa/index.html','doga-fighter/index.html','doga-stars/index.html','doga-rpg/index.html','doga-kart/index.html','doga-intro/index.html','maze-core.js','maze.js']){assert.ok(sw.includes("'"+f+"'"));assert.ok(fs.existsSync(path.join(www,f)));}
 });
 test('Doğa Run offers the APK on the web but not inside the store app',()=>{
  const apk=path.join(www,'doga-run/Doga-10.5-Run.apk');assert.equal(fs.readFileSync(apk).subarray(0,2).toString(),'PK');
@@ -30,4 +30,15 @@ test('Leaderboard and head soccer bridges write only their own documents',async(
  const w={DOGA_CTX:()=>({fb,me:{uid:'u1'},authReady:true})};vm.runInNewContext(read('doga-run.js'),{window:w,document:{},location:{},Object,Error});
  const b=w.DOGA_NET.board();assert.equal(await b.mine(),null);await b.save({name:'Ada',char:0,best:5});await b.win('u2_u1',9);const s=w.DOGA_NET.signal();await s.create('123456',{hostName:'Ada',offer:'x'});await s.answer('654321',{guestName:'Ada',answer:'y'});await s.remove('123456');await s.peers.join('123456',{name:'Can',offer:'z'});await s.peers.answer('123456','u2','k');await s.peers.drop('123456','u2');
  assert.deepEqual(calls.map(c=>c[0]),['raceScores/u1','raceDuels/u2_u1','kafaRooms/123456','kafaRooms/654321','kafaRooms/123456','kafaRooms/123456/peers/u1','kafaRooms/123456/peers/u2','kafaRooms/123456/peers/u2']);assert.equal(calls[2][1].host,'u1');assert.equal(calls[3][1].guest,'u1');
+});
+test('Cinematic intro plays once per visit and then loads the game',()=>{
+ const st={},on={},made=[],frame={dataset:{game:'doga-kart',src:'doga-kart/index.html'},addEventListener(){},removeAttribute(){delete this.dataset.src;},parentNode:{classList:{toggle(){}}}},btn=()=>({}),cls={add(){},remove(){},toggle(){}};
+ const els={dogaFrame:frame,dogaFull:btn(),dogaExit:btn(),dogaIntroBtn:btn()},doc={getElementById:i=>els[i]||null,createElement:()=>{const e={remove(){this.gone=true;},contentWindow:{focus(){}}};made.push(e);return e;},documentElement:{classList:cls},body:{append(){}}};
+ const sessionStorage={getItem:k=>st[k]||null,setItem:(k,v)=>{st[k]=v;}},w={sessionStorage,addEventListener:(k,f)=>{(on[k]??=[]).push(f);},removeEventListener(){}};
+ vm.runInNewContext(read('doga-run.js'),{window:w,document:doc,location:{},sessionStorage,setTimeout:()=>1,clearTimeout(){}});
+ assert.match(w.SPKDOGA.view('doga-kart'),/data-src="doga-kart\/index\.html"/);w.SPKDOGA.mount();
+ assert.equal(made[0].src,'doga-intro/index.html');assert.equal(frame.src,undefined);
+ on.message.forEach(f=>f({source:{},data:{dogaIntro:'bitti'}}));assert.equal(frame.src,undefined,'only the intro frame may end it');
+ on.message.forEach(f=>f({source:made[0].contentWindow,data:{dogaIntro:'bitti'}}));assert.equal(frame.src,'doga-kart/index.html');assert.ok(made[0].gone);
+ assert.match(w.SPKDOGA.view('doga-run'),/ src="doga-run\/index\.html"/);
 });
