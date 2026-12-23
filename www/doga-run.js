@@ -3,7 +3,8 @@
 (function(){
  'use strict';
  const ctx=()=>window.DOGA_CTX?.()||{};
- const view=()=>'<div class="dogawrap"><div class="dogabar"><h1>Doğa 10.5 Run</h1><button type="button" class="btn alt" id="dogaFull">Tam ekran</button></div>'
+ const native=()=>!!window.Capacitor?.isNativePlatform?.();
+ const view=()=>'<div class="dogawrap"><div class="dogabar"><h1>Doğa 10.5 Run</h1><div class="dogabtns">'+(native()?'':'<a class="btn alt" id="dogaApk" href="doga-run/Doga-10.5-Run.apk" download="Doga-10.5-Run.apk" title="Android uygulamasını indir">APK indir</a>')+'<button type="button" class="btn alt" id="dogaFull">Tam ekran</button></div></div>'
   +'<iframe id="dogaFrame" src="doga-run/index.html" title="Doğa 10.5 Run oyunu" allow="fullscreen; autoplay; vibrate" allowfullscreen></iframe></div>';
  function mount(){
   const f=document.getElementById('dogaFrame'),b=document.getElementById('dogaFull');if(!f)return;

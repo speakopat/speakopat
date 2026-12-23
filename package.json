@@ -8,7 +8,7 @@
     "test:features": "node --test tests/*.test.cjs",
     "serve": "node scripts/serve.cjs",
     "test:browser": "node tests/browser-smoke.cjs",
-    "mobile:sync": "node scripts/prepare-mobile.cjs && cap sync android",
+    "mobile:sync": "node scripts/prepare-mobile.cjs && cap sync android && node scripts/strip-mobile.cjs",
     "android:open": "cap open android",
     "android:debug": "cd android && gradlew.bat assembleDebug"
   },

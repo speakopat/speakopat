@@ -14,6 +14,7 @@
 .nav-menu>a,.nav-mobile>a{border-radius:9px!important;justify-content:flex-start!important;flex-direction:row!important;gap:8px!important;font-size:15px!important;min-height:42px}
 .nav-mobile{display:none}
 .dogawrap{margin:-8px auto 0}.dogabar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.dogabar h1{font-size:26px;margin:0}
+.dogabtns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}@media(max-width:720px){.dogabar h1{font-size:20px}.dogabtns{flex-wrap:nowrap}.dogabtns .btn{padding:10px 12px;font-size:14px;white-space:nowrap}}
 body:has(#dogaFrame) .word-tools{display:none}
 #dogaFrame{display:block;width:100%;height:max(480px,calc(100dvh - 230px));border:2px solid var(--line);border-radius:18px;background:#9fd4f5}
 @media(max-width:720px){#dogaFrame{height:max(520px,calc(100dvh - 170px));border-radius:12px}}
