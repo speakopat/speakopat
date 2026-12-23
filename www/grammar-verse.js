@@ -31,7 +31,7 @@
     const daily = progress.day === C.day();
     const weekly = progress.week === C.week() ? progress.weekly : 0;
     paint('<header class="verse-hero"><div><p class="verse-overline">SPEAKOPAT ARCADE</p>'+title('Grammar Verse')+'<p>İngilizce cevaplarla makineleri durdur, arenada antrenman yap ve sınıfını yarışa davet et.</p>'+button('boss','Boss Battles’a gir')+'</div><div class="verse-emblem" aria-hidden="true"><span></span></div></header>'+
-      '<div class="verse-grid">'+card('Practice Arena','Tek başına, süre sınırı olmadan konu seç ve çalış.','practice','Antrenman yap')+
+      '<div class="verse-grid">'+card('Arcade','Yedi oyun ve Doğa kadrosundan karakter seçimi.','arcade','Arcade’i aç')+card('Practice Arena','Tek başına, süre sınırı olmadan konu seç ve çalış.','practice','Antrenman yap')+
       card('Live Code','Öğretmen kodu oluşturur, öğrenciler telefonlarından cevap verir.','online','Çevrimiçi oyna')+
       card('Günlük Görev',daily?'Bugünün ödülünü aldın. Tekrar antrenman yapabilirsin.':'5 sorudan en az 4’ünü doğru yap ve 15 jeton kazan.','daily','Görevi aç')+
       card('Turnuva','Akıllı tahtada 8 takımla çeyrek finalden finale ilerle.','bracket','Turnuva kur')+
@@ -169,6 +169,7 @@
     else if(action==='daily')begin(action);
     else if(action==='season')season();
     else if(action==='online')location.hash='grammar-verse-live';
+    else if(action==='arcade')location.hash='grammar-verse-arcade';
     else if(action==='history')paint(title('Replay &amp; Review')+(progress.history.length?progress.history.map(x=>'<details class="verse-card"><summary>'+e(x.name)+' · '+e(x.day)+' · '+x.correct+' / '+x.log.length+'</summary>'+review(x)+'</details>').join(''):'<p>Henüz tamamlanan oyun yok.</p>'));
     else if(action==='answer'&&round){
       const choice=round.deck[round.index].choices[Number(b.dataset.choice)];
@@ -209,11 +210,13 @@
     bracket={topics:data.getAll('topic'),stages:[names.filter((_,i)=>i%2===0).map((n,i)=>({teams:[n,names[i*2+1]]}))],current:null};
     bracketView();
   }
-  function mount(live) {
+  function mount() {
+    const live=location.hash.startsWith('#grammar-verse-live');
     const root=app();
     if(!root || root.dataset.mounted)return;
     root.dataset.mounted=location.hash;root.dataset.auth=live?String(window.DOGA_CTX?.().authReady)+':'+(window.DOGA_CTX?.().me?.uid||''):'local';
     if(live){window.SPKVERSELIVE.mount({root,paint,title,button,topicInputs,e,audio,meter});return;}
+    if(location.hash==='#grammar-verse-arcade'){window.SPKVERSEARCADE.mount({root,paint,title,e,audio,meter});return;}
     root.addEventListener('click',actions);root.addEventListener('submit',submit);
     home();
   }

@@ -65,3 +65,17 @@
   #verse .verse-options {grid-template-columns:1fr}
 }
 
+
+#verse .verse-roster {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(154px,100%),1fr));gap:.5rem}
+#verse .verse-roster button {display:flex;align-items:center;text-align:left;gap:.5rem;background:#252e4b;color:#f7f5ed;border-color:#465377}
+#verse .verse-roster button[aria-pressed=true] {border-color:var(--verse-accent);box-shadow:0 0 0 1px var(--verse-accent)}
+#verse .verse-pilot {flex:none;display:inline-grid;place-items:center;min-width:2em;aspect-ratio:1;border-radius:9px;background:var(--pilot);color:#161529;font-weight:900}
+#verse .verse-arc-header {display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;margin-block:1rem}
+#verse .verse-arc-header button {margin-inline-start:auto}
+#verse .verse-track {height:200px;display:grid;grid-template-columns:repeat(3,1fr);background:#11182b;border-radius:10px;overflow:hidden}
+#verse .verse-lane {border-inline-end:1px dashed #9da9ca;position:relative}
+#verse .verse-lane:last-child {border:0}
+#verse .verse-obstacle {position:absolute;top:var(--at);left:50%;transform:translate(-50%,-50%);color:#ff83a6;font-size:1.45rem}
+#verse .verse-lane .verse-pilot {position:absolute;bottom:4%;left:50%;transform:translateX(-50%)}
+#verse .verse-goal {display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-block:1rem;padding:1rem;border:2px solid #c4d6da;background:repeating-linear-gradient(45deg,#1e3d43 0 2px,#162630 2px 14px);border-radius:6px}
+@media(max-width:520px){#verse .verse-goal {padding:.5rem;gap:.2rem}#verse .verse-goal button{padding:.35rem;font-size:.9rem}}

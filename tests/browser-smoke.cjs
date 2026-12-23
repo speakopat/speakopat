@@ -57,6 +57,28 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  await evalJS("document.querySelector('[data-verse=match]').click()");
  assert.ok(await evalJS("document.querySelectorAll('.verse-option').length===4"));
 
+
+ await nav('grammar-verse-arcade');
+ assert.equal(await evalJS("document.querySelectorAll('[data-arc=pilot]').length"),14);
+ await evalJS("document.querySelectorAll('[data-arc=pilot]')[13].click()");
+ assert.ok(await evalJS("document.querySelectorAll('[data-arc=pilot]')[13].getAttribute('aria-pressed')==='true'"));
+ for(const [mode,selector] of [
+  ['sprint','.verse-track'],['shots','.verse-goal'],['clash','[data-arc=attack]'],['relay','[data-arc=relay-pass]'],
+  ['story','[data-arc=story-route]'],['reddertude','[data-arc=story-route]'],['decks','[data-arc=deck]']
+ ]){
+  await evalJS("document.querySelector('[data-id="+mode+"][data-arc=start]').click()");
+  assert.ok(await evalJS("!!document.querySelector("+JSON.stringify(selector)+")"),mode+' opens for play');
+  if(mode==='reddertude'){
+   await evalJS("document.querySelector('[data-id=ridge]').click();[...document.querySelectorAll('.verse-option')].find(button=>button.textContent==='across').click();document.querySelector('[data-arc=continue]').click();document.querySelector('[data-id=beacon]').click()");
+   assert.ok(await evalJS("document.querySelector('#verse').textContent.includes('Beacon at Sundown')"));
+  }
+  if(mode==='decks'){
+   await evalJS("document.querySelector('[data-id=swift]').click();document.querySelector('[data-id=Spark]').click()");
+   assert.equal(await evalJS("document.querySelectorAll('.verse-option').length"),4);
+  }
+  await evalJS("document.querySelector('[data-arc=hub]').click()");
+ }
+
  };
  if(process.argv.includes('--verse-only')){
   await verifyGrammarVerse();

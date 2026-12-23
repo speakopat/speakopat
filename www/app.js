@@ -429,7 +429,7 @@ function route(){
  else if(h.startsWith('vs-')){html=vocabSetView(h.slice(3));tab='vocab'}
  else if(h.startsWith('fc-')){FC=null;html=flashView(h.slice(3));tab='vocab'}
  else if(h.startsWith('vm-')){MT=null;html=matchView(h.slice(3));tab='vocab'}
- else if(h==='grammar-verse'||h==='grammar-verse-live'||/^grammar-verse-live\/[0-9]{6}$/.test(h)){html=SPKVERSE.view();tab='grammar-verse'}
+ else if(h==='grammar-verse'||h==='grammar-verse-arcade'||h==='grammar-verse-live'||/^grammar-verse-live\/[0-9]{6}$/.test(h)){html=SPKVERSE.view();tab='grammar-verse'}
  else if(window.SPKDOGA?.has(h)){html=SPKDOGA.view(h);tab='doga-run'}
  else if(h==='practice'){html=practiceMenu();tab='practice'}
  else if(h.startsWith('q-')){html=startQuiz(h.slice(2));tab='practice'}
@@ -440,7 +440,7 @@ function route(){
  else if(h==='battle'){html=battleView();tab='class'}
  else if(window.CLOUD&&CLOUD.has(h)){html=CLOUD.view(h);tab=CLOUD.tab(h)}
  else html=home();
- app.innerHTML=html;if(tab==="grammar-verse")SPKVERSE.mount(h!=="grammar-verse");if(h.startsWith('litcat/'))SPKLITCAT.mount(h.slice(7));if(h==='dictionary')SPKLIBUI.results();if(window.SPKDOGA?.has(h))SPKDOGA.mount();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
+ app.innerHTML=html;if(tab==="grammar-verse")SPKVERSE.mount();if(h.startsWith('litcat/'))SPKLITCAT.mount(h.slice(7));if(h==='dictionary')SPKLIBUI.results();if(window.SPKDOGA?.has(h))SPKDOGA.mount();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
  window.scrollTo(0,0);bind();pill();try{window.CLOUD&&CLOUD.bind(h)}catch(e){console.error(e)}if(h==='battle'&&B.phase==='q'&&B.left>0)bTick();
 }
 function bind(){
