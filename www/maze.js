@@ -3,7 +3,7 @@
  'use strict';
  const COL=['#e4572e','#2f6fde','#8a3ffc','#0f8a5f'],L='ABCD',THEME=[
   {n:'Koridor',floor:'#e9dcc0',line:'#dccba6',wall:'#1f6b4a',top:'#2f9468'},{n:'Ön Bahçe',floor:'#d9d3c6',line:'#c9c1b0',wall:'#3b7a2c',top:'#5fae45'},{n:'Kantin',floor:'#e6e1da',line:'#d2cac0',wall:'#8a4b2a',top:'#c0733f'},{n:'Çardaklar',floor:'#b8d08a',line:'#a6c076',wall:'#6a4a2f',top:'#94683f'},{n:'Kapalı Saha',floor:'#cf7f4a',line:'#c0713d',wall:'#23466e',top:'#3a6ea8'}];
- const HERO=[['Emirhan','#2a2320','#4a4f57',''],['Kız öğrenci','#5b3420','#1d7a4c','k'],['Ahmet Hoca','#b9b9b9','#2b3c5c','g'],['Ozan Teacher','#241d1b','#c33a22','b'],['Barış','#e3c27c','#ffd400','t'],['Utku','#2a2c34','#2a2c34','h'],['Elif','#e6c886','#35589a','l'],['Feride Elif','#8a5a35','#2a2c34','l'],['Yağız','#3a2a20','#4b505b',''],['Defne','#43302a','#2a2c34','c']],MON=[['Virgül','#ff4f79',','],['Ünlem','#ff9a1f','!'],['Soru','#7b5cff','?'],['Nokta','#13a8c9','.']];
+ const HERO=[['Emirhan','#2a2320','#4a4f57',''],['Kız öğrenci','#5b3420','#1d7a4c','k'],['Samet Hoca','#b9b9b9','#2b3c5c','g'],['Ozan Teacher','#241d1b','#c33a22','b'],['Barış','#e3c27c','#ffd400','t'],['Utku','#2a2c34','#2a2c34','h'],['Elif','#e6c886','#35589a','l'],['Feride Elif','#8a5a35','#2a2c34','l'],['Yağız','#3a2a20','#4b505b',''],['Defne','#43302a','#2a2c34','c']],MON=[['Virgül','#ff4f79',','],['Ünlem','#ff9a1f','!'],['Soru','#7b5cff','?'],['Nokta','#13a8c9','.']];
  function create({app,esc,store,units,questions,answerSound,startSound,newSound,points,lang}){
   const M=window.SPKMAZECORE;let run=null;
   const cfg=()=>Object.assign({ids:[],n:10,lv:0,hero:0,theme:0,pad:navigator.maxTouchPoints>0},store.get('maze',{})),save=c=>store.set('maze',c);
