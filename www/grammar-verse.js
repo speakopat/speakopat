@@ -32,7 +32,7 @@
     const daily = progress.day === C.day();
     const weekly = progress.week === C.week() ? progress.weekly : 0;
     paint('<header class="verse-hero"><div><p class="verse-overline">SPEAKOPAT ARCADE</p>'+title('Grammar Verse')+'<p>İngilizce cevaplarla makineleri durdur, arenada antrenman yap ve sınıfını yarışa davet et.</p>'+button('boss','Boss Battles’a gir')+'</div><div class="verse-emblem" aria-hidden="true"><span></span></div></header>'+
-      '<div class="verse-grid">'+card('Arcade','Yedi oyun ve Doğa kadrosundan karakter seçimi.','arcade','Arcade’i aç')+card('Practice Arena','Tek başına, süre sınırı olmadan konu seç ve çalış.','practice','Antrenman yap')+
+      '<div class="verse-grid">'+card('Arcade','Yedi oyun ve Boğa kadrosundan karakter seçimi.','arcade','Arcade’i aç')+card('Practice Arena','Tek başına, süre sınırı olmadan konu seç ve çalış.','practice','Antrenman yap')+
       card('Live Code','Öğretmen kodu oluşturur, öğrenciler telefonlarından cevap verir.','online','Çevrimiçi oyna')+
       card('Günlük Görev',daily?'Bugünün ödülünü aldın. Tekrar antrenman yapabilirsin.':'5 sorudan en az 4’ünü doğru yap ve 15 jeton kazan.','daily','Görevi aç')+
       card('Turnuva','Akıllı tahtada 8 takımla çeyrek finalden finale ilerle.','bracket','Turnuva kur')+
