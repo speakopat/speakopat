@@ -90,6 +90,19 @@ service cloud.firestore {
     // Teacher-imported content (book-based speaking questions), visible to approved students only.
     match /content/{id} { allow read: if isTeacher() || approved(); allow write: if isTeacher(); }
 
+    // Yöneticinin kendi PDF'leri. Yalnızca yükleyen yönetici okur ve yazar; dosya 900 KB'lık parçalara bölünür.
+    match /privateFiles/{uid}/files/{id} {
+      function ownFile() { return signedIn() && request.auth.uid == uid && isTeacher(); }
+      allow read, delete: if ownFile();
+      allow create, update: if ownFile() && request.resource.data.keys().hasOnly(['name','size','parts','at','ready'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && request.resource.data.size is int && request.resource.data.size > 0 && request.resource.data.size <= 419430400;
+      match /parts/{n} {
+        allow read, delete: if ownFile();
+        allow create, update: if ownFile() && n.matches('[0-9]{1,3}') && request.resource.data.keys().hasOnly(['d']) && request.resource.data.d is bytes && request.resource.data.d.size() <= 900000;
+      }
+    }
+
     match /reports/{id} {
       allow create: if approved() && request.resource.data.by == request.auth.uid;
       allow read, delete: if isTeacher();

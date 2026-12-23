@@ -9,7 +9,7 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
  const base='http://127.0.0.1:'+port+'/v1/projects/'+project+'/databases/(default)/documents/';
  const token=uid=>{const now=Math.floor(Date.now()/1000),enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
   return enc({alg:'none',typ:'JWT'})+'.'+enc({iss:'https://securetoken.google.com/'+project,aud:project,sub:uid,user_id:uid,iat:now,exp:now+3600,auth_time:now,firebase:{sign_in_provider:'password',identities:{}}})+'.';};
- const val=v=>typeof v==='string'?{stringValue:v}:typeof v==='boolean'?{booleanValue:v}:typeof v==='number'?{integerValue:String(v)}:v===null?{nullValue:null}:Array.isArray(v)?{arrayValue:{values:v.map(val)}}:{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,val(x)]))}};
+ const val=v=>v instanceof Uint8Array?{bytesValue:Buffer.from(v).toString('base64')}:typeof v==='string'?{stringValue:v}:typeof v==='boolean'?{booleanValue:v}:typeof v==='number'?{integerValue:String(v)}:v===null?{nullValue:null}:Array.isArray(v)?{arrayValue:{values:v.map(val)}}:{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,val(x)]))}};
  async function req(method,p,data,who='owner'){
   const headers={'Content-Type':'application/json'};if(who)headers.Authorization='Bearer '+(who==='owner'?'owner':token(who));
   const res=await fetch(base+p,{method,headers,...(data?{body:JSON.stringify({fields:Object.fromEntries(Object.entries(data).map(([k,v])=>[k,val(v)]))})}:{})});
@@ -22,6 +22,11 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
   if(!ready)throw Error('Emulator startup timed out '+logs);
   await ok('PATCH','admins/teacher',{});await ok('PATCH','classes/9A',{code:'ABC123'});await ok('PATCH','classes/C123456789ABC',{code:'NEW123'});
   const student={name:'Ada',cls:'9A',joinCode:'ABC123',role:'student',approved:false,muted:false,xpTotal:0,weekXP:0};
+  // Yöneticinin PDF'leri: yalnızca kendi alanı
+  const pdf={name:'a.pdf',size:3,parts:1,at:1,ready:false},pf='privateFiles/teacher/files/f1';
+  await ok('PATCH',pf,pdf,'teacher');await ok('PATCH',pf+'/parts/0',{d:new Uint8Array([1,2,3])},'teacher');await ok('GET',pf+'/parts/0',null,'teacher');
+  await no('GET',pf,null,'ada');await no('GET',pf+'/parts/0',null,'ada');await no('PATCH',pf+'/parts/0',{d:new Uint8Array([9])},'ada');await no('PATCH','privateFiles/ada/files/f1',pdf,'ada');await no('PATCH','privateFiles/other/files/f1',pdf,'teacher');
+  await no('PATCH',pf+'/parts/1',{d:'metin'},'teacher');await no('PATCH',pf,{...pdf,size:900000000},'teacher');
   await ok('PATCH','classJoinCodes/ABC123',{classId:'9A'},'teacher');
   await ok('GET','classJoinCodes/ABC123',null,'ada');
   await no('GET','classJoinCodes/ABC123',null,null);

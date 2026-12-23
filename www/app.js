@@ -429,7 +429,7 @@ function route(){
  else if(h.startsWith('vs-')){html=vocabSetView(h.slice(3));tab='vocab'}
  else if(h.startsWith('fc-')){FC=null;html=flashView(h.slice(3));tab='vocab'}
  else if(h.startsWith('vm-')){MT=null;html=matchView(h.slice(3));tab='vocab'}
- else if(h==='doga-run'||h==='doga-kafa'){html=SPKDOGA.view(h);tab='doga-run'}
+ else if(window.SPKDOGA?.has(h)){html=SPKDOGA.view(h);tab='doga-run'}
  else if(h==='practice'){html=practiceMenu();tab='practice'}
  else if(h.startsWith('q-')){html=startQuiz(h.slice(2));tab='practice'}
  else if(h==='speak'){html=speakView('all');tab='speak'}
@@ -439,7 +439,7 @@ function route(){
  else if(h==='battle'){html=battleView();tab='class'}
  else if(window.CLOUD&&CLOUD.has(h)){html=CLOUD.view(h);tab=CLOUD.tab(h)}
  else html=home();
- app.innerHTML=html;if(h.startsWith('litcat/'))SPKLITCAT.mount(h.slice(7));if(h==='dictionary')SPKLIBUI.results();if(h==='doga-run'||h==='doga-kafa')SPKDOGA.mount();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
+ app.innerHTML=html;if(h.startsWith('litcat/'))SPKLITCAT.mount(h.slice(7));if(h==='dictionary')SPKLIBUI.results();if(window.SPKDOGA?.has(h))SPKDOGA.mount();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
  window.scrollTo(0,0);bind();pill();try{window.CLOUD&&CLOUD.bind(h)}catch(e){console.error(e)}if(h==='battle'&&B.phase==='q'&&B.left>0)bTick();
 }
 function bind(){
@@ -1835,7 +1835,7 @@ const studio=SPKSTUDIOUI.create({app,esc,store,route:()=>route(),units:U.concat(
  sourceOptions:()=>'<option value="all">Tüm içerikler</option>'+pSrcOptions('')+studioSources.extraOptions(),
  sourceQuestions:src=>src.startsWith('multi:')?SPKMULTISOURCES.mixPools(SPKMULTISOURCES.unpack(src),studioSources.questions,5000):studioSources.questions(src),sourceWords:src=>src.startsWith('multi:')?SPKMULTISOURCES.mixPools(SPKMULTISOURCES.unpack(src),studioSources.words,5000):studioSources.words(src),sourceEngine:SPKSTUDIOSOURCES,playPoints,answerSound,playNewQ,playDuelQ,playStartQ});
 const featurePlay=playHub;
-playHub=function(){return '<div class="card sec"><h2>Classopat</h2><p>Sınıf yönetimi ve akıllı tahta araçları</p><a class="btn" href="#classopat">Classopat aç</a></div>'+'<div class="card sec"><h2>Game Studio</h2><p>LP Duel, card battles and traditional games</p><a class="btn" href="#game-studio">Open Game Studio</a></div>'+'<div class="card sec"><h2>'+(GIT?'Giochi orali':'Speaking games')+'</h2><p>'+(GIT?'Duello, torneo, squadre e Taboo':'Duel, tournament, team battle and Taboo')+'</p><a class="btn" href="#speaking-games">'+(GIT?'Apri giochi orali':'Open speaking games')+'</a></div>'+featurePlay.apply(this,arguments)};
+playHub=function(){return (GIT?'':'<div class="card sec"><h2>Gramer Labirenti</h2><p>Canavarlardan kaç, doğru cevabın kapısını bul. Konuyu sen seç.</p><a class="btn" href="#maze">Oyna</a></div>')+'<div class="card sec"><h2>Classopat</h2><p>Sınıf yönetimi ve akıllı tahta araçları</p><a class="btn" href="#classopat">Classopat aç</a></div>'+'<div class="card sec"><h2>Game Studio</h2><p>LP Duel, card battles and traditional games</p><a class="btn" href="#game-studio">Open Game Studio</a></div>'+'<div class="card sec"><h2>'+(GIT?'Giochi orali':'Speaking games')+'</h2><p>'+(GIT?'Duello, torneo, squadre e Taboo':'Duel, tournament, team battle and Taboo')+'</p><a class="btn" href="#speaking-games">'+(GIT?'Apri giochi orali':'Open speaking games')+'</a></div>'+featurePlay.apply(this,arguments)};
 let browseSpeakingId=null,browseSpeakingPage=0;
 function speakingBrowser(){
  const groups=spGroups(SP.u,SP.lv);
@@ -1917,9 +1917,15 @@ const deepLibrary=SPKDEEP.create({app,esc,sayBtn});
 const baseUnitWithDetails=unit;
 unit=function(id){const html=baseUnitWithDetails.apply(this,arguments);return html+(!GIT?deepLibrary.supplement(U.find(u=>u.id===id)):'');};
 const ataturk=SPKATATURK.create({app,esc,store,refresh:()=>route(),startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone});
+const maze=window.SPKMAZE?.create({app,esc,store,startSound:playStartQ,answerSound,points:playPoints,
+ units:()=>U.map(u=>({u,list:u.topics.filter(t=>!t.test).map(t=>({key:SPKMULTI.topicKey(u.id,t.id),title:t.title}))})).filter(x=>x.list.length),
+ questions(ids,count){
+  let list=ids.filter(id=>multiTopics.has(id));if(!list.length)list=shuffle([...multiTopics].filter(([,x])=>U.includes(x.unit)).map(([k])=>k)).slice(0,10);
+  return SPKMULTI.selectQuestions(list.map(id=>({id})),count,key=>{const {unit,t}=multiTopics.get(key),bank=unit.track||unit.foundation?t.q:SPKEXP.grammarBank(t,{forTopic:()=>genFor(t.title),make:GEN.make},featureLang,SPKITGRAM,key);return bank.filter(q=>q[0]==='mc');}).map(x=>x.q);
+ }});
 const previousRoute=route;
-route=function(){if(/^#doga-(run|kafa)$/.test(location.hash)&&SPKDOGA.open(location.hash.slice(1)))return; // oturum yenilenince oyun baştan yüklenmesin
- if((!GIT&&bastanSona.route())||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
+route=function(){if(window.SPKDOGA?.has(location.hash.slice(1))&&SPKDOGA.open(location.hash.slice(1)))return; // oturum yenilenince oyun baştan yüklenmesin
+ if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;
 quizView=function(){if(Q&&Q.i<Q.pool.length&&(soundedQuiz!==Q||soundedIndex!==Q.i)){const opening=soundedQuiz!==Q&&Q.i===0;soundedQuiz=Q;soundedIndex=Q.i;opening?playStartQ():playNewQ();}return renderQuiz.apply(this,arguments);};
 SPKMULTISOURCES.install(app);
