@@ -68,7 +68,7 @@
     }
     function watch(){
       stop();
-      unsubscribe=fb.onSnapshot(room(),snapshot=>{
+      unsubscribe=fb.onSnapshot(room(),{includeMetadataChanges:true},snapshot=>{
         if(!supported())return stop();
         if(snapshot.metadata.hasPendingWrites)return;
         if(!snapshot.exists())return status('Oda bulunamadı.');
