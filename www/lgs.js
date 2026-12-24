@@ -48,7 +48,7 @@ function parse(text){
 }
 const norm=s=>String(s).toLowerCase().replace(/[’‘]/g,"'").replace(/[.,!?]/g,' ').replace(/\s+/g,' ').trim();
 /** LGS'de üç yanlış bir doğruyu götürür. */
-const net=(ok,no)=>Math.max(0,Math.round((ok-no/3)*100)/100);
+const net=(ok,no,pen=3)=>Math.max(0,Math.round((ok-(pen?no/pen:0))*100)/100);
 const mix=(a,rnd=Math.random)=>{const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;};
 /** Ünitenin kelimelerinden 12 soru: yarısı İngilizceden Türkçeye, yarısı tersine. */
 function wordQuiz(u,rnd=Math.random){
@@ -78,7 +78,7 @@ function create({app,esc,store,sayBtn,addXP,track,notify,startSound,questionSoun
  function home(){
   const p=prog(),U=data().units,all=U.length*STEPS.length,did=U.reduce((s,u)=>s+count(p,u.n),0),next=U.find(u=>count(p,u.n)<STEPS.length);
   return crumb('Learn','learn')+'<h1>LGS İngilizce</h1><p>8. sınıfın 10 ünitesi baştan sona: kelimeler, konu anlatımı, diyalog ve okuma, alıştırma, LGS tarzı test ve denemeler.</p>'+
-   '<div class="qcard"><b>'+did+' / '+all+' adım tamamlandı</b>'+bar(did/all*100)+'<div class="row" style="margin-top:12px">'+(next?a((did?'Devam et: ':'Başla: ')+'Ünite '+next.n+', '+next.en,'lgs-unit/'+next.n):'<b>Bütün üniteler bitti. Şimdi denemelerle pekiştir.</b>')+a('Karma test (10 soru)','lgs-mix',1)+(p.x.length?a('Yanlışlarım ('+p.x.length+')','lgs-wrong',1):'')+a('Sınav taktikleri','lgs-tips',1)+'</div></div>'+
+   '<div class="qcard"><b>'+did+' / '+all+' adım tamamlandı</b>'+bar(did/all*100)+'<div class="row" style="margin-top:12px">'+(next?a((did?'Devam et: ':'Başla: ')+'Ünite '+next.n+', '+next.en,'lgs-unit/'+next.n):'<b>Bütün üniteler bitti. Şimdi denemelerle pekiştir.</b>')+a('Karma test (10 soru)','lgs-mix',1)+(p.x.length?a('Yanlışlarım ('+p.x.length+')','lgs-wrong',1):'')+a('Deneme oluştur','exam/lgs',1)+a('Sınav taktikleri','lgs-tips',1)+'</div></div>'+
    '<h2 class="sec">Üniteler</h2><div class="grid">'+U.map(u=>{const c=count(p,u.n),t=p.u[u.n]?.t;return '<a class="card unit" href="#lgs-unit/'+u.n+'"><span class="n">Ünite '+u.n+(c===STEPS.length?' · ✓ tamamlandı':c?' · '+c+' / '+STEPS.length+' adım':'')+'</span><h3 lang="en">'+esc(u.en)+'</h3><p>'+esc(u.tr)+(t!=null?' · Test: %'+t:'')+'</p>'+bar(c/STEPS.length*100)+'</a>';}).join('')+'</div>'+
    '<h2 class="sec">Denemeler</h2><p>Her denemede her üniteden bir soru var. Sınavdaki gibi: cevaplar en sonda açılır, üç yanlış bir doğruyu götürür.</p><div class="grid">'+data().exams.map(e=>{const r=p.e[e.n];return '<a class="card unit" href="#lgs-exam/'+e.n+'"><span class="n">10 soru · önerilen süre 15 dakika</span><h3>'+esc(e.title)+'</h3><p>'+(r?'En iyi sonuç: '+String(r.net).replace('.',',')+' net':'Henüz çözülmedi')+'</p></a>';}).join('')+'</div>'+
    '<p class="muted">Üniteler 2026-2027 8. sınıf ders programına göre sıralandı. Sorular Speakopat için yazıldı, MEB’in çıkmış soruları değildir.</p>';
@@ -105,7 +105,7 @@ function create({app,esc,store,sayBtn,addXP,track,notify,startSound,questionSoun
  const readPage=u=>toUnit(u)+'<h1>Diyalog ve okuma</h1><p>Önce dinle, sonra kendin oku. Soruları çözerken metin ekranda kalır.</p>'+u.reads.map(r=>'<div class="sec">'+stim(r.st)+'<div class="row" style="margin-top:8px">'+sayBtn(speech(r.st))+'<span class="muted">Metni dinle</span></div></div>').join('')+'<div class="row sec">'+a('Soruları çöz ('+u.reads.reduce((s,r)=>s+r.qs.length,0)+')','lgs-readquiz/'+u.n)+'</div>';
  const tipsPage=()=>crumb('LGS İngilizce','lgs')+'<h1>Sınav taktikleri</h1><article class="bsd">'+data().tips.map(t=>'<h2>'+esc(t.title)+'</h2>'+(()=>{let h='',o=false;for(const s of t.body){const li=s.startsWith('- ');if(li!==o){h+=o?'</ul>':'<ul class="bsl">';o=li;}h+=li?'<li class="dot"><span>'+esc(s.slice(2))+'</span></li>':'<p>'+esc(s)+'</p>';}return h+(o?'</ul>':'');})()).join('')+'</article><div class="row sec">'+a('Karma test çöz','lgs-mix')+'</div>';
  // ---------- soru çözme
- const prep=q=>({q,ord:q.opts?mix(q.opts.map((_,i)=>i)):null,pool:q.items?(()=>{let m=mix(q.items.map((_,i)=>i));for(let t=0;t<9&&m.every((x,i)=>q.items[x]===q.items[i]);t++)m=mix(m);return m;})():null,sel:[],v:null,end:false,ok:false,tries:0,text:''});
+ const prep=q=>({q,ord:q.ord||(q.opts?mix(q.opts.map((_,i)=>i)):null),pool:q.items?(()=>{let m=mix(q.items.map((_,i)=>i));for(let t=0;t<9&&m.every((x,i)=>q.items[x]===q.items[i]);t++)m=mix(m);return m;})():null,sel:[],v:null,end:false,ok:false,tries:0,text:''});
  function start(token){
   const [kind,n]=token.split('/'),u=kind==='exam'?null:unit(n);let list=[],title='',back='lgs',step='',next=null;
   const noType=store.get('qmode','both')==='mc';
@@ -116,16 +116,16 @@ function create({app,esc,store,sayBtn,addXP,track,notify,startSound,questionSoun
   else if(kind==='wrong'){title='Yanlışlarım';list=mix(prog().x.map(find).filter(q=>!noType||q.k!=='B')).slice(0,10);}
   else if(kind==='exam'){const e=data().exams.find(x=>x.n===+n);if(!e)return null;title=e.title;list=e.items;}
   if(!list.length&&kind!=='wrong')return null;
-  startSound?.();return {token,kind,n,title,back,step,next,exam:kind==='exam',qs:list.map(prep),i:0,over:false,t0:Date.now(),sure:false};
+  startSound?.();return {token,kind,n,title,back,step,next,exam:kind==='exam',pen:3,qs:list.map(prep),i:0,over:false,t0:Date.now(),sure:false};
  }
- const topicName=q=>{const u=unit(q.u);return 'LGS '+u.n+': '+u.en;};
+ const topicName=q=>{if(q.topic)return q.topic;const u=unit(q.u);return 'LGS '+u.n+': '+u.en;};
  function note(x,ok){ // XP, öğretmen paneli ve "Yanlışlarım"
-  const q=x.q;addXP?.(ok?10:2);track?.(topicName(q),ok,q.q,q.k==='Q'?q.opts[0]:q.k==='O'?q.items.join(' '):q.ok[0]);
-  if(q.id)save(p=>{p.x=p.x.filter(i=>i!==q.id);if(!ok)p.x=[q.id,...p.x].slice(0,60);});
+  const q=x.q;addXP?.(ok?10:2);track?.(topicName(q),ok,q.st?.length&&q.q.length<8?q.st.map(s=>s.x||s.c?.join(': ')||'').join(' ').slice(0,120)+' '+q.q:q.q,q.k==='Q'?q.opts[0]:q.k==='O'?q.items.join(' '):q.ok[0]);
+  if(q.id&&find(q.id))save(p=>{p.x=p.x.filter(i=>i!==q.id);if(!ok)p.x=[q.id,...p.x].slice(0,60);});
  }
  function body(x,i){
   const q=x.q,fb=(ok,t)=>'<div class="fb '+(ok?'ok':'no')+'" role="status">'+t+'</div>';let h=stim(q.st)+'<h2 class="lgq">'+esc(q.q)+'</h2>';
-  if(q.k==='Q'){const show=x.end&&(!run.exam||run.over);h+='<div class="opts">'+x.ord.map((o,j)=>'<button class="opt'+(show?(o===0?' ok':x.v===o?' no':''):x.v===o?' sel':'')+'" data-lg="pick" data-i="'+i+'" data-v="'+o+'" '+(x.v===o?'aria-pressed="true" ':'')+(show?'disabled':'')+'><b class="lgl">'+'ABCD'[j]+'</b> '+esc(q.opts[o])+'</button>').join('')+'</div>';if(show)h+=fb(x.ok,(x.ok?'Doğru. ':(x.v==null?'Boş bırakıldı. ':'')+'Doğru cevap: <b>'+esc(q.opts[0])+'</b><br>')+esc(q.why));}
+  if(q.k==='Q'){const show=x.end&&(!run.exam||run.over);h+='<div class="opts">'+x.ord.map((o,j)=>'<button class="opt'+(show?(o===0?' ok':x.v===o?' no':''):x.v===o?' sel':'')+'" data-lg="pick" data-i="'+i+'" data-v="'+o+'" '+(x.v===o?'aria-pressed="true" ':'')+(show?'disabled':'')+'><b class="lgl">'+'ABCDE'[j]+'</b> '+esc(q.opts[o])+'</button>').join('')+'</div>';if(show)h+=fb(x.ok,(x.ok?'Doğru. ':(x.v==null?'Boş bırakıldı. ':'')+'Doğru cevap: <b>'+esc(q.opts[0])+'</b><br>')+esc(q.why));}
   else if(q.k==='O'){const long=q.items.some(t=>t.length>24)?' long':'',chip=(t,k)=>'<button class="wchip" data-lg="'+k+'" data-v="'+t+'" '+(x.end?'disabled':'')+'>'+esc(q.items[t])+'</button>';
    h+='<div class="wline'+long+'" aria-label="Cevabın">'+(x.sel.length?x.sel.map(t=>chip(t,'back')).join(''):'<span class="muted">Parçalara doğru sırayla dokun. Geri almak için buradan dokun.</span>')+'</div><div class="wpool'+long+'">'+x.pool.filter(t=>!x.sel.includes(t)).map(t=>chip(t,'put')).join('')+'</div>'+
     (x.end?fb(x.ok,x.ok?'Doğru sıra.':'Doğru sıra: '+(long?q.items.map(esc).join('<br>'):esc(q.items.join(' ')))):(x.sel.length===q.items.length?'<button class="btn" data-lg="check">Kontrol et</button>':'')+(x.tries?fb(false,'Henüz değil. Bir kez daha dene.')+'<button class="btn sm alt" data-lg="show">Cevabı göster</button>':''));}
@@ -134,12 +134,12 @@ function create({app,esc,store,sayBtn,addXP,track,notify,startSound,questionSoun
  }
  const time=()=>{const s=Math.floor(((run.t1||Date.now())-run.t0)/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
  function quizPage(){
-  const r=run,head=crumb(r.back==='lgs'?'LGS İngilizce':'Üniteye dön',r.back)+'<h1>'+esc(r.title)+'</h1>';
+  const r=run,head=crumb(r.backTitle||(r.back==='lgs'?'LGS İngilizce':'Üniteye dön'),r.back)+'<h1>'+esc(r.title)+'</h1>';
   if(!r.qs.length)return head+'<p>Burada çözülecek yanlışın yok.</p>'+a('LGS sayfasına dön','lgs');
   if(r.over){
    const ok=r.qs.filter(x=>x.ok).length,empty=r.exam?r.qs.filter(x=>x.v==null).length:0,no=r.qs.length-ok-empty,p=Math.round(ok/r.qs.length*100);
-   return head+'<div class="qcard"><div class="stat">'+(r.exam?String(net(ok,no)).replace('.',',')+' net':ok+' / '+r.qs.length)+'</div><p>'+(r.exam?ok+' doğru · '+no+' yanlış · '+empty+' boş · süre '+time():'%'+p+(p>=80?' · Çok iyi, bu konu oturmuş.':p>=50?' · İyi gidiyorsun. Yanlışlarına bir daha bak.':' · Konu anlatımını bir daha okuyup yeniden dene.'))+'</p><div class="row">'+(r.next?a(r.next[0],r.next[1]):'')+'<button class="btn alt" data-lg="again">Yeniden çöz</button>'+a('LGS sayfası','lgs',1)+'</div></div>'+
-    (r.exam?'<h2 class="sec">Çözümler</h2><div class="wexs">'+r.qs.map((x,i)=>'<div class="qcard"><p class="n">Soru '+(i+1)+' · '+esc(topicName(x.q).slice(4))+'</p>'+body(x,i)+'</div>').join('')+'</div>'
+   return head+'<div class="qcard"><div class="stat">'+(r.exam&&r.pen?String(net(ok,no,r.pen)).replace('.',',')+' net':ok+' / '+r.qs.length)+'</div><p>'+(r.exam?ok+' doğru · '+no+' yanlış · '+empty+' boş · süre '+time():'%'+p+(p>=80?' · Çok iyi, bu konu oturmuş.':p>=50?' · İyi gidiyorsun. Yanlışlarına bir daha bak.':' · Konu anlatımını bir daha okuyup yeniden dene.'))+'</p><div class="row">'+(r.next?a(r.next[0],r.next[1]):'')+'<button class="btn alt" data-lg="again">Yeniden çöz</button>'+(r.spec?a('Deneme sayfası',r.back,1):a('LGS sayfası','lgs',1))+'</div></div>'+(r.spec?'<div class="qcard sec"><h3>Bölüm bölüm</h3>'+[...new Set(r.qs.map(x=>topicName(x.q)))].map(t=>{const l=r.qs.filter(x=>topicName(x.q)===t),o=l.filter(x=>x.ok).length;return '<div class="tp-top"><b>'+esc(t)+'</b><span>'+o+' / '+l.length+'</span><span class="tp-bar"><i class="'+(o/l.length<.5?'lo':o/l.length<.75?'mid':'')+'" style="width:'+Math.max(3,Math.round(o/l.length*100))+'%"></i></span></div>';}).join('')+'</div>':'')+
+    (r.exam?'<h2 class="sec">Çözümler</h2><div class="wexs">'+r.qs.map((x,i)=>'<div class="qcard"><p class="n">Soru '+(i+1)+' · '+esc(topicName(x.q).replace(/^LGS /,''))+'</p>'+body(x,i)+'</div>').join('')+'</div>'
      :r.qs.some(x=>!x.ok)?'<h2 class="sec">Yanlış yaptıkların</h2><div class="wwrong">'+r.qs.filter(x=>!x.ok).map(x=>'<div><p>'+esc(x.q.q)+'</p><p class="g"><span aria-label="Doğru">✓</span> '+esc(x.q.k==='Q'?x.q.opts[0]:x.q.k==='O'?x.q.items.join(' '):x.q.ok[0])+'</p>'+(x.q.why?'<p class="muted">'+esc(x.q.why)+'</p>':'')+'</div>').join('')+'</div>':'');
   }
   const x=r.qs[r.i],lastQ=r.i===r.qs.length-1,left=r.qs.filter(y=>y.v==null).length;
@@ -153,7 +153,7 @@ function create({app,esc,store,sayBtn,addXP,track,notify,startSound,questionSoun
  function settle(x,ok){x.end=true;x.ok=ok;answerSound?.(ok);note(x,ok);draw();const n=document.getElementById('lgnext');n?.focus({preventScroll:true});n?.scrollIntoView?.({block:'nearest'});}
  function finish(){
   const r=run;r.over=true;r.t1=Date.now();const ok=r.qs.filter(x=>x.ok).length;
-  if(r.exam){const no=r.qs.filter(x=>x.v!=null&&!x.ok).length,v=net(ok,no);r.qs.forEach(x=>{x.end=true;note(x,x.ok);});save(p=>{if(!p.e[r.n]||p.e[r.n].net<v)p.e[r.n]={net:v,ok,no};});}
+  if(r.exam){const no=r.qs.filter(x=>x.v!=null&&!x.ok).length,v=net(ok,no,r.pen);r.qs.forEach(x=>{x.end=true;note(x,x.ok);});if(r.spec)r.spec.onDone?.({ok,no,net:v,total:r.qs.length});else save(p=>{if(!p.e[r.n]||p.e[r.n].net<v)p.e[r.n]={net:v,ok,no};});}
   else if(r.step)save(p=>{const o=p.u[r.n]=p.u[r.n]||{},v=Math.round(ok/r.qs.length*100);o[r.step]=Math.max(o[r.step]||0,v);});
   doneSound?.();draw(true);
  }
@@ -168,6 +168,14 @@ function create({app,esc,store,sayBtn,addXP,track,notify,startSound,questionSoun
   html=k==='tips'?tipsPage():u&&k==='unit'?unitPage(u):u&&k==='words'?wordsPage(u):u&&k==='learn'?learnPage(u):u&&k==='read'?readPage(u):home();
   app.innerHTML=html;tab();window.scrollTo(0,0);return true;
  }
+ const state=()=>({v:run.qs.map(x=>x.v),i:run.i,s:Math.floor((Date.now()-run.t0)/1000)});
+ /** Deneme oluşturucunun hazırladığı sınav: spec={token,title,back,backTitle,items,pen,saved,onChange,onDone} */
+ function custom(spec){
+  const r={token:spec.token,kind:'exam',title:spec.title,back:spec.back,backTitle:spec.backTitle,exam:true,pen:spec.pen,spec,qs:spec.items.map(prep),i:0,over:false,t0:Date.now(),sure:false},s=spec.saved;
+  if(s&&Array.isArray(s.v)&&s.v.length===r.qs.length){s.v.forEach((v,i)=>{const x=r.qs[i];if(Number.isInteger(v)&&v>=0&&v<x.q.opts.length){x.v=v;x.ok=v===0;}});r.i=Math.min(r.qs.length-1,Math.max(0,s.i|0));r.t0-=(s.s|0)*1000;}
+  startSound?.();return r;
+ }
+ function play(spec){if(run?.token!==spec.token)run=custom(spec);draw(true);tab();}
  const tab=()=>document.querySelectorAll('#tabs a').forEach(x=>x.classList.toggle('on',x.dataset.t==='learn'));
  if(typeof document!=='undefined'){
   document.addEventListener('click',e=>{
@@ -176,13 +184,13 @@ function create({app,esc,store,sayBtn,addXP,track,notify,startSound,questionSoun
    if(k==='peek'){const s=document.createElement('span');s.textContent=b.dataset.v;b.replaceWith(s);return;}
    if(k==='read'){save(p=>{(p.u[v]=p.u[v]||{}).l=1;});location.hash='#lgs-read/'+v;return;}
    if(!run)return;
-   if(k==='again'){run=start(run.token);draw(true);return;}
+   if(k==='again'){run=run.spec?custom({...run.spec,saved:null}):start(run.token);draw(true);return;}
    if(run.over)return;const x=run.qs[run.i],q=x.q;
    if(k==='go'){run.i=v;run.sure=false;draw(true);questionSound?.();return;}
    if(k==='finish'){if(run.qs.some(y=>y.v==null)&&!run.sure){run.sure=true;draw();return;}finish();return;}
    if(k==='next'&&x.end){if(run.i===run.qs.length-1)finish();else{run.i++;draw(true);questionSound?.();}return;}
    if(x.end)return;
-   if(k==='pick'){x.v=v;if(run.exam){x.ok=v===0;run.sure=false;draw();}else settle(x,v===0);}
+   if(k==='pick'){x.v=v;if(run.exam){x.ok=v===0;run.sure=false;draw();run.spec?.onChange?.(state());}else settle(x,v===0);}
    else if(k==='put'){x.sel.push(v);draw();}
    else if(k==='back'){x.sel=x.sel.filter(t=>t!==v);draw();}
    else if(k==='check'){const ok=x.sel.every((t,i)=>q.items[t]===q.items[i]);if(ok)settle(x,!x.tries);else{x.tries++;answerSound?.(false);draw();}}
@@ -193,7 +201,7 @@ function create({app,esc,store,sayBtn,addXP,track,notify,startSound,questionSoun
    if(x.q.ok.some(o=>norm(o)===t))settle(x,!x.tries);else{x.tries++;answerSound?.(false);draw();document.getElementById('lgin')?.focus();}
   });
  }
- return {route,data,button:'<a class="btn" href="#lgs">🎯 LGS İngilizce</a>'};
+ return {route,data,play,stim,leave(){run=null;clearInterval(clock);},button:'<a class="btn" href="#lgs">🎯 LGS İngilizce</a>'};
 }
 return {parse,net,norm,wordQuiz,STEPS,create};
 });
