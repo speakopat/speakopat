@@ -1914,8 +1914,9 @@ const phrasal=SPKPHRASAL.create({app,esc,speak,startSound:playStartQ,questionSou
 const bastanSona=SPKBASTAN.create({app,esc,units:U,store,refresh:()=>route(),startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone});
 const writing=GIT?null:SPKWRITE.create({app,esc,store,sayBtn,addXP,notify,refresh:()=>route(),startSound:playStartQ,answerSound,doneSound:playDone,texts:SPKWCTEXT,fixed:SPKWSTEXT,packs:SPKWSDATA,prompts:W});
 if(writing){const cardBefore=wCard,viewBefore=writeView;wCard=function(w){return cardBefore(w)+writing.cardButton(w);};writeView=function(){return viewBefore.apply(this,arguments).replace('</h1>','</h1><div class="row learn-extra" style="margin-bottom:8px">'+writing.button+'</div>').replace('<div class="sec"><h2>Your writing</h2>','<div id="wsample"></div>$&');};}
+const lgs=GIT?null:SPKLGS.create({app,esc,store,sayBtn,addXP,track,notify,startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone,texts:SPKLGSTEXT});
 const oldLearnGuide=learn;
-learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec learn-extra">'+(!GIT?'<a class="btn" href="#bastan-sona">Baştan Sona İngilizce</a>'+writing.button:'')+'<a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a><a class="btn alt" href="#literature">📚 Literature</a><a class="btn alt" href="#dictionary">📖 Dictionary</a></div>');};
+learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec learn-extra">'+(!GIT?'<a class="btn" href="#bastan-sona">Baştan Sona İngilizce</a>'+lgs.button+writing.button:'')+'<a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a><a class="btn alt" href="#literature">📚 Literature</a><a class="btn alt" href="#dictionary">📖 Dictionary</a></div>');};
 const oldVocabGuide=vocabHome;
 vocabHome=function(){return oldVocabGuide.apply(this,arguments).replace('</h1>','</h1>'+(!GIT?'<div class="row sec"><a class="btn" href="#phrasal">Phrasal verbs</a></div>':''));};
 const deepLibrary=SPKDEEP.create({app,esc,sayBtn});
@@ -1930,7 +1931,7 @@ const maze=window.SPKMAZE?.create({app,esc,store,startSound:playStartQ,answerSou
  }});
 const previousRoute=route;
 route=function(){if(window.SPKVERSE?.active())return;if(window.SPKDOGA?.has(location.hash.slice(1))&&SPKDOGA.open(location.hash.slice(1)))return; // oturum yenilenince oyun baştan yüklenmesin
- if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||writing?.route()||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
+ if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||lgs?.route()||writing?.route()||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;
 quizView=function(){if(Q&&Q.i<Q.pool.length&&(soundedQuiz!==Q||soundedIndex!==Q.i)){const opening=soundedQuiz!==Q&&Q.i===0;soundedQuiz=Q;soundedIndex=Q.i;opening?playStartQ():playNewQ();}return renderQuiz.apply(this,arguments);};
 SPKMULTISOURCES.install(app);
