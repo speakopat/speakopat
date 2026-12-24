@@ -31,8 +31,10 @@
     progress=read();
     const daily = progress.day === C.day();
     const weekly = progress.week === C.week() ? progress.weekly : 0;
-    paint('<header class="verse-hero"><div><p class="verse-overline">SPEAKOPAT ARCADE</p>'+title('Grammar Verse')+'<p>İngilizce cevaplarla makineleri durdur, arenada antrenman yap ve sınıfını yarışa davet et.</p>'+button('boss','Boss Battles’a gir')+'</div><div class="verse-emblem" aria-hidden="true"><span></span></div></header>'+
-      '<div class="verse-grid">'+card('Arcade','Yedi oyun ve Boğa kadrosundan karakter seçimi.','arcade','Arcade’i aç')+card('Practice Arena','Tek başına, süre sınırı olmadan konu seç ve çalış.','practice','Antrenman yap')+
+    paint('<header class="verse-hero"><div>'+title('Grammar Verse')+'<p>3D oyunları tek cihazda oyna veya arkadaşlarını oda koduyla davet et.</p></div><div class="verse-emblem" aria-hidden="true"><span></span></div></header>'+
+      '<section aria-label="3D oyunlar">'+window.SPKVERSEARCADE.cards(e)+'</section>'+
+      '<h2>Sınıf ve antrenman</h2><div class="verse-grid">'+card('Boss Battles','İngilizce sorularıyla boss’u yen.','boss','Boss Battles’a gir')+
+      card('Practice Arena','Tek başına, süre sınırı olmadan konu seç ve çalış.','practice','Antrenman yap')+
       card('Live Code','Öğretmen kodu oluşturur, öğrenciler telefonlarından cevap verir.','online','Çevrimiçi oyna')+
       card('Günlük Görev',daily?'Bugünün ödülünü aldın. Tekrar antrenman yapabilirsin.':'5 sorudan en az 4’ünü doğru yap ve 15 jeton kazan.','daily','Görevi aç')+
       card('Turnuva','Akıllı tahtada 8 takımla çeyrek finalden finale ilerle.','bracket','Turnuva kur')+
@@ -218,6 +220,7 @@
     const root=app();
     if(!root || root.dataset.mounted)return;
     root.dataset.mounted=location.hash;root.dataset.auth=live?String(window.DOGA_CTX?.().authReady)+':'+(window.DOGA_CTX?.().me?.uid||''):'local';
+    if(online&&window.SPKVERSEARCADE.handles(location.hash.split('/')[1])){window.SPKVERSEARCADE.mount({root,paint,title,e,audio,meter});return;}
     if(online){window.SPKVERSEONLINE.mount({root,paint,title,e,audio,meter});return;}
     if(live){window.SPKVERSELIVE.mount({root,paint,title,button,topicInputs,e,audio,meter});return;}
     if(location.hash==='#grammar-verse-arcade'||location.hash.startsWith('#grammar-verse-arcade/')){window.SPKVERSEARCADE.mount({root,paint,title,e,audio,meter});return;}

@@ -5,7 +5,7 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const url='http://127.0.0.1:'+server.address().port;
- chrome=spawn(process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--disable-gpu','--disable-extensions','--disable-background-mode','--disable-sync','--no-first-run','--remote-debugging-port=0','--user-data-dir='+base,'about:blank'],{windowsHide:true,stdio:'ignore'});
+ chrome=spawn(process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-extensions','--disable-background-mode','--disable-sync','--no-first-run','--remote-debugging-port=0','--user-data-dir='+base,'about:blank'],{windowsHide:true,stdio:'ignore'});
  let port;for(let i=0;i<100;i++){try{port=fs.readFileSync(path.join(base,'DevToolsActivePort'),'utf8').split('\n')[0];break;}catch{}await delay(200);}
  if(!port)throw Error('Chrome did not start');
  const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
@@ -48,6 +48,7 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  assert.ok(await evalJS("document.querySelector('#verse h1').textContent.includes('Live Code')"));
  await nav('grammar-verse');
  assert.ok(await evalJS("!!document.querySelector('.verse-hero')"));
+ assert.equal(await evalJS("Array.from(document.querySelectorAll('.verse-card a')).filter(link=>link.hash.startsWith('#grammar-verse-arcade/')).length"),7);
  await evalJS("document.querySelector('[data-verse=practice]').click();document.querySelector('[name=topic]').checked=true;document.querySelector('[data-setup] button').click()");
  assert.ok(await evalJS("document.querySelectorAll('.verse-option').length===4"));
  await nav('grammar-verse-live');
@@ -58,29 +59,52 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  assert.ok(await evalJS("document.querySelectorAll('.verse-option').length===4"));
 
 
- await nav('grammar-verse-arcade');
- assert.equal(await evalJS("document.querySelectorAll('[data-arc=pilot]').length"),14);
- await evalJS("document.querySelectorAll('[data-arc=pilot]')[13].click()");
- assert.ok(await evalJS("document.querySelectorAll('[data-arc=pilot]')[13].getAttribute('aria-pressed')==='true'"));
- for(const [mode,selector] of [
-  ['sprint','.verse-track'],['shots','.verse-goal'],['clash','[data-arc=attack]'],['relay','[data-arc=relay-pass]'],
-  ['story','[data-arc=story-route]'],['reddertude','[data-arc=story-route]'],['decks','[data-arc=deck]']
- ]){
-  await evalJS("document.querySelector('[data-id="+mode+"][data-arc=start]').click()");
-  assert.ok(await evalJS("!!document.querySelector("+JSON.stringify(selector)+")"),mode+' opens for play');
-  if(mode==='reddertude'){
-   await evalJS("document.querySelector('[data-id=ridge]').click();[...document.querySelectorAll('.verse-option')].find(button=>button.textContent==='across').click();document.querySelector('[data-arc=continue]').click();document.querySelector('[data-id=beacon]').click()");
-   assert.ok(await evalJS("document.querySelector('#verse').textContent.includes('Beacon at Sundown')"));
-  }
-  if(mode==='decks'){
-   await evalJS("document.querySelector('[data-id=swift]').click();document.querySelector('[data-id=Spark]').click()");
-   assert.equal(await evalJS("document.querySelectorAll('.verse-option').length"),4);
-  }
-  const roomLinks=await evalJS("Array.from(document.querySelectorAll('.verse-arc-header + .verse-room-links a')).map(a=>a.hash)");
-  assert.deepEqual(roomLinks,['#grammar-verse-play/'+mode+'/host','#grammar-verse-play/'+mode+'/join']);
-  await evalJS("document.querySelector('[data-arc=hub]').click()");
- }
 
+ for(const mode of ['sprint','shots','clash','relay','story','reddertude','decks']){
+  await nav('grammar-verse-arcade/'+mode);
+  const ready="(()=>{const frame=document.querySelector('.verse-three-frame');const d=frame?.contentDocument;return !!(d?.querySelector('[data-v3-open]')&&d.querySelector('canvas'))})()";
+  for(let i=0;i<70;i++){if(await evalJS(ready))break;await delay(200);}
+  assert.ok(await evalJS(ready),mode+' loads the 3D view');
+  const frameState=await evalJS(`(()=>{const f=document.querySelector('.verse-three-frame'),w=f.contentWindow,d=f.contentDocument;
+    const nativeWebgl=Array.from(d.querySelectorAll('canvas')).some(c=>{try{const gl=c.getContext('webgl2');return gl&&!gl.isContextLost()&&gl.drawingBufferWidth>0}catch{return false}});
+    return {mode:w.V3_MODE,game:f.getAttribute('src'),nativeWebgl,full:!!document.querySelector('[data-verse-full]')};
+  })()`);
+  assert.deepEqual(frameState,{mode,game:'grammar-verse-3d/'+mode+'.html',nativeWebgl:true,full:true});
+  const hrefs=await evalJS("Array.from(document.querySelectorAll('.verse-room-links a')).map(a=>a.hash)");
+  assert.deepEqual(hrefs,['#grammar-verse-play/'+mode+'/host','#grammar-verse-play/'+mode+'/join']);
+  if(mode==='sprint'){
+   const playing="(()=>{const d=document.querySelector('iframe.verse-three-frame').contentDocument;return d.querySelector('#play').getClientRects().length>0})()";
+   for(let i=0;i<50;i++){if(await evalJS(playing))break;await delay(150);}
+   await evalJS("document.querySelector('iframe.verse-three-frame').contentDocument.querySelector('#play').click()");
+   const hud="(()=>{const d=document.querySelector('iframe.verse-three-frame').contentDocument;return !d.querySelector('#hud').hidden})()";
+   for(let i=0;i<50;i++){if(await evalJS(hud))break;await delay(150);}
+   assert.ok(await evalJS(hud),'Syntax Sprint connects to the native run');
+
+   const checkpoint="(()=>{const frame=document.querySelector('iframe.verse-three-frame'),d=frame.contentDocument;return !d.querySelector('#v3-lesson').hidden&&d.querySelector('#v3-lesson').dataset.automatic==='true'})()";
+   for(let i=0;i<70;i++){
+    if(await evalJS(checkpoint))break;
+    await evalJS("(()=>{const w=document.querySelector('iframe.verse-three-frame').contentWindow;w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowUp',code:'ArrowUp',bubbles:true}));w.dispatchEvent(new w.KeyboardEvent('keyup',{key:'ArrowUp',code:'ArrowUp',bubbles:true}))})()");
+    await delay(125);
+   }
+   assert.ok(await evalJS(checkpoint),'A question appears without touching a question button');
+   const distance="document.querySelector('iframe.verse-three-frame').contentWindow.V3.runDistance()";
+   const stopped=await evalJS(distance);
+   await delay(450);
+   assert.equal(await evalJS(distance),stopped,'The native run stops while the question is displayed');
+   await evalJS("document.querySelector('iframe.verse-three-frame').contentDocument.querySelector('[data-v3-answer=\"2\"]').click()");
+   for(let i=0;i<40;i++){if(await evalJS(distance)>stopped)break;await delay(120);}
+   assert.ok(await evalJS(distance)>stopped,'The same run resumes after the question');
+   if(process.env.SPK_VERSE_SCREENSHOT){
+    await send('Emulation.setDeviceMetricsOverride',{width:1200,height:880,deviceScaleFactor:1,mobile:false});
+    await evalJS("document.querySelector('iframe.verse-three-frame').scrollIntoView({block:'start'})");
+    await delay(450);
+    const screenshot=await send('Page.captureScreenshot',{format:'png'});
+    fs.writeFileSync(process.env.SPK_VERSE_SCREENSHOT,Buffer.from(screenshot.result.data,'base64'));
+   }
+  }
+ }
+ await nav('grammar-verse-play/reddertude/join');
+ assert.ok(await evalJS("document.querySelector('.verse-three-frame').getAttribute('src')==='grammar-verse-3d/reddertude.html?intent=join'"));
  };
  if(process.argv.includes('--verse-only')){
   await verifyGrammarVerse();
