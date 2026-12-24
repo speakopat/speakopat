@@ -4,6 +4,7 @@ import { createSchool } from './school.js';
 import { createSchoolLive } from './school-live.js';
 import { createJourneyLive } from './journey-live.js';
 import { createTeacherResources } from './teacher-resources.js';
+import { createTeacherPanel, addAnswer, cleanProgress } from './teacher-panel.js';
 import { FIREBASE_CONFIG } from './firebase-config.js';
 
 const A = window.SPKAPP;
@@ -17,6 +18,7 @@ let authReady = false, fb = null, me = null, profile = null, schoolProfile = nul
 const school = createSchool(() => ({fb, me}));
 const schoolLive=createSchoolLive({context:()=>({fb,me}),esc,units:U});
 const journeyLive=createJourneyLive({context:()=>({fb,me}),esc,store});
+const teacherPanel=createTeacherPanel({esc,store});
 const teacherResources=createTeacherResources({context:()=>({fb,me,isAdmin}),esc});
 const S = { tclass: store.get('tclass', '9A'), chatCls: null, dmWith: null, game: null, pin: null };
 
@@ -120,6 +122,23 @@ function addXP(n, info) {
     try { await fb.updateDoc(ref, data) } catch (e) { console.warn(e) }
   }, 1200);
 }
+/* Konu ve yanlış kaydı: yalnızca onaylı sınıf öğrencisi için, öğretmen panelinde görünür (progress/{uid}) */
+let prg = null, prgUid = '', prgWait = [], prgT = null, prgBusy = false;
+async function saveProgress() {
+  clearTimeout(prgT); prgT = null; if (prgBusy || !prgWait.length || !me || !profile?.approved) return;
+  const uid = me.uid, cls = profile.cls, ref = fb.doc(fb.db, 'progress', uid); prgBusy = true; const job = prgWait; prgWait = [];
+  try {
+    if (!prg || prgUid !== uid) { const s = await fb.getDoc(ref); prg = cleanProgress(s.exists() ? s.data() : null); prgUid = uid; }
+    const next = job.filter(x => x.uid === uid).reduce(addAnswer, prg); prg = next;
+    await fb.setDoc(ref, { cls, topics: next.topics, miss: next.miss, updatedAt: fb.serverTimestamp() });
+  } catch (e) { if (e?.code === 'unavailable' && prgWait.length < 200) prgWait = job.concat(prgWait); else console.warn('progress', e?.code || e); }
+  prgBusy = false; if (prgWait.length && !prgT) prgT = setTimeout(saveProgress, 15000);
+}
+function track(t, ok, q, r) {
+  if (!fb || !me || !profile || profile.role !== 'student' || !profile.approved) return;
+  prgWait.push({ uid: me.uid, t, ok: !!ok, q, r, at: Date.now() }); if (!prgT) prgT = setTimeout(saveProgress, 8000);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveProgress(); });
 function badge() {
   const t = document.querySelector('#tabs a[data-t="class"]');
   if (t) t.lastChild.textContent = me ? (isAdmin ? 'Teacher' : 'Class') : 'Sign in';
@@ -276,7 +295,7 @@ function bindProfile() {
 }
 function classView() {
   const c = profile.cls;
-  return `<h1>${esc(clsName(c))}</h1><p class="muted">Merhaba ${esc(profile.name)}! Bu haftaki XP'n: <b>${profile.weekId === weekId() ? profile.weekXP || 0 : 0}</b> · Toplam: <b>${profile.xpTotal || 0}</b></p>
+  return `<h1>${esc(clsName(c))}</h1><p class="muted">Merhaba ${esc(profile.name)}! Bu haftaki XP'n: <b>${profile.weekId === weekId() ? profile.weekXP || 0 : 0}</b> · Toplam: <b>${profile.xpTotal || 0}</b></p><p class="muted">Öğretmenin, sana yardım edebilmek için konu başarını ve son yanlışlarını görebilir.</p>
   <div class="grid">
    <a class="card" href="#classstory"><b>Class story</b><div class="muted">Sınıf duyuruları</div></a>
      <a class="card" href="#profile"><b>My profile</b><div class="muted">Profil fotoğrafını seç</div></a>
@@ -327,9 +346,9 @@ function teacherView() {
    <a class="card" href="#rank"><b>Rankings</b><div class="muted">Sınıf ve okul</div></a>
    <a class="card" href="#media"><b>Videos & songs</b><div class="muted">Klip ve şarkı etkinlikleri ekle</div></a>
   </div>
+  ${teacherPanel.view()}
   <div class="sec qcard"><h2>${clsName(c)} settings</h2><div id="tset" class="muted">Loading…</div></div>
   <div class="sec"><h2>Waiting for approval</h2><div id="tpend" class="muted">Loading…</div></div>
-  <div class="sec"><h2>Students in ${clsName(c)}</h2><div id="tstud" class="muted">Loading…</div></div>
   <div class="sec"><h2>Reports</h2><div id="trep" class="muted">Loading…</div></div>
   <div class="sec qcard"><h2>Speaking question bank</h2><p class="muted">500 soruluk kitaptaki soruları sadece onaylı öğrencilerin görmesi için buradan bir kez yükle (speaking-questions-500.json).</p><div class="row"><label class="btn sm" for="qimp">Import question file</label><input id="qimp" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"><span id="qimpmsg" class="muted">${extraLoaded ? 'Question bank is loaded.' : ''}</span></div></div>
   <div class="sec qcard"><h2>Class sounds</h2><p class="muted">Buraya bir kez yüklediğin sesler tüm öğrencilerin cihazında otomatik çalar (sadece giriş yapan onaylı öğrenciler). Öğrenci kendi Me sayfasında başka bir ses seçerse onunki çalar.</p>
@@ -642,6 +661,7 @@ function bindDm(sid) {
 function bindTeacher() {
   document.querySelectorAll('[data-tc]').forEach(b => b.onclick = () => { S.tclass = b.dataset.tc; store.set('tclass', S.tclass); A.route() });
   const c = S.tclass, cref = fb.doc(fb.db, 'classes', c);
+  teacherPanel.bind({ classId: c, className: clsName(c), weekId: weekId(), load: async () => Object.fromEntries((await fb.getDocs(fb.query(fb.collection(fb.db, 'progress'), fb.where('cls', '==', c)))).docs.map(d => [d.id, d.data()])) });
   unsub.push(fb.onSnapshot(cref, s => { const d = s.data(); const box = el('tset'); if (!box) return; box.classList.remove('muted');
     box.innerHTML = d ? `<div class="row"><span>Class code: <b style="font-size:22px;letter-spacing:.1em">${esc(d.code)}</b></span><button class="btn sm alt" data-cset="newcode">New code</button></div>
      <div class="row" style="margin-top:8px"><label>Weekly class goal <input class="namein" id="cgoalin" type="number" min="100" step="100" value="${d.weeklyGoal || 3000}" style="width:8em"></label><button class="btn sm" data-cset="goal">Save</button></div>
@@ -666,9 +686,9 @@ function bindTeacher() {
   };
   unsub.push(fb.onSnapshot(fb.query(fb.collection(fb.db, 'users'), fb.where('cls', '==', c)), snap => {
     const all = snap.docs.map(d => ({ id: d.id, ...d.data() })), pend = all.filter(u => !u.approved), ok = all.filter(u => u.approved).sort((a, b) => (b.weekXP || 0) - (a.weekXP || 0));
-    const p = el('tpend'), s = el('tstud'); if (!p) return; p.classList.remove('muted'); s.classList.remove('muted');
+    const p = el('tpend'); if (!p) return; p.classList.remove('muted');
     p.innerHTML = pend.length ? pend.map(u => `<div class="team"><span class="nm">${esc(u.name)} <span class="muted">@${esc(u.username)}</span></span><button class="btn sm" data-ap="${u.id}">Approve</button><button class="btn sm alt" data-rej="${u.id}">Reject</button></div>`).join('') : '<p class="muted">Nobody is waiting.</p>';
-    s.innerHTML = ok.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>This week</th><th>Total</th><th>Streak</th><th></th></tr></thead><tbody>${ok.map(u => `<tr><td><b>${esc(u.name)}</b> <span class="muted">@${esc(u.username)}</span></td><td>${u.weekId === weekId() ? u.weekXP || 0 : 0}</td><td>${u.xpTotal || 0}</td><td>${u.streak || 0}</td><td><button class="btn sm alt" data-mt="${u.id}:${u.muted ? 0 : 1}">${u.muted ? 'Unmute' : 'Mute'}</button> <a class="btn sm alt" href="#dm-${u.id}">Message</a></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No students yet. Share the class code.</p>';
+    teacherPanel.users(ok);
   }));
   const main = document.getElementById('app');
   main.onclick = async e => { const b = e.target.closest('button'); if (!b) return;
@@ -800,7 +820,7 @@ function renderActivity(m) {
 }
 
 window.DOGA_CTX = () => ({ fb, me, authReady, name: profile?.name || schoolProfile?.name || me?.displayName || '' });
-window.CLOUD = { has, tab, view, bind, addXP, userId:()=>me?.uid||"", getIdToken:()=>me?.getIdToken?.()||null, guestReady:()=>authReady&&!me };
+window.CLOUD = { has, tab, view, bind, addXP, track, userId:()=>me?.uid||"", getIdToken:()=>me?.getIdToken?.()||null, guestReady:()=>authReady&&!me };
 badge();
 boot().catch(e => console.error('Class features could not start', e));
 if (location.hash.slice(1).split('-')[0] && has(location.hash.slice(1))) A.route();

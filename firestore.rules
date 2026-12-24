@@ -55,6 +55,16 @@ service cloud.firestore {
         && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500;
       allow update, delete: if isTeacher();
     }
+    // Konu ve yanlış kaydı: onaylı öğrenci yalnızca kendi kaydını yazar, öğretmen okur.
+    match /progress/{uid} {
+      allow read: if isTeacher() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if approved() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['cls','topics','miss','updatedAt'])
+        && request.resource.data.cls == me().cls && request.resource.data.updatedAt == request.time
+        && request.resource.data.topics is list && request.resource.data.topics.size() <= 60
+        && request.resource.data.miss is list && request.resource.data.miss.size() <= 25;
+      allow delete: if isTeacher() || (signedIn() && request.auth.uid == uid);
+    }
     match /classStories/{cls}/posts/{id} {
       allow read: if isTeacher() || inClass(cls) || familyClass(cls);
       allow write: if isTeacher();
