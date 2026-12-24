@@ -3,7 +3,7 @@
   const mode=window.V3_MODE,data=window.V3_DATA;
   const config=data.modes[mode],bank=data.questions(mode);
   const params=new URLSearchParams(location.search);
-  let n=0,streak=0,branch=null,question=null,attempt=null,lesson=null,speaking=false,lastResult='';
+  let n=0,streak=0,branch=null,question=null,attempt=null,lesson=null,speaking=false,lastResult='',checkpoint=null,countdown=null;
   function scoped(which){
     const prefix='grammar-verse-3d:'+mode+':';
     const backing=window[which], memory=new Map();
@@ -21,6 +21,12 @@
     const choices=q.distractors.slice();choices.splice(slot,0,q.answer);n++;
     return {...q,choices,slot};
   }
+  function checkpointQuestion(seq,team=0){
+    const offset=mode==="relay"&&team===1?2:0;
+    const q=bank[(seq-1+offset)%bank.length],slot=(seq+1+offset)%4;
+    const choices=q.distractors.slice();choices.splice(slot,0,q.answer);
+    return {...q,choices,slot};
+  }
   function nativeQuestion(original){
     if(!original||!bank.length)return original;
     const item=pick();
@@ -28,7 +34,7 @@
     const x=original.x?{...original.x,q:Array.isArray(native)?[native[0],native[1],native[2],item.explanation,...native.slice(4)]:native}:original.x;
     return {...original,text:item.text,o:item.choices,a:item.slot,x};
   }
-  const V3=window.V3={local:scoped('localStorage'),session:scoped('sessionStorage'),nativeQuestion,deckTopic:'mixed'};
+  const V3=window.V3={local:scoped('localStorage'),session:scoped('sessionStorage'),nativeQuestion,checkpointQuestion,deckTopic:'mixed'};
   function make(tag,text,attrs={}){
     const el=document.createElement(tag);
     if(text)el.textContent=text;
@@ -59,8 +65,9 @@
     return button;
   }
   function showQuestion(){
-    speaking=false;question=pick();attempt=null;delete panel.dataset.v3Awarded;
+    speaking=false;question=checkpoint?checkpointQuestion(checkpoint.seq,V3.team?.()||0):pick();attempt=null;delete panel.dataset.v3Awarded;
     body.replaceChildren(make('h3',question.text,{lang:'en'}));
+    if(checkpoint&&mode==='relay')body.prepend(make('p','Takım '+((V3.team?.()||0)+1)+' · İngilizce görevi'));
     const choices=make('div',null,{class:'v3-choices'});
     question.choices.forEach((answer,i)=>{
       const button=taskButton(answer,()=>complete(i));
@@ -77,6 +84,23 @@
       else if(+button.dataset.v3Answer===index)button.className='v3-incorrect';
     }
     body.append(make('p',question.explanation,{lang:'en'}));
+    if(checkpoint){
+      const live=checkpoint;
+      const submit=speaking=>{
+        if(checkpoint!==live||live.sent)return;
+        live.sent=true;
+        live.submit({correct:attempt,choice:index,streak,speaking});
+      };
+      if(attempt&&config.phrase){
+        body.append(make('p','Say aloud: “'+config.phrase+'”',{lang:'en'}));
+        body.append(taskButton('Söyledim · devam et',()=>submit(true)));
+        body.append(taskButton('Konuşmadan devam et',()=>submit(false)));
+      }else{
+        body.append(taskButton('Devam et',()=>submit(false)));
+        setTimeout(()=>submit(false),1050);
+      }
+      return;
+    }
     if(attempt&&config.phrase){
       body.append(make('p','Say aloud: “'+config.phrase+'”',{lang:'en'}));
       body.append(taskButton('Söyledim · özel şutu doldur',()=>{speaking=true;apply();}));
@@ -97,6 +121,9 @@
     caption(lastResult);body.append(taskButton('Oyuna dön',()=>{panel.hidden=true;}));
   }
   function open(){
+    if(checkpoint)return;
+    if(V3.openCheckpoint?.())return;
+    if(['sprint','shots','clash','relay'].includes(mode)){panel.hidden=false;caption('Soru oyun sırasındaki duraklamada otomatik açılır.');return;}
     panel.hidden=false;
     if(data.branches[mode])return branch?showQuestion():routePanel();
     if(mode==='decks'){
@@ -119,13 +146,22 @@
     const bar=make('div',null,{class:'v3-bar'});
     close=taskButton('Kapat',()=>{panel.hidden=true;launcher.focus();});
     bar.append(make('strong',config.title),close);body=make('div',null,{class:'v3-question'});panel.append(bar,body);dock.append(launcher,panel);document.body.append(dock);
-    panel.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Escape'){panel.hidden=true;launcher.focus();}});
+    V3.showCheckpoint=(seq,deadline,submit)=>{
+      checkpoint={seq,deadline,submit,sent:false};panel.hidden=false;close.hidden=true;launcher.hidden=true;panel.dataset.automatic='true';
+      showQuestion();clearInterval(countdown);const clock=make('p',null,{'data-v3-clock':'','aria-live':'off'});body.prepend(clock);
+      const update=()=>{clock.textContent='Oyun duraklatıldı · '+Math.max(0,Math.ceil((deadline-Date.now())/1000))+' sn'};update();countdown=setInterval(update,250);
+      panel.querySelector('[data-v3-answer]')?.focus();
+    };
+    V3.waitCheckpoint=text=>{caption(text||'Cevabın kaydedildi. Oyun diğer oyuncuların yanıtından sonra devam edecek.');};
+    V3.hideCheckpoint=()=>{clearInterval(countdown);countdown=null;checkpoint=null;delete panel.dataset.automatic;close.hidden=false;launcher.hidden=false;panel.hidden=true;};
+    panel.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Escape'&&!checkpoint){panel.hidden=true;launcher.focus();}});
     panel.addEventListener('keyup',event=>event.stopPropagation());
     panel.addEventListener('pointerdown',event=>event.stopPropagation());
     if(['host','join'].includes(params.get('intent'))){
       const message=make('p','Oyunun çevrimiçi menüsünden oda aç veya kodu gir.',{class:'v3-room-hint'});
       dock.append(message);setTimeout(()=>message.remove(),7000);
       const interval=setInterval(()=>{
+        if(window.VERSE_3D_NET?.state()==='wait')return;
         const online=mode==='sprint'?document.getElementById('raceBtn'):[...document.querySelectorAll('button')].find(b=>/^(online|çevrimiçi|canlı oda)\b/i.test(b.textContent.trim())&&b.getClientRects().length);
         if(online&&online.getClientRects().length){clearInterval(interval);online.click();}
       },300);

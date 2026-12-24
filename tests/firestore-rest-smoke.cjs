@@ -297,6 +297,30 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
   await no('GET',separateDuel,null,'outsider');
   assert.equal((await req('GET','kafaRooms/226666',null,'t1')).status,404);
 
+
+  const v3Run='verse3dSchools/t1/raceRooms/sprint_334455';
+  const v3Lesson='verse3dSchools/t1/lessonRooms/sprint_334455';
+  await commit('t1',[
+    [v3Run,{host:'t1',seed:122,limit:120,phase:'lobby',t:0,board:[],createdAt:true}],
+    [v3Lesson,{host:'t1',phase:'ready',seq:0,gains:[],changedAt:'__TIME__'}],
+    [v3Lesson+'/players/t1',{uid:'t1'}]
+  ]);
+  await no('GET',v3Lesson,null,'s1');
+  await commit('s1',[[v3Lesson+'/players/s1',{uid:'s1'}]],false);
+  await commit('s1',[[v3Run+'/players/s1',{name:'Ada',char:1,score:0,d:0,lane:0,over:false}],[v3Lesson+'/players/s1',{uid:'s1'}]]);
+  await ok('GET',v3Lesson,null,'s1');
+  await no('GET',v3Lesson,null,'outsider');
+  const lessonWrite=(fields,clock=false)=>({update:{name:'projects/'+project+'/databases/(default)/documents/'+v3Lesson,fields:Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,val(v)]))},updateMask:{fieldPaths:Object.keys(fields)},...(clock?{updateTransforms:[{fieldPath:'changedAt',setToServerValue:'REQUEST_TIME'}]}:{})});
+  await verseCommit('s1',lessonWrite({phase:'question',seq:1},true),false);
+  await verseCommit('t1',lessonWrite({phase:'question',seq:1},true),true);
+  const v3Answer={uid:'s1',seq:1,pick:2,slot:0,speaking:false};
+  await commit('s1',[[v3Lesson+'/answers/s1_1',v3Answer]]);
+  await commit('s1',[[v3Lesson+'/answers/s1_1',v3Answer]],false);
+  await commit('s2',[[v3Lesson+'/answers/s2_1',{...v3Answer,uid:'s2'}]],false);
+  await no('GET',v3Lesson+'/answers/s1_1',null,'s1');
+  await ok('GET',v3Lesson+'/answers/s1_1',null,'t1');
+  await verseCommit('t1',lessonWrite({phase:'ready',gains:[{uid:'s1',slot:0,speaking:false,streak:1}]},true),true);
+
   console.log('Firestore rules smoke passed');
  }finally{proc.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

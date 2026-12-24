@@ -5,9 +5,9 @@ const root=path.resolve(__dirname,'..','www');
 const out=path.join(root,'grammar-verse-3d');
 const modes={
   sprint:{title:'Syntax Sprint',source:'doga-run',effect:'if(Rt!=="run"||!se||se.over)return false;se.verseBoost=5;if(result.streak%3===0&&se.pow.rocket<=0){se.pow.rocket=3;se.launch()}return true;'},
-  shots:{title:'Word Cup',source:'doga-kafa',effect:'const player=Ne?.p[wt>=0?wt:0];if(!player||Ne.phase!=="play")return false;player.pow=Math.min(600,player.pow+(result.speaking?330:210));return true;'},
-  clash:{title:'Combo Clash',source:'doga-fighter',effect:'const player=ue.S?.p[ue.side>=0?ue.side:0];if(!player||player.hp<=0)return false;player.en=Math.min(100,player.en+(result.streak%3===0?48:25));return true;'},
-  relay:{title:'Signal Relay',source:'doga-stars',effect:'const players=G.S?.p;const own=players?.[G.side>=0?G.side:0];if(!own||own.dead)return false;for(const p of players)if(p.tm===own.tm&&!p.dead){p.am=Math.min(3,p.am+.7);p.sc=Math.min(1000,p.sc+190)}return true;'},
+  shots:{title:'Word Cup',source:'doga-kafa',effect:'const player=Ne?.p[result.slot??(wt>=0?wt:0)];if(!player||Ne.phase!=="play")return false;player.pow=Math.min(600,player.pow+(result.speaking?330:210));return true;'},
+  clash:{title:'Combo Clash',source:'doga-fighter',effect:'const player=ue.S?.p[result.slot??(ue.side>=0?ue.side:0)];if(!player||player.hp<=0)return false;player.en=Math.min(100,player.en+(result.streak%3===0?48:25));return true;'},
+  relay:{title:'Signal Relay',source:'doga-stars',effect:'const players=G.S?.p;const own=players?.[result.slot??(G.side>=0?G.side:0)];if(!own||own.dead)return false;for(const p of players)if(p.tm===own.tm&&!p.dead){p.am=Math.min(3,p.am+.7);p.sc=Math.min(1000,p.sc+190)}return true;'},
   story:{title:'Story Quest',source:'doga-rpg',effect:'if(!wn||!Array.isArray(wn.it))return false;const index=result.route==="west"?0:1;wn.it[index]=Math.min(9,(wn.it[index]||0)+1);return true;'},
   reddertude:{title:'Reddertude',source:'doga-rpg',effect:'if(!wn||!Array.isArray(wn.it))return false;const index=result.route==="west"?1:2;wn.it[index]=Math.min(9,(wn.it[index]||0)+1);return true;'},
   decks:{title:'Deck Tactics',source:'doga-kart'}
@@ -20,10 +20,23 @@ function replace(source,needle,replacement,label){
 }
 function game(mode,source){
   const manifest=modes[mode];
-  source=replace(source,'<script type="module">','<script src="lesson-data.js"></script><script src="lesson.js"></script><script src="bridge.js"></script><script type="module">\nconst localStorage=window.V3.local,sessionStorage=window.V3.session;\n','main module');
+  source=replace(source,'<script type="module">','<script src="lesson-data.js"></script><script src="lesson.js"></script><script src="checkpoints.js"></script><script src="bridge.js"></script><script type="module">\nconst localStorage=window.V3.local,sessionStorage=window.V3.session;\n','main module');
   source=source.replace(/window\.parent\.DOGA_NET/g,'window.VERSE_3D_NET');
   source=source.replaceAll('window.localStorage','window.V3.local').replaceAll('window.sessionStorage','window.V3.session');
   if(mode==='sprint')source=replace(source,'a=this.speed*e;this.d+=a','a=this.speed*e*(this.verseBoost>0?(this.lane===1?1.5:1.28):1);this.verseBoost=Math.max(0,(this.verseBoost||0)-e);this.d+=a','speed modifier');
+  if(mode==='sprint'){
+    source=replace(source,'(this.now()-this.startAt)/1e3','(window.V3.raceClock(this.now())-this.startAt)/1e3','paused race clock');
+    source=replace(source,'function ng(n){if(ps+=n,Rt==="run")','function ng(n){if(window.V3.frame(Rt==="run"&&Ci<=0&&!se.over,Lt==="race")){Vm();if(Lt==="race")qi.tick(se);return}if(ps+=n,Rt==="run")','automatic running checkpoint');
+  }
+  if(mode==='shots'){
+    source=replace(source,'function ji(n,e,t){if(n.ev=[],n.phase==="end")','function ji(n,e,t){if(window.V3.frame(n.phase==="play",zh())){n.ev=[];return n}if(n.ev=[],n.phase==="end")','automatic stadium checkpoint');
+  }
+  if(mode==='clash'){
+    source=replace(source,'function Fc(n,e,t){n.ev=[],n.t++;','function Fc(n,e,t){if(window.V3.frame(n.ph==="fight",ue.far())){n.ev=[];return}n.ev=[],n.t++;','automatic fighter checkpoint');
+  }
+  if(mode==='relay'){
+    source=replace(source,'function Wf(n,e){if(n.ev=[],n.end)','function Wf(n,e){if(window.V3.frame(n.ph==="play",G.far())){n.ev=[];return}if(n.ev=[],n.end)','automatic relay checkpoint');
+  }
   if(['story','reddertude'].includes(mode)){
     // A chosen local route can also be queued before the player begins their campaign.
     source=replace(source,'function Nd(n){$e?.on||Pe.wide()', 'function Nd(n){if(!$e?.on&&window.V3.routePending){const next=window.V3.routePending==="west"?1:2;window.V3.routePending=null;if(Rn[next])n=next}$e?.on||Pe.wide()', 'story route location');
@@ -42,7 +55,9 @@ function game(mode,source){
   if(['story','reddertude'].includes(mode))source=replace(source,'window.V3.nativeQuestion(ar.next())','window.V3.nativeQuestion(ar.next())','story question assertion');
   const routeHook=['story','reddertude'].includes(mode)?'window.V3.chooseRoute=(route)=>{if(!$e?.on&&typeof at!=="undefined"&&at&&!at.busy&&Ie("fld")&&!Ie("fld").hidden){const target=route==="west"?1:2;if(Rn[target]&&at.r!==target){Nd(target);return true}}return false};':'';
   const supplement=manifest.effect?'\nwindow.V3.reward=(result)=>{'+manifest.effect+'};\n':'';
-  source=source.slice(0,scriptEnd)+supplement+routeHook+(mode==='relay'?'window.V3.team=()=>G.S?.p[G.side>=0?G.side:0]?.tm||0;':'')+source.slice(scriptEnd);
+  const slots={shots:'wt>=0?wt:0',clash:'ue.side>=0?ue.side:0',relay:'G.side>=0?G.side:0'};
+  const slotHook=slots[mode]?'window.V3.playerSlot=()=>('+slots[mode]+');':mode==='sprint'?'window.V3.runDistance=()=>se?.d||0;':'';
+  source=source.slice(0,scriptEnd)+supplement+routeHook+slotHook+(mode==='relay'?'window.V3.team=()=>G.S?.p[G.side>=0?G.side:0]?.tm||0;window.V3.teamForSlot=(slot)=>G.S?.p[slot]?.tm??-1;':'')+source.slice(scriptEnd);
   source=source.replace(/<title>[^<]*<\/title>/,'<title>'+manifest.title+' · Grammar Verse</title>');
   return replace(source,'<head>','<head><link rel="stylesheet" href="lesson.css"><script>window.V3_MODE='+JSON.stringify(mode)+';</script>','head');
 }

@@ -229,6 +229,65 @@ service cloud.firestore {
 
     match /verse3dSchools/{sid} {
       function verse3dPlayer(id) { return member(id) && sp().role in ['teacher','student']; }
+
+      match /lessonRooms/{pin} {
+        function lessonRoomPath() {
+          return /databases/$(database)/documents/verse3dSchools/$(sid)/lessonRooms/$(pin);
+        }
+        function lessonData() { return get(lessonRoomPath()).data; }
+        function lessonPlayerPath(uid) {
+          return /databases/$(database)/documents/verse3dSchools/$(sid)/lessonRooms/$(pin)/players/$(uid);
+        }
+        function nativeRoomPath() {
+          let collection = pin.matches('sprint_[0-9]{6}') ? 'raceRooms' : 'kafaRooms';
+          return /databases/$(database)/documents/verse3dSchools/$(sid)/$(collection)/$(pin);
+        }
+        function nativeMember(uid) {
+          let room = getAfter(nativeRoomPath()).data;
+          return room.host == uid || (
+            pin.matches('sprint_[0-9]{6}')
+            ? existsAfter(/databases/$(database)/documents/verse3dSchools/$(sid)/raceRooms/$(pin)/players/$(uid))
+            : (room.get('guest', '') == uid
+               || existsAfter(/databases/$(database)/documents/verse3dSchools/$(sid)/kafaRooms/$(pin)/peers/$(uid)))
+          );
+        }
+        allow get: if verse3dPlayer(sid) && exists(lessonPlayerPath(request.auth.uid));
+        allow create: if verse3dPlayer(sid) && pin.matches('(sprint|shots|clash|relay)_[0-9]{6}')
+          && getAfter(nativeRoomPath()).data.host == request.auth.uid
+          && request.resource.data.host == request.auth.uid
+          && request.resource.data.keys().hasOnly(['host','phase','seq','gains','changedAt'])
+          && request.resource.data.phase == 'ready' && request.resource.data.seq == 0
+          && request.resource.data.gains == [] && request.resource.data.changedAt == request.time;
+        allow update: if verse3dPlayer(sid) && resource.data.host == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase','seq','gains','changedAt'])
+          && request.resource.data.changedAt == request.time
+          && (resource.data.phase == 'ready' && request.resource.data.phase == 'question'
+              && request.resource.data.seq == resource.data.seq + 1
+              && request.resource.data.seq <= 150 && request.resource.data.gains == resource.data.gains
+            || resource.data.phase == 'question' && request.resource.data.phase == 'ready'
+              && request.resource.data.seq == resource.data.seq
+              && request.resource.data.gains is list && request.resource.data.gains.size() <= 24);
+        match /players/{uid} {
+          allow get, list: if verse3dPlayer(sid) && lessonData().host == request.auth.uid;
+          allow create: if verse3dPlayer(sid) && uid == request.auth.uid
+            && existsAfter(lessonRoomPath()) && nativeMember(uid)
+            && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == uid;
+          allow update: if verse3dPlayer(sid) && uid == request.auth.uid
+            && request.resource.data == resource.data;
+        }
+        match /answers/{answer} {
+          allow get, list: if verse3dPlayer(sid) && lessonData().host == request.auth.uid;
+          allow create: if verse3dPlayer(sid) && exists(lessonPlayerPath(request.auth.uid))
+            && lessonData().phase == 'question' && request.time < lessonData().changedAt + duration.value(22, 's')
+            && request.resource.data.keys().hasOnly(['uid','seq','pick','slot','speaking'])
+            && request.resource.data.uid == request.auth.uid && request.resource.data.seq == lessonData().seq
+            && answer == request.auth.uid + '_' + string(lessonData().seq)
+            && request.resource.data.pick in [0,1,2,3]
+            && request.resource.data.slot is int && request.resource.data.slot >= 0 && request.resource.data.slot < 24
+            && request.resource.data.speaking is bool;
+        }
+      }
+
       match /raceRooms/{pin} {
         function raceHost() { return get(/databases/$(database)/documents/verse3dSchools/$(sid)/raceRooms/$(pin)).data.host == request.auth.uid; }
         function raceBoard(d) { return d.board is list && d.board.size() <= 40 && d.t is int && d.t >= 0 && d.t <= 86400; }

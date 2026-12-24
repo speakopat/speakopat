@@ -23,6 +23,8 @@
     ['Story','You ___ cross here. The bridge is unsafe.','must not',['don’t have to','might','should to'],'Must not expresses a prohibition.'],
     ['Cards','Our shield can ___ the next attack.','block',['blocking','blocked','to block'],'Can takes the base form of the verb.'],
     ['Cards','“Discard” means ___.','put a card out of play',['pick a card from the deck','hide your hand from view','double your damage'],'Discard means remove a card from your hand or play.'],
+    ['Cards','“Shuffle” means ___.','mix the cards in a random order',['remove all the weak cards','make the same move twice','copy the opponent’s hand'],'Shuffle means mix the cards before drawing.'],
+    ['Cards','“Shield” means ___.','something that protects you',['a card you have discarded','a reward for losing a turn','a signal to draw again'],'A shield protects a player from damage.'],
     ['Cards','Unless you protect the last card, you ___ the round.','may lose',['would have lose','have losing','must to lose'],'Unless introduces an exception or condition.'],
     ['Cards','This card is stronger ___ the previous one.','than',['as','to','from'],'Use than after a comparative adjective.']
   ];

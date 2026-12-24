@@ -78,10 +78,21 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
    const hud="(()=>{const d=document.querySelector('iframe.verse-three-frame').contentDocument;return !d.querySelector('#hud').hidden})()";
    for(let i=0;i<50;i++){if(await evalJS(hud))break;await delay(150);}
    assert.ok(await evalJS(hud),'Syntax Sprint connects to the native run');
-   await evalJS("(()=>{const d=document.querySelector('iframe.verse-three-frame').contentDocument;d.querySelector('[data-v3-open]').click();d.querySelector('[data-v3-answer=\"2\"]').click()})()");
-   const reward=await evalJS("(()=>{const f=document.querySelector('iframe.verse-three-frame'),d=f.contentDocument;return {awarded:d.querySelector('#v3-lesson').dataset.v3Awarded,text:d.querySelector('#v3-lesson').textContent,callback:typeof f.contentWindow.V3.reward,hud:d.querySelector('#hud').hidden,end:d.querySelector('#end2')?.hidden}})()");
-   assert.ok(reward.awarded==='true','Correct answer powers the native run: '+JSON.stringify(reward));
-   await evalJS("document.querySelector('iframe.verse-three-frame').contentDocument.querySelector('#v3-lesson .v3-question button').click()");
+
+   const checkpoint="(()=>{const frame=document.querySelector('iframe.verse-three-frame'),d=frame.contentDocument;return !d.querySelector('#v3-lesson').hidden&&d.querySelector('#v3-lesson').dataset.automatic==='true'})()";
+   for(let i=0;i<70;i++){
+    if(await evalJS(checkpoint))break;
+    await evalJS("(()=>{const w=document.querySelector('iframe.verse-three-frame').contentWindow;w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowUp',code:'ArrowUp',bubbles:true}));w.dispatchEvent(new w.KeyboardEvent('keyup',{key:'ArrowUp',code:'ArrowUp',bubbles:true}))})()");
+    await delay(125);
+   }
+   assert.ok(await evalJS(checkpoint),'A question appears without touching a question button');
+   const distance="document.querySelector('iframe.verse-three-frame').contentWindow.V3.runDistance()";
+   const stopped=await evalJS(distance);
+   await delay(450);
+   assert.equal(await evalJS(distance),stopped,'The native run stops while the question is displayed');
+   await evalJS("document.querySelector('iframe.verse-three-frame').contentDocument.querySelector('[data-v3-answer=\"2\"]').click()");
+   for(let i=0;i<40;i++){if(await evalJS(distance)>stopped)break;await delay(120);}
+   assert.ok(await evalJS(distance)>stopped,'The same run resumes after the question');
    if(process.env.SPK_VERSE_SCREENSHOT){
     await send('Emulation.setDeviceMetricsOverride',{width:1200,height:880,deviceScaleFactor:1,mobile:false});
     await evalJS("document.querySelector('iframe.verse-three-frame').scrollIntoView({block:'start'})");

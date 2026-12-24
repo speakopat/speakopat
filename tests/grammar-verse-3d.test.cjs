@@ -38,3 +38,32 @@ test('the English tasks feed actual movement, match energy and native question h
  assert.ok(content('story.html').includes('Nd(target)'));
  assert.ok(content('reddertude.html').includes('sn.findIndex(character=>character.id==="redder")'));
 });
+
+test('the 3D frame sends Firebase write objects in the SDK realm and preserves timestamps',async()=>{
+ const vm=require('node:vm');
+ const writes=[];
+ class ServerTime {}
+ const doc=(f,...parts)=>({path:[f?.path,...parts].filter(Boolean).join('/')});
+ const write=(ref,value)=>{
+  assert.equal(Object.getPrototypeOf(value),Object.prototype);
+  if(value.board){assert.equal(Object.getPrototypeOf(value.board),Array.prototype);assert.equal(Object.getPrototypeOf(value.board[0]),Object.prototype);}
+  writes.push({ref,value});
+ };
+ const fb={
+  db:{},doc,
+  async getDoc(ref){return {exists:()=>ref.path.startsWith('schoolProfiles/'),data:()=>({approved:true,role:'teacher',schoolId:'school'})};},
+  serverTimestamp:()=>new ServerTime(),
+  writeBatch:()=>({set:write,update:write,commit:async()=>{}}),
+ };
+ const parent={Object,Array,DOGA_CTX:()=>({fb,me:{uid:'teacher'},authReady:true})};
+ const window={V3_MODE:'sprint',V3:{attachCheckpointRoom(){}}};
+ vm.runInNewContext(content('bridge.js'),{window,parent});
+ window.VERSE_3D_NET.state();
+ await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ assert.equal(window.VERSE_3D_NET.state(),'ok');
+ await window.VERSE_3D_NET.transport().create('123456',{host:'teacher',board:[{score:5}]});
+ assert.equal(writes.length,3);
+ assert.equal(writes[0].ref.path,'verse3dSchools/school/raceRooms/sprint_123456');
+ assert.ok(writes[0].value.createdAt instanceof ServerTime);
+ assert.equal(writes[1].ref.path,'verse3dSchools/school/lessonRooms/sprint_123456');
+});
