@@ -83,7 +83,7 @@ test('grammar quiz and speaking controls render',()=>{
  assert.match(document.getElementById('pcard').innerHTML,/Generate similar questions/);
  ctx.location.hash='#speaking-games';f.route();
  assert.match(document.getElementById('app').innerHTML,/Speaking team battle/);
- assert.match(document.getElementById('app').innerHTML,/Taboo/);
+ assert.match(document.getElementById('app').innerHTML,/Forbidden words/);
 });
 
 

@@ -369,7 +369,7 @@ function hostView() {
     const grp = (title, inner, open) => `<details class="lgrp" ${open ? 'open' : ''}><summary><b>${title}</b> <button type="button" class="btn sm alt" data-all>all</button></summary><div class="lgrid">${inner}</div></details>`;
     const unitBlock = u => `<div class="lunit"><b>${esc((u.ling ? '' : 'Unit ') + u.n + ': ' + u.title)}</b>${cb('u:' + u.id, 'Whole unit')}${u.topics.map(t => cb('t:' + t.id, esc(t.title), t.lv || '')).join('')}</div>`;
     const lit = LU.filter(u => u.lit), exam = LU.filter(u => u.exam), other = LU.filter(u => !u.lit && !u.exam);
-    return `<a class="crumb" href="#teacher">‹ Teacher</a><h1>Live game</h1><p class="muted">Kahoot gibi: konuları, becerileri ve soru tiplerini seç, oyunu kur. Öğrenciler kendi telefonlarından <b>Class → Live game</b> sayfasına PIN girerek katılır. Birden fazla sınıf seçersen sınıflar birbirine karşı yarışır.</p>
+    return `<a class="crumb" href="#teacher">‹ Teacher</a><h1>Live game</h1><p class="muted">Canlı bilgi yarışması: konuları, becerileri ve soru tiplerini seç, oyunu kur. Öğrenciler kendi telefonlarından <b>Class → Live game</b> sayfasına PIN girerek katılır. Birden fazla sınıf seçersen sınıflar birbirine karşı yarışır.</p>
     <form id="hostf" onsubmit="return false" class="qcard" style="max-width:980px">
      <h2 style="margin-top:0">1. Topics & skills</h2><p class="muted">İstediğin kadar seç; sorular hepsinden karışık gelir.</p>
      ${grp('🎮 Game packs', PK.map(p => cb('p:' + p.id, esc(p.title), p.cefr || p.lv || '')).join(''), true)}
