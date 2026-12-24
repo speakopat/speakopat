@@ -38,3 +38,8 @@ test('Italian mode keeps its own writing page and new files are cached for offli
  const sw=fs.readFileSync(path.join(www,'sw.js'),'utf8'),html=fs.readFileSync(path.join(www,'index.html'),'utf8');
  for(const f of fs.readdirSync(www).filter(x=>/^writing-.*\.js$/.test(x))){assert.ok(sw.includes("'"+f+"'"),f);assert.ok(html.includes('src="'+f+'"'),f);}
 });
+test('late sign-in state does not redraw the writing and speaking wheels',()=>{
+ const m=fs.readFileSync(path.join(www,'cloud.js'),'utf8').match(/if \(!(\/\^#\(write.*?\/)\.test\(location\.hash\)\) A\.route\(\);/);assert.ok(m);const r=new RegExp(m[1].slice(1,-1));
+ for(const h of ['#write','#writing-course','#writing-lesson/b1','#speak','#speak-u1'])assert.ok(r.test(h),h);
+ for(const h of ['','#class','#live','#teacher','#home','#progress','#speakoblox'])assert.ok(!r.test(h),h);
+});

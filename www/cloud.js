@@ -64,7 +64,9 @@ async function boot() {
       if (profile) unsub.push(fb.onSnapshot(fb.doc(fb.db, 'users', u.uid), s => { profile = s.data() || profile }));
     }
     window.SPKCLASSOPATCLOUD = isAdmin ? schoolClassApi() : null;
-    badge(); loadExtra(); loadSounds(); loadWatch(); A.route();
+    badge(); loadExtra(); loadSounds(); loadWatch();
+    // Writing, yazma dersleri ve Speaking çarkı hesaba bağlı değil: geç gelen giriş bilgisi dönen çarkı ya da açık örneği silmesin
+    if (!/^#(write$|writing-|speak$|speak-)/.test(location.hash)) A.route();
   });
 }
 
