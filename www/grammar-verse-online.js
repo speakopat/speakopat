@@ -258,7 +258,7 @@
     function render(){
       const g=roomState;if(!g||!el())return;
       const old=root.querySelector('[data-vo-spoken]')?.checked;
-      let html='<p class="verse-pin">Oda kodu <strong>'+e(pin)+'</strong> '+button('copy','Oda bağlantısını kopyala')+'</p>';
+      let html='<div class="verse-pin">Oda kodu <strong>'+e(pin)+'</strong> '+button('copy','Oda bağlantısını kopyala')+(g.phase==='lobby'?SPKQR.kutu(address(pin),pin):'')+'</div>';
       if(g.phase==='lobby'){
         html+=card('<h2>Lobi · '+members.length+' oyuncu</h2><ul class="verse-online-board">'+members.map(p=>'<li>'+portrait(p)+'</li>').join('')+'</ul>'+
           (members.length>E.MAX_PLAYERS?'<p>İlk sekiz oyuncu maça alınır. Diğerleri izler.</p>':'')+

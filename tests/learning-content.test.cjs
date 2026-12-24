@@ -14,10 +14,10 @@ test('Understanding Atatürk is chronological and every lesson has source and pr
   const qs=history.questions(l);assert.equal(qs.length,3);
   for(const q of qs){assert.equal(new Set(q.options).size,4,l.title);assert.ok(q.correct>=0&&q.correct<4,l.title);}}
 });
-test('Separate exam libraries attach idempotently with ten valid questions per topic',()=>{
+test('Separate exam libraries attach idempotently with at least five valid questions per topic',()=>{
  const units=[{track:'ydt',topics:[]},{track:'yds',topics:[]}];deep.attach(units);deep.attach(units);
  for(const u of units){assert.equal(u.topics.length,56);assert.equal(new Set(u.topics.map(t=>t.id)).size,56);
-  for(const t of u.topics){assert.equal(t.q.length,10,t.id);for(const q of t.q){assert.equal(q[0],'mc');assert.equal(q[2].length,4,t.id);assert.equal(new Set(q[2]).size,4,t.id);assert.ok(q[3]>=0&&q[3]<4,t.id);}}}
+  for(const t of u.topics){assert.ok(t.q.length>=5,t.id+' '+t.q.length);assert.equal(new Set(t.q.map(q=>q[1]+q[2][q[3]])).size,t.q.length,t.id);assert.ok(t.q.every(q=>q[4]),t.id);for(const q of t.q){assert.equal(q[0],'mc');assert.equal(q[2].length,4,t.id);assert.equal(new Set(q[2]).size,4,t.id);assert.ok(q[3]>=0&&q[3]<4,t.id);}}}
 });
 test('Speech input accepts interim results and surfaces permission failures',async()=>{
  class Interim{start(){queueMicrotask(()=>{const r=[{transcript:'hello',confidence:0}];r.isFinal=false;this.onresult({results:[r]});this.onend();});}abort(){}}

@@ -27,6 +27,7 @@ export async function eraseAccount(f, uid, classes = [], step = () => {}) {
   await wipe([ref('progress', uid), ref('raceScores', uid), ...await own(col('raceDuels'), 'from'), ...await own(col('raceDuels'), 'to')]);
   // Bu kaydın kuralı henüz yayınlanmadıysa kayıt da oluşamamıştır; silme bu yüzden durmasın.
   await f.deleteDoc(ref('accountPrefs', uid)).catch(e => { if (e.code !== 'permission-denied') throw e; });
+  await f.deleteDoc(ref('todoLists', uid)).catch(e => { if (e.code !== 'permission-denied') throw e; });
   step('Aile kayıtları');
   await wipe([ref('familyReports', uid), ref('families', uid)]);
   await wipe(await own(col('familyThreads', uid, 'messages')));
@@ -41,9 +42,9 @@ export const errorText = e => ({
   'auth/too-many-requests': 'Çok fazla deneme yapıldı. Birkaç dakika sonra yeniden dene.', 'auth/network-request-failed': 'İnternet bağlantısı yok. Bağlanınca yeniden dene.', unavailable: 'İnternet bağlantısı yok. Bağlanınca yeniden dene.',
   'permission-denied': 'Kayıtlar silinemedi, hesabın duruyor. Gizlilik politikasındaki adrese yaz, biz silelim.', 'spk/playing': 'Şu an süren bir canlı oyundasın. Oyun bitince yeniden dene.' })[e?.code] || 'Silme tamamlanamadı, hesabın duruyor. Yeniden dene. (' + (e?.code || e?.message || 'hata') + ')';
 
-export function createAccountDelete({ context, esc, clearDevice }) {
+export function createAccountDelete({ context, esc, clearDevice, forgetTodo }) {
   let done = false, busy = false;
-  const what = `<ul class="rules"><li>Adın, kullanıcı adın ya da e-postan ve giriş bilgin</li><li>Profil resmin, XP’n, konu başarın ve son yanlışların</li><li>Sınıf sohbetindeki mesajların ve öğretmeninle yazışman</li><li>Engellediklerinin listesi ve koşul onayın</li><li>Boğa 10.5 Run rekorun ve meydan okumaların</li><li>Sınıf canlı oyunlarındaki oyuncu kaydın ve cevapların</li><li>Aile hesabıysa rapor ve mesajlar</li></ul>
+  const what = `<ul class="rules"><li>Adın, kullanıcı adın ya da e-postan ve giriş bilgin</li><li>Profil resmin, XP’n, konu başarın ve son yanlışların</li><li>Sınıf sohbetindeki mesajların ve öğretmeninle yazışman</li><li>Engellediklerinin listesi ve koşul onayın</li><li>To-do list’in ve hatırlatıcıların</li><li>Boğa 10.5 Run rekorun ve meydan okumaların</li><li>Sınıf canlı oyunlarındaki oyuncu kaydın ve cevapların</li><li>Aile hesabıysa rapor ve mesajlar</li></ul>
    <p class="muted">Bitmiş oyunların sonuç tablosunda görünen adın kalabilir. Neyin neden kaldığını <a href="gizlilik.html#silme">gizlilik politikasında</a> okuyabilirsin.</p>`;
   function view() {
     const { fb: f, me, isAdmin, schoolProfile } = context();
@@ -69,8 +70,8 @@ export function createAccountDelete({ context, esc, clearDevice }) {
       try {
         msg('Şifren kontrol ediliyor…'); await f.reauthenticateWithCredential(me, f.EmailAuthProvider.credential(me.email, form.pw.value));
         await eraseAccount(f, me.uid, classes, s => msg('Siliniyor: ' + s + '…'));
-        erased = true; msg('Giriş hesabı siliniyor…'); done = true; await f.deleteUser(me);
-        if (device) clearDevice();
+        erased = true; msg('Giriş hesabı siliniyor…'); done = true; const uid = me.uid; await f.deleteUser(me);
+        await forgetTodo?.(uid); if (device) clearDevice();
       } catch (err) { done = false; console.error(err); msg(erased ? 'Kayıtların silindi ama giriş hesabın silinemedi. Bağlantını kontrol edip düğmeye yeniden bas.' : errorText(err)); b.disabled = false; }
       finally { busy = false; }
     };

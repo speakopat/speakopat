@@ -9,10 +9,10 @@ for(const lang of ['en','it'])test(lang+' grammar, speaking and trivia banks',()
  for(const u of f.U)for(const t of u.topics){
   if(t.test)continue;
   if(u.track){assert.ok(t.q.length>=5,t.id);for(const q of t.q)assert.ok(q[0]==='mc'&&q[2][q[3]]!=null,t.id);continue;}
-  if(u.foundation){assert.ok(t.q.length>=300,t.id);continue;}
+  if(u.foundation){assert.ok(t.q.length>=150,t.id);continue;}
   const bank=exp.grammarBank(t,f.GEN,lang,ctx.SPKITGRAM);
-  assert.equal(bank.length,400,t.id);
-  assert.equal(new Set(bank.map(q=>exp.norm(q[1]))).size,400,t.id);
+  assert.ok(bank.length>=(lang==='en'?60:30)&&bank.length<=400,t.id+' '+bank.length);if(lang==='en'){const b=exp.pickVaried(bank,10);assert.ok(new Set(b.map(exp.baseKey)).size>=9,t.id);}
+  assert.equal(new Set(bank.map(q=>exp.norm(q[1]))).size,bank.length,t.id);assert.ok(!bank.some(q=>/^(Complete the (sentence|dialogue)|Choose the (correct form|best answer)|Check the|Work with a partner|Review the sentence|Completa la frase|Scegli la)[^\n]*\n/.test(q[1])),t.id+' kopya');
   for(const q of bank){
    assert.ok(['mc','gap'].includes(q[0]),t.id);
    assert.ok(Array.isArray(q[2])&&q[2].length,t.id);

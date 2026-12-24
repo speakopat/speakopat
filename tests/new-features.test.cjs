@@ -15,7 +15,8 @@ test('Todoist CSV import preserves descriptions and safe links',()=>{
 });
 test('foundation and separate exam learning tracks',()=>{
  const f=require('../www/verb-to-be.js').unit(),a=require('../www/advanced-exams.js'),q=require('../www/advanced-questions.js');
- assert.equal(f.topics.length,7);assert.ok(f.topics.every(t=>t.q.length===400));
+ assert.equal(f.topics.length,7);assert.ok(f.topics.every(t=>t.q.length>=150));
+ for(const t of f.topics)for(const q of t.q)assert.doesNotMatch(q[1],/^(We|They|My friends|The \w+s|Anna and Ben|Our team members) .*\ban? (teacher|student|writer|doctor|artist|actor)\b|train.*(table|shelf|desk)/,t.id);
  for(const e of ['ydt','yds']){const u=a.unit(e,q);assert.equal(u.track,e);assert.ok(u.topics.length>=18);
  for(const t of u.topics)for(const r of t.q)assert.ok(r[2][r[3]]!=null,t.id);}
 });

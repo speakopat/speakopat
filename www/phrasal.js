@@ -41,7 +41,7 @@ function create({app,esc,speak,rows,startSound,questionSound,answerSound}){
   if(session.i>=session.items.length)return '<h1>Phrasal verbs · Sonuç</h1><p>'+session.score+' / '+session.items.length+' doğru</p>'+
    '<button class="btn" data-pv-retry>Tekrar dene</button>'+' '+link('Listeye dön','');
   const item=session.items[session.i],r=rows[item.id];
-  return '<div class="j-summary"><b>Phrasal verbs</b><span>'+ (session.i+1)+' / '+session.items.length+'</span></div><h2>'+esc(r.verb)+'</h2><p>'+esc(r.example)+' <button class="btn sm alt" data-pv-say="'+r.id+'">🔊</button></p><p>Bu kullanımın anlamı nedir?</p>'+
+  return '<div class="j-summary"><h1 style="font-size:inherit;margin:0">Phrasal verbs</h1><span>'+ (session.i+1)+' / '+session.items.length+'</span></div><h2>'+esc(r.verb)+'</h2><p>'+esc(r.example)+' <button class="btn sm alt" data-pv-say="'+r.id+'">🔊</button></p><p>Bu kullanımın anlamı nedir?</p>'+
    '<div class="j-options">'+item.options.map((o,i)=>'<button class="btn alt" data-pv-answer="'+i+'" '+(session.answered?'disabled':'')+'>'+esc(o)+'</button>').join('')+'</div>'+
    (session.answered?'<div class="j-feedback"><b>'+(session.ok?'Doğru!':'Doğru yanıt: '+esc(r.tr))+'</b><p>'+esc(r.translation)+'</p><button class="btn" data-pv-next>Devam</button></div>':'')+
    '<p>'+link('Listeye dön','')+'</p>';

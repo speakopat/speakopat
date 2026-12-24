@@ -1,0 +1,8 @@
+const test=require('node:test'),assert=require('node:assert/strict'),P=require('../www/pomodoro.js');
+const S=P.clean({}),min=60e3;
+test('ayarlar sınır içinde kalır',()=>{const s=P.clean({focus:999,short:'0',long:'x',rounds:2.6,vol:5,sound:'yok',color:'<b>',autoBreak:0});assert.deepEqual([s.focus,s.short,s.long,s.rounds,s.vol,s.sound,s.color,s.autoBreak],[180,1,15,3,1,'bell','coral',false]);assert.deepEqual(P.clean(null),S);});
+test('tur sırası: 4 odak, uzun mola, baştan',()=>{let r=P.fresh(S);const seen=[];for(let i=0;i<9;i++){seen.push(r.phase[0]+r.round);r=P.next(r,S);}assert.deepEqual(seen,['f1','s1','f2','s2','f3','s3','f4','l4','f1']);});
+test('süre bitince geçer; uyku sonrasında kendiliğinden başlamaz',()=>{const run={...P.fresh(S),end:1000*min};assert.equal(P.settle(run,S,999*min).done,null);const a=P.settle(run,S,1000*min+500);assert.deepEqual([a.run.phase,a.run.end,a.done.min,a.done.late],['short',1005*min,25,false]);
+ const b=P.settle(run,S,1200*min);assert.deepEqual([b.run.phase,b.run.end,b.done.late],['short',0,true]);const c=P.settle({...P.fresh(S,'short'),end:min},S,min);assert.deepEqual([c.run.phase,c.run.round,c.run.end],['focus',2,0]);});
+test('günlük: yalnızca odak yazılır',()=>{const at=+new Date(2026,11,24,10),l=P.addLog(P.addLog({}, {phase:'focus',min:25,at}),{phase:'focus',min:50,at});assert.deepEqual(l,{'2026-12-24':{n:2,min:75}});assert.equal(P.addLog(l,{phase:'short',min:5,at}),l);assert.deepEqual(P.week(l,new Date(2026,11,24)).map(x=>x.n),[0,0,0,0,0,0,2]);});
+test('saat yazımı',()=>{assert.deepEqual([P.clock(25*min),P.clock(1),P.clock(0),P.clock(90*min)],['25:00','00:01','00:00','1:30:00']);});

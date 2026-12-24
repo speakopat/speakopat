@@ -5,6 +5,7 @@
     let unsubscribe, stopRoster, rosterCount=0, timer, pin='', profile, game, me, fb, busy=false, ownChoice, lastRound=-1, lastPhase='';
     const entry=location.hash.split('/')[1]||'';
     const screen=/^[0-9]{6}$/.test(entry)?entry:'';
+    let gelen=/^k[0-9]{6}$/.test(entry)?entry.slice(1):''; // QR ile gelen öğrenci
     const sessionKey=()=> 'spk-verse-live:'+me.uid+':'+pin;
     const room=()=>fb.doc(fb.db,'grammarVerseRooms',pin);
     const answer=round=>fb.doc(room(),'answers',me.uid+'_'+round);
@@ -140,7 +141,7 @@
         if(fx[g.phase])audio(fx[g.phase]);
         lastPhase=g.phase;
       }
-      let html='<p class="verse-pin">Oda kodu <strong>'+pin+'</strong></p>';
+      let html='<div class="verse-pin">Oda kodu <strong>'+pin+'</strong>'+(g.phase==='lobby'?SPKQR.kutu('#grammar-verse-live/k'+pin,pin):'')+'</div>';
       if (host) html+='<a href="#grammar-verse-live/'+pin+'" target="_blank" rel="noopener">Tahtada seyirci ekranını aç ↗</a>';
       if(g.phase==='lobby')html+='<section class="verse-card"><h2>Lobi</h2><p>'+g.total+' soru · '+g.seconds+' saniye'+(g.knockoutSize?' · '+g.knockoutSize+' takım':' · '+g.life+' LP')+'</p>'+
         (host?'<p>Katılan öğrenci: '+rosterCount+'</p>'+button('next','Başlat'):'<p>Öğretmenin oyunu başlatması bekleniyor.</p>')+'</section>';
@@ -285,6 +286,7 @@
         return;
       }
       if(screen){output('<p>Seyirci ekranı açılıyor…</p>');await act(()=>join(screen));}
+      else if(gelen&&profile.role==='student'){const k=gelen;gelen='';setup();await act(()=>join(k));}
       else setup();
     }
     boot().catch(()=>{if(supported())output('<p>Okul hesabı bilgileri alınamadı. Sayfayı yenileyip tekrar dene.</p>');});

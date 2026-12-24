@@ -220,6 +220,8 @@
     if (out.length < 400 && lang === 'it' && italian) {
       for (const q of shuffle(italian.make(topic.id), random)) { add(q); if (out.length >= 400) break; }
     }
+    // Konunun kendi cümleleri önce gelir; genel üreteç kalanı tamamlar.
+    if (lang === 'en' && typeof SPKGRAMX !== 'undefined') for (const q of shuffle(SPKGRAMX.make(topic.id), random)) add(q);
     const ids = generator && generator.forTopic ? generator.forTopic(topic.id) : [];
     // Existing topic generators use Math.random synchronously. Seed it for a stable bank.
     const oldRandom = Math.random;
@@ -243,23 +245,27 @@
         }
       }
       for (const q of shuffle(variants, random)) { add(q); if (out.length >= 400) break; }
-      // Add different classroom tasks around the topic's own examples when its generator is small.
-      const prefixes = lang === 'it' ?
-        ['Completa la frase.','Scegli la forma corretta.','Controlla la grammatica.','Leggi il contesto e rispondi.','Scegli la risposta più adatta.','Lavora con un compagno.','Rivedi la frase.','Completa il dialogo.','Scegli e spiega la risposta.','Controlla la forma verbale.'] :
-        ['Complete the sentence.','Choose the correct form.','Check the grammar.','Read the context and answer.','Choose the best answer.','Work with a partner.','Review the sentence.','Complete the dialogue.','Choose and explain your answer.','Check the verb form.'];
-      if (out.length < 400) {
-        for (const q of shuffle(variants.concat(base), random)) {
-          for (const p of shuffle(prefixes, random)) {
-            const v = q.slice(); v[1] = p + '\n' + q[1]; add(v);
-            if (out.length >= 400) break;
-          }
-          if (out.length >= 400) break;
-        }
-      }
     }
     const bank = out.slice(0, 400);
     if (grammarCache.size >= 12) grammarCache.delete(grammarCache.keys().next().value);
     grammarCache.set(key, bank); return bank;
   }
-  return {norm, rng, shuffle, prompts, speakingFor, similar, funType, expandOther, expandTrivia, grammarBank};
+  /* Aynı cümlenin farklı görevleri tek sınavda yan yana gelmesin: soruyu temel cümlesine indirger. */
+  const baseKey = q => rawKey(q).replace(/["“”‘’']/g, '');
+  function rawKey(q) {
+    const s = String(q[1]), quoted = s.match(/“([^”]+)”/), why = String(q[0] === 'mc' ? q[4] || '' : q[3] || '');
+    const right = q[0] === 'mc' ? q[2][q[3]] : q[2][0];
+    if (/^✔ /.test(why)) return norm(why.slice(2).split(' · ')[0]);
+    const swap = s.match(/\(([^()]*?) → \?/);
+    if (quoted && swap) { const bad = swap[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), all = [...quoted[1].matchAll(new RegExp('(?<![\\p{L}’\'])' + bad + '(?![’\']?\\p{L})', 'giu'))], i = all.length ? all.at(-1).index : -1; if (i >= 0) return norm(quoted[1].slice(0, i) + right + quoted[1].slice(i + swap[1].length)); }
+    if (/^Which sentence is correct/.test(s)) return norm(right);
+    return norm(s.split('\n')[0].replace(/___/, right));
+  }
+  /* n soru: önce temel cümlesi farklı olanlar, yetmezse kalanlar. */
+  function pickVaried(list, n, random = Math.random) {
+    const seen = new Set(), a = [], rest = [];
+    for (const q of shuffle(list, random)) { const k = baseKey(q); if (a.length < n && !seen.has(k)) { seen.add(k); a.push(q); } else rest.push(q); }
+    return a.concat(rest).slice(0, n);
+  }
+  return {baseKey, pickVaried, norm, rng, shuffle, prompts, speakingFor, similar, funType, expandOther, expandTrivia, grammarBank};
 });

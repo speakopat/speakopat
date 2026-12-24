@@ -4,9 +4,11 @@ const norm=s=>String(s).trim().toLocaleLowerCase('tr-TR').replace(/\s+/g,' ');
 function makeDetector(vocab=[],translations=[]){
  const tr=new Set(translations.filter(Boolean).map(norm)),en=new Set();
  for(const level of vocab)for(const set of level.sets||[])for(const w of set.w||[]){en.add(norm(String(w[0]).replace(/\s*\(v\)$/,'')));if(w[1])tr.add(norm(w[1]));}
- return s=>{const v=norm(s);if(!v||en.has(v))return false;
+ const memo=new Map(); // aynı şık binlerce kez sorulur
+ return s=>{let r=memo.get(s);if(r===undefined)memo.set(s,r=detect(s));return r;};
+ function detect(s){const v=norm(s);if(!v||en.has(v))return false;
   return /[çğıöşüİı]/i.test(String(s))||/(?:mak|mek)(?:ing|ed|s)?$/i.test(v)||tr.has(v);
- };
+ }
 }
 function normalize(q,isTurkish,irregular={}){
  if(!Array.isArray(q)||q[0]!=='mc'||!Array.isArray(q[2]))return q;

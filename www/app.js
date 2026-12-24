@@ -4,6 +4,7 @@ window.SPKAPP={};const LVS=['Pre-A1','A1','A2','B1','B2','C1','C2'],lvB=l=>l?`<s
 const V=SPK.vocab||[],WT=SPK.watch||[],LU=SPK.ling||[],PH=SPK.phon||{sounds:[],words:[]};
 const U=SPK.units,S=SPK.speaking,W=SPK.writing,PK=SPK.packs||[],CLASSES=['9/A','10/A','11/A','11/B'],app=document.getElementById('app');
 if(window.SPKLANG==='it')SPKPREA1.apply(S,'it');else SPKBANK.apply(S);
+if(window.SPKLANG!=='it')SPKGRAMX.attach(U);
 if(window.SPKLANG!=='it')U.push(SPKFOUNDATION.unit(),SPKADVANCED.unit('ydt',SPKADVQUESTIONS),SPKADVANCED.unit('yds',SPKADVQUESTIONS));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('spk.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('spk.'+k,JSON.stringify(v))}catch(e){}}};
@@ -60,7 +61,7 @@ function levelView(l){
 }
 function unit(id){
  const u=U.concat(LU).find(x=>x.id===id);if(!u)return learn();const s=scores();
- return `<a class="crumb" href="${u.ling?'#sounds':'#learn'}">‹ ${u.ling?'Sounds & Linguistics':'All units'}</a><h1 style="color:${u.color}">Unit ${u.n}: ${esc(u.title)}</h1><p class="muted">${esc(u.tr)}</p>
+ return `<a class="crumb" href="${u.ling?'#sounds':'#learn'}">‹ ${u.ling?'Sounds & Linguistics':'All units'}</a><h1 class="renk" style="--c:${u.color}">Unit ${u.n}: ${esc(u.title)}</h1><p class="muted">${esc(u.tr)}</p>
  <div class="grid">${u.topics.map(t=>`<a class="card unit" style="--c:${u.color}" href="#t-${t.id}"><h3>${esc(t.title)} ${lvB(t.lv)}</h3><p>${esc(t.tr)}</p><div class="bar"><i style="width:${s[t.id]||0}%"></i></div></a>`).join('')}</div>
  <div class="row sec"><a class="btn" href="#q-${u.id}">Practise the whole unit</a>${u.ling?'':`<a class="btn alt" href="#speak-${u.id}">Speaking wheel for this unit</a>`}</div>`;
 }
@@ -133,7 +134,7 @@ function topic(id){
  <div class="sec"><h2>Yapı</h2><div class="scroll"><table><thead><tr>${(t.fh||['Yapı','Formül','Örnek']).map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${t.form.map(f=>`<tr><td><b>${esc(f[0])}</b></td><td><code>${esc(f[1])}</code></td><td>${esc(f[2])}</td></tr>`).join('')}</tbody></table></div></div>
  <div class="sec"><h2>Örnekler</h2><ul class="ex">${t.ex.map(e=>`<li>${sayBtn(e[0])}<span><b>${esc(e[0])}</b><span class="tr">${esc(e[1])}</span></span></li>`).join('')}</ul></div>
  ${t.kw?`<div class="sec"><h2>Signal words & key forms</h2><div class="row" style="gap:6px">${t.kw.split(/,\s*/).map(k=>`<span class="chip">${esc(k)}</span>`).join('')}</div></div>`:''}
- ${t.mist?`<div class="sec"><h2>Sık yapılan hatalar</h2><ul class="ex">${t.mist.map(m=>`<li><span><s style="color:var(--coral)">✗ ${esc(m[0])}</s><span class="tr" style="color:var(--ok);font-weight:700">✓ ${esc(m[1])}</span></span></li>`).join('')}</ul></div>`:''}
+ ${t.mist?`<div class="sec"><h2>Sık yapılan hatalar</h2><ul class="ex">${t.mist.map(m=>`<li><span><s class="renk" style="--c:var(--coral)">✗ ${esc(m[0])}</s><span class="tr" style="color:var(--ok);font-weight:700">✓ ${esc(m[1])}</span></span></li>`).join('')}</ul></div>`:''}
  ${t.tip?`<div class="sec qcard"><b>Türkçe ipucu:</b> ${esc(t.tip)}</div>`:''}
  <div class="row sec"><a class="btn" href="#q-${t.id}">Practise this topic (${t.q.length})</a>${nx?`<a class="btn alt" href="#t-${nx.id}">Next: ${esc(nx.title)}</a>`:''}</div>
  ${sq.length?`<div class="sec"><h2>Speaking: ${esc(u.title)}</h2><ul class="ex">${sq.map(q=>`<li>${sayBtn(q.q)}<span>${esc(q.q)}<span class="tr">${esc(q.t)} ${lvB(q.lv)}</span></span></li>`).join('')}</ul><p><a href="#speak-${u.id}">More questions on the wheel ›</a></p></div>`:''}`;
@@ -142,13 +143,21 @@ function topic(id){
 let Q=null;
 function practiceMenu(){
  return `<div class="row" style="justify-content:space-between"><h1>Practice</h1>${qsetBar()}</div><p class="muted">Bir ünite ya da konu seç. Her soruda neden doğru olduğunu Türkçe açıklıyoruz.</p>
- <div class="row sec"><a class="btn" href="#q-random">Mixed test: 10 random questions</a></div>
+ <div class="row sec"><a class="btn" href="#q-random">Mixed test: 10 random questions</a><a class="btn alt" href="#mistakes">📝 Yanlışlarım${mist.due().length?` (${mist.due().length})`:''}</a></div>
  <div class="sec"><h3 style="color:var(--blue)">Vocabulary practice: Cambridge</h3><div class="row">${V.filter(L=>!L.grp).map(L=>`<a class="btn sm alt" href="#q-vl:${vk(L)}">${lvB(L.lv)} ${esc(L.exam.replace('Cambridge ',''))}</a>`).join('')}<a class="btn sm" href="#vocab">All word sets ›</a></div></div>
- ${V.some(L=>L.grp)?`<div class="sec"><h3 style="color:var(--coral)">Vocabulary practice: 500 Essential Words</h3><div class="row">${V.filter(L=>L.grp).map(L=>`<a class="btn sm alt" href="#q-vl:${vk(L)}">${lvB(L.lv)} quiz</a><a class="btn sm alt" href="#q-vlsp:${vk(L)}">${esc(L.lv)} spelling</a>`).join('')}</div></div>`:''}
- ${U.concat(LU).map(u=>`<div class="sec"><h3 style="color:${u.color}">${u.ling?'':'Unit '}${u.n}: ${esc(u.title)}</h3><div class="row"><a class="btn sm" href="#q-${u.id}">Whole unit</a>${u.topics.map(t=>`<a class="btn sm alt" href="#q-${t.id}">${esc(t.title)} ${lvB(t.lv)}</a>`).join('')}</div></div>`).join('')}`;
+ ${V.some(L=>L.grp)?`<div class="sec"><h3 class="renk" style="--c:var(--coral)">Vocabulary practice: 500 Essential Words</h3><div class="row">${V.filter(L=>L.grp).map(L=>`<a class="btn sm alt" href="#q-vl:${vk(L)}">${lvB(L.lv)} quiz</a><a class="btn sm alt" href="#q-vlsp:${vk(L)}">${esc(L.lv)} spelling</a>`).join('')}</div></div>`:''}
+ ${prGroups()}`;
 }
+/* Practice konuları: açılır gruplar + arama. Uzun liste yalnızca açılınca yer kaplar. */
+const PR_GR=[['Grammar',u=>!u.ling&&!u.track&&!u.exam],['YDT & YDS Advanced',u=>u.track],['Exam practice: YDS, YDT, Cambridge, IELTS',u=>u.exam],['Phonetics & Linguistics',u=>/^l[pl]\d/.test(u.id)],['Literature: overview',u=>/^l[ltc][etc]$/.test(u.id)],['History of English Literature',u=>/^lh/.test(u.id)],['English Literature',u=>/^el/.test(u.id)],['Turkish Literature (in English)',u=>/^tk/.test(u.id)],['Türk Edebiyatı',u=>/^tr/.test(u.id)]];
+function prGroups(){const left=U.concat(LU),out=[];for(const [name,ok] of [...PR_GR,['More',()=>true]]){const us=left.filter(ok);if(!us.length)continue;for(const u of us)left.splice(left.indexOf(u),1);
+ out.push(`<details class="prg card sec"${out.length?'':' open'}><summary><b>${esc(name)}</b> <span class="muted">${us.reduce((a,u)=>a+u.topics.length,0)} topics</span></summary>${us.map(u=>`<div class="pru"><h3 class="renk" style="--c:${u.color}">${u.ling?'':'Unit '}${u.n}: ${esc(u.title)}</h3><div class="row"><a class="btn sm" href="#q-${u.id}">Whole unit</a>${u.topics.map(t=>`<a class="btn sm alt" href="#q-${t.id}">${esc(t.title)} ${lvB(t.lv)}</a>`).join('')}</div></div>`).join('')}</details>`)}
+ return `<div class="sec"><label for="prf"><b>Find a topic</b></label><input class="gapin" id="prf" type="search" autocomplete="off" placeholder="passive, conditionals, YDS…" style="width:100%"><p class="muted" id="prn" aria-live="polite" hidden></p></div>`+out.join('')}
+if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('input',e=>{if(e.target?.id!=='prf')return;const q=e.target.value.trim().toLocaleLowerCase('en'),gs=[...document.querySelectorAll('.prg')];let n=0;
+ gs.forEach((g,gi)=>{if(q&&g.dataset.o==null)g.dataset.o=g.open?1:'';let any=0;for(const s of g.querySelectorAll('.pru')){const head=s.firstElementChild.textContent.toLocaleLowerCase('en').includes(q);let hit=0;for(const a of [...s.querySelectorAll('a')].slice(1)){const ok=!q||head||a.textContent.toLocaleLowerCase('en').includes(q);a.hidden=!ok;if(ok)hit++}s.hidden=!hit;any+=hit}g.hidden=!any;if(q){g.open=!!any;n+=any}else if(g.dataset.o!=null){g.open=!!g.dataset.o;delete g.dataset.o}});
+ const m=document.getElementById('prn');m.hidden=!q;m.textContent=q?(n?n+' topics':'Bu adla konu yok. Daha kısa bir kelime dene.'):''});
 function startQuiz(key){
- let pool=[],title='';
+ let pool=[],title='';if(key==='miss'){pool=applyMode(mist.pool());if(!pool.length)return mist.view();Q={key,title:'My mistakes',pool,i:0,res:[],answered:false};return quizView();}
  const u=U.concat(LU).find(x=>x.id===key);const [tu,t]=topicById(key);
  if(key.startsWith('wq:')){const w=WT.find(x=>x.id===key.slice(3));if(!w)return watchHome();pool=w.mc.map(m=>({q:['mc',m[0],m[1],m[2],w.title+' · '+w.from],tid:'w:'+w.id}));pool=pool.concat(w.vocab.map((v,i)=>{const o=shuffle([v[1],...shuffle(w.vocab.filter(x=>x!==v)).slice(0,2).map(x=>x[1])]);return {q:['mc',`What does "${v[0]}" mean?`,o,o.indexOf(v[1]),v[0]+' = '+v[1]],tid:'w:'+w.id}}));pool=shuffle(pool);title=w.title}
  else if(key.startsWith('vs:')){const vs=vSet(key.slice(3));if(!vs)return vocabHome();pool=shuffle(vQs(vs[1]).map(q=>({q,tid:'v:'+vs[1].id})));title='Words: '+vs[1].title+' ('+vs[0].lv+')'}
@@ -183,7 +192,7 @@ function applyModeOriginal(pool){const m=qmode();if(m==='both')return pool;
    if(d.length<2)return p;const o=shuffle([right,...d]);return {...p,q:['mc',q[1],o,o.indexOf(right),q[3]]}}
   if(m==='type'&&q[0]==='mc'&&q[1].includes('___')&&!q[2][q[3]].includes('/'))return {...p,q:['gap',q[1],[q[2][q[3]]],q[4]]};
   return p})}
-function applyMode(pool){const rows=applyModeOriginal(pool),qs=SPKLIB.balanceQuestions(rows.map(p=>p.q));return rows.map((p,i)=>({...p,q:qs[i]}));}
+function applyMode(pool){const rows=applyModeOriginal(pool),qs=SPKLIB.balanceQuestions(rows.map(p=>p.q));return rows.map((p,i)=>({...p,q:qs[i],src:p.src||pool[i].q}));}
 function qsetBar(){const m=qmode();return `<div class="qsetwrap"><button class="cog" id="qcog" aria-label="Answer type settings" title="Answer type"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>${esc(QM[m])}</span></button>
  <div id="qset" class="qset" hidden><b>Answer type</b><p class="muted" style="margin:4px 0 8px">Akıllı tahtada yazmak zorsa "Multiple choice only" seç.</p>${Object.entries(QM).map(([k,l])=>`<button class="btn sm ${k===m?'':'alt'}" data-qmode="${k}">${l}</button>`).join(' ')}</div></div>`}
 function quizView(){
@@ -193,19 +202,19 @@ function quizView(){
  const prog=pool.map((_,k)=>`<i class="${k<res.length?(res[k]?'ok':'no'):k===i?'cur':''}"></i>`).join('');
  const body=it[0]==='mc'?`<div class="opts">${it[2].map((o,k)=>`<button class="opt" data-k="${k}">${esc(o)}</button>`).join('')}</div>`
  :`<form id="gapf" class="row"><input class="gapin" id="gapin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cevabını yaz"><button class="btn">Check</button></form>`;
- return `<div class="quiz"><div class="row" style="justify-content:space-between"><a class="crumb" href="#practice">‹ Practice</a>${qsetBar()}</div><h2>${esc(Q.title)}</h2><div class="prog">${prog}</div>
+ return `<div class="quiz"><div class="row" style="justify-content:space-between"><a class="crumb" href="#practice">‹ Practice</a>${qsetBar()}</div><h1 class="qh">${esc(Q.title)}</h1><div class="prog">${prog}</div>
  <div class="qcard"><span class="chip">Question ${i+1} of ${pool.length}</span><div class="qtext">${qt}</div>${translator.widget()}${body}<div id="fb"></div></div></div>`;
 }
 const norm=s=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/[.,!?]/g,'').replace(/\s+/g,' ').trim();
 function answer(ok,why,right){
- Q.answered=true;Q.res.push(ok);answerSound(ok);addXP(ok?10:2);const tp=Q.pool[Q.i];track(topicById(tp.tid)[1]?.title||Q.title,ok,tp.q[1].replace(/\[\[say:([^\]]+)\]\]/g,'$1'),right);
+ Q.answered=true;Q.res.push(ok);answerSound(ok);addXP(ok?10:2);const tp=Q.pool[Q.i];const tt=tp.miss?tp.t:topicById(tp.tid)[1]?.title||Q.title,mo=mist.answer({q:tp.src||tp.q,t:tt,c:tp.ctx},ok);track(tt,ok,tp.q[1].replace(/\[\[say:([^\]]+)\]\]/g,'$1'),right);
  const fb=document.getElementById('fb');
- fb.innerHTML=`<div class="fb ${ok?'ok':'no'}">${ok?'Correct!':'Not quite. Answer: <b>'+esc(right)+'</b>'}<br>${esc(why)}</div><div class="row" style="margin-top:12px"><button class="btn" id="nextq">${Q.i+1<Q.pool.length?'Next question':'See my score'}</button></div>`;
+ fb.innerHTML=`<div class="fb ${ok?'ok':'no'}">${ok?'Correct!':'Not quite. Answer: <b>'+esc(right)+'</b>'}<br>${esc(why)}${mist.note(mo)?`<br><small>${mist.note(mo)}</small>`:''}</div><div class="row" style="margin-top:12px"><button class="btn" id="nextq">${Q.i+1<Q.pool.length?'Next question':'See my score'}</button></div>`;
  document.getElementById('nextq').focus();
 }
 function quizEnd(){
  const ok=Q.res.filter(Boolean).length,pct=Math.round(ok/Q.res.length*100);
- const s=scores();const by={};Q.pool.forEach((p,k)=>{(by[p.tid]=by[p.tid]||[]).push(Q.res[k])});
+ const s=scores();const by={};Q.pool.forEach((p,k)=>{if(!p.miss)(by[p.tid]=by[p.tid]||[]).push(Q.res[k])});
  for(const tid in by){const r=by[tid];const p=Math.round(r.filter(Boolean).length/r.length*100);s[tid]=Math.max(s[tid]||0,p)}
  const before=scores();const learned=Object.keys(by).filter(t=>s[t]>=80&&(before[t]||0)<80).map(t=>topicById(t)[1]?.title).filter(Boolean);
  store.set('scores',s);setTimeout(()=>{playDone();notify(learned.length?'Topic learned: '+learned.join(', '):'Task completed: '+pct+'%',1)},200);const h=store.get('hist',[]);h.unshift({k:Q.title,p:pct,d:new Date().toLocaleDateString('tr-TR')});store.set('hist',h.slice(0,30));
@@ -214,7 +223,7 @@ function quizEnd(){
  return `<div class="quiz"><a class="crumb" href="#practice">‹ Practice</a><h1>${pct>=80?'Great job!':pct>=50?'Good effort!':'Keep practising!'}</h1>
  <div class="qcard"><div class="stat">${ok} / ${Q.res.length}</div><p>${esc(Q.title)}: ${pct}%</p>
  ${wrong.length?`<h3>Tekrar et</h3><ul class="rules">${wrong.map(w=>{const q=w.q;const a=q[0]==='mc'?q[2][q[3]]:q[2][0];return `<li>${esc(q[1].replace(/___(?: ___)*/,'['+a+']').replace(/\[\[say:([^\]]+)\]\]/g,'🔊 $1'))}<br><span class="muted">${esc(q[q[0]==='mc'?4:3])}</span></li>`}).join('')}</ul>`:''}
- <div class="row">${next?`<a class="btn" data-learn-next href="#t-${esc(next.topic.id)}">Sonraki konu: ${esc(next.topic.title)} →</a>`:`${topicById(Q.key.startsWith('bank:')?Q.key.slice(5):Q.key)[1]?'<a class="btn alt" href="#learn">Learn’e dön</a>':''}`}<a class="btn alt" href="#q-${Q.key}" id="again">Try again</a><a class="btn alt" href="#practice">Choose another</a></div></div></div>`;
+ <div class="row">${next?`<a class="btn" data-learn-next href="#t-${esc(next.topic.id)}">Sonraki konu: ${esc(next.topic.title)} →</a>`:`${topicById(Q.key.startsWith('bank:')?Q.key.slice(5):Q.key)[1]?'<a class="btn alt" href="#learn">Learn’e dön</a>':''}`}${Q.key==='miss'?`<a class="btn" href="#mistakes">Yanlışlarım</a>`:`<a class="btn alt" href="#q-${Q.key}" id="again">Try again</a>${wrong.length?`<a class="btn alt" href="#mistakes">Yanlışlarım (${mist.due().length})</a>`:''}`}<a class="btn alt" href="#practice">Choose another</a></div></div></div>`;
 }
 /* wheels */
 const PAL=['#ffd23f','#ff5a5f','#8aa2ff','#5ee39a','#ffa94d','#c792ea','#4fc1c6','#ff8fab','#b5e48c','#f9c74f','#90dbf4','#f4a261'];
@@ -282,7 +291,7 @@ function progressView(){
  <div class="sec qcard"><h2>Daily goal settings</h2><div class="row"><label for="goalsel"><b>Daily goal</b></label><select id="goalsel">${[[30,'Casual'],[50,'Regular'],[100,'Serious'],[200,'Intense']].map(g=>`<option value="${g[0]}" ${d.goal===g[0]?'selected':''}>${g[1]}: ${g[0]} XP</option>`).join('')}</select></div>
  <p class="muted">XP: doğru cevap 10, yanlış cevap 2, konu okuma 5, speaking sorusu 10, yazma görevi 30.</p>
  <h3>Celebration song</h3><p class="muted">Günlük hedef tamamlanınca çalar. Kendi şarkını seç (mp3); bu cihazda saklanır. Seçmezsen kısa bir melodi çalar.</p>
- <div class="row"><label class="btn sm" for="songin">Choose a song file</label><input id="songin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="songtest">Play</button><button class="btn sm alt" id="songdel">Use built-in song</button><span id="songst" class="muted">${store.get('songname','')?'Your song: '+esc(store.get('songname','')):songUrl.startsWith('blob:')?"Teacher's class sound":'Built-in: GTA IV Mission Passed'}</span></div>
+ <div class="row"><label class="btn sm" for="songin">Choose a song file</label><input id="songin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="songtest">Play</button><button class="btn sm alt" id="songdel">Use built-in song</button><span id="songst" class="muted">${store.get('songname','')?'Your song: '+esc(store.get('songname','')):songUrl.startsWith('blob:')?"Teacher's class sound":'Built-in melody'}</span></div>
  <h3 style="margin-top:16px">Puan sesi / LP kaybı</h3><p class="muted">Düelloda puan kazanıldığında ve LP Duel’da yaşam puanı azaldığında çalar.</p>
  <div class="row"><label class="btn sm" for="pointsin">Ses dosyası seç</label><input id="pointsin" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" id="pointstest">Dinle</button><button class="btn sm alt" id="pointsdel">Varsayılan</button><span id="pointsst" class="muted">${esc(store.get('pointsname','')||'Varsayılan puan sesi')}</span></div>
  <h3 style="margin-top:16px">Notification sound</h3><p class="muted">Görev tamamlanınca, konu öğrenilince ya da bir bildirim gelince çalar. Günlük hedef şarkısından ayrıdır.</p>
@@ -301,12 +310,18 @@ const dkey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Str
 const today=()=>dkey(new Date());
 const daily=()=>{const d=store.get('daily',null)||{};d.goal=d.goal||50;d.days=d.days||{};return d};
 const xpToday=()=>daily().days[today()]||0;
-function streak(){const d=daily(),t=new Date();let n=0;for(let i=0;i<500;i++){const k=dkey(new Date(t.getFullYear(),t.getMonth(),t.getDate()-i));if((d.days[k]||0)>=d.goal)n++;else if(i>0)break}return n}
+/* Hedefin tamamlandığı günler hit içinde kalır: hedef sonradan yükseltilirse eski günler ve seri bozulmaz. */
+const goalMet=(k,d=daily())=>!!d.hit?.[k]||(d.days[k]||0)>=d.goal;
+function streak(){const d=daily(),t=new Date();let n=0;for(let i=0;i<500;i++){const k=dkey(new Date(t.getFullYear(),t.getMonth(),t.getDate()-i));if(goalMet(k,d))n++;else if(i>0)break}return n}
 function ringSvg(p,label,sub){const r=50,C=2*Math.PI*r,v=Math.min(1,p);return `<svg class="ring" viewBox="0 0 120 120" role="img" aria-label="${esc(label)}"><circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--line)" stroke-width="12"/>${v<=0?'':`<circle cx="60" cy="60" r="${r}" fill="none" stroke="${v>=1?'var(--ok)':'var(--coral)'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C*v} ${C}" transform="rotate(-90 60 60)"/>`}<text x="60" y="58" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="26" fill="currentColor">${esc(label)}</text><text x="60" y="80" text-anchor="middle" font-size="13" fill="currentColor">${esc(sub)}</text></svg>`}
 const flame=`<svg viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" fill="#ff5a5f"/><path d="M12 13c1 1.5 3 2.5 3 5a3 3 0 0 1-6 0c0-1.5 1-2.5 1.5-3 .2 1 .8 1.5 1.5 1.5 0-1.5-.5-2.5 0-3.5z" fill="#ffd23f"/></svg>`;
 function pill(){const el=document.getElementById('gpill');if(el)el.innerHTML=`${flame}${streak()} · ${xpToday()}/${daily().goal} XP`}
-function addXP(n){const d=daily(),k=today(),before=d.days[k]||0;d.days[k]=before+n;store.set('daily',d);pill();sync();try{window.CLOUD&&CLOUD.addXP(n,{today:d.days[k],streak:streak(),scores:scores()})}catch(e){}
- if(before<d.goal&&d.days[k]>=d.goal&&d.celebrated!==k){d.celebrated=k;store.set('daily',d);celebrate('Daily goal complete!',`${streak()} day streak · ${d.days[k]} XP today`)}}
+function addXP(n){const d=daily(),k=today(),before=d.days[k]||0;const was=goalMet(k,d);d.days[k]=before+n;if(d.days[k]>=d.goal)(d.hit=d.hit||{})[k]=1;store.set('daily',d);pill();sync();try{window.CLOUD&&CLOUD.addXP(n,{today:d.days[k],streak:streak(),scores:scores()})}catch(e){}
+ if(!was&&goalMet(k,d)&&d.celebrated!==k){d.celebrated=k;store.set('daily',d);const p=seri.reached();celebrate(p?p.title:'Daily goal complete!',p?p.sub:`${streak()} day streak · ${d.days[k]} XP today`)}else seri.plug()}
+const mist=SPKMIST.create({store,esc,today,refresh:()=>route()});
+const seri=SPKSTREAK.create({store,esc,daily,met:k=>goalMet(k),streak,today,flame,notify,refresh:()=>route(),put:x=>songPut(x,'remind'),mistakes:()=>mist.due().length});
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-seri],[data-mist]');if(b)b.dataset.seri?seri.click(b):mist.click(b)});
+document.addEventListener('change',e=>{if(e.target?.id==='remtime')seri.change(e.target)});
 function track(t,ok,q,r){try{window.CLOUD?.track?.(t,ok,q,r)}catch(e){}}
 function onceToday(kind,id){const l=store.get('once',{});const k=today();if(l.d!==k){l.d=k;l.ids=[]}const key=kind+':'+id;if(l.ids.includes(key))return false;l.ids.push(key);store.set('once',l);return true}
 /* celebration song: the person's own file, kept in this browser */
@@ -362,7 +377,7 @@ function sync(){if(!SYNC)return;clearTimeout(syncT);syncT=setTimeout(()=>{const 
 (async()=>{try{const use=window.claude?.use;if(!use)return;const [db,u]=await Promise.all([use('db'),use('user')]);if(!db||!u)return;const id=await u.id();if(!id)return;
  const ref=db.collection('data/users/'+id).doc('state');const snap=await Promise.race([ref.get(),new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),10000))]);
  if(snap.exists)merge(snap.data());SYNC=ref;syncState='synced';sync();pill();const h=location.hash.slice(1)||'home';if(!h.startsWith('q-')&&!h.startsWith('battle'))route()}catch(e){syncState='local'}})();
-function goalCard(){const d=daily(),x=xpToday(),s=streak();return `<div class="card goalcard" style="margin-bottom:14px">${ringSvg(x/d.goal,x+' XP','of '+d.goal)}<div><h2 style="margin:0">${x>=d.goal?'Goal complete!':'Daily goal'}</h2><p style="margin:.2em 0">${x>=d.goal?'Harika! Yarın tekrar gel, serini koru.':`Bugünkü hedefe ${d.goal-x} XP kaldı.`}</p><div class="row" style="gap:6px;font-weight:800"><span style="width:28px;height:28px;display:inline-block">${flame}</span>${s} day streak</div></div><div class="row" style="margin-left:auto"><a class="btn sm" href="#q-random">Quick practice</a><a class="btn sm alt" href="#speak">Speak</a></div></div>`}
+function goalCard(){const d=daily(),x=xpToday(),s=streak();return `<div class="card goalcard" style="margin-bottom:14px">${ringSvg(x/d.goal,x+' XP','of '+d.goal)}<div><h2 style="margin:0">${x>=d.goal?'Goal complete!':'Daily goal'}</h2><p style="margin:.2em 0">${x>=d.goal?'Harika! Yarın tekrar gel, serini koru.':`Bugünkü hedefe ${d.goal-x} XP kaldı.`}</p><div class="row" style="gap:6px;font-weight:800"><span style="width:28px;height:28px;display:inline-block">${flame}</span>${s} day streak</div>${seri.line()}${todo?`<div class="seri-line"><span id="todoline">${todo.homeLine()}</span><a href="#pomodoro">🍅 Pomodoro ›</a></div>`:''}</div><div class="row" style="margin-left:auto"><a class="btn sm" href="#q-random">Quick practice</a><a class="btn sm alt" href="#speak">Speak</a></div></div>`}
 /* ---------- Team Battle: class competition on one screen ---------- */
 const TC=[['Red','#e5383b'],['Blue','#1f6feb'],['Green','#1f9d55'],['Orange','#e8710a'],['Purple','#8e44ad'],['Teal','#0f8b8d']];
 const AC=['#e5383b','#1f6feb','#c98a00','#1f9d55'];
@@ -416,7 +431,7 @@ function bReveal(){bStop();const q=B.qs[B.i];B.teams.forEach(t=>{t.gain=t.pick==
 
 /* router */
 function route(){
- stopTimer();bStop();stopSong();const h=location.hash.slice(1)||'home';let html,tab='';
+ stopTimer();bStop();stopSong();const h=location.hash.slice(1)||'home';let html,tab='';if(h!=='streak')seri.leave();if(h!=='mistakes')mist.leave();
  if(h==='home')html=home();
  else if(h==='dictionary'){html=SPKLIBUI.dictionary();tab='dictionary'}
  else if(h==='literature'){html=SPKLITCAT.home();tab='learn'}
@@ -433,13 +448,15 @@ function route(){
  else if(h.startsWith('vs-')){html=vocabSetView(h.slice(3));tab='vocab'}
  else if(h.startsWith('fc-')){FC=null;html=flashView(h.slice(3));tab='vocab'}
  else if(h.startsWith('vm-')){MT=null;html=matchView(h.slice(3));tab='vocab'}
- else if(h==='grammar-verse'||(h==='grammar-verse-arcade'||h.startsWith('grammar-verse-arcade/'))||h.startsWith('grammar-verse-play/')||h==='grammar-verse-live'||h==='grammar-verse-live/tournament'||/^grammar-verse-live\/[0-9]{6}$/.test(h)){html=SPKVERSE.view();tab='grammar-verse'}
+ else if(h==='grammar-verse'||(h==='grammar-verse-arcade'||h.startsWith('grammar-verse-arcade/'))||h.startsWith('grammar-verse-play/')||h==='grammar-verse-live'||h==='grammar-verse-live/tournament'||/^grammar-verse-live\/k?[0-9]{6}$/.test(h)){html=SPKVERSE.view();tab='grammar-verse'}
  else if(window.SPKDOGA?.has(h)){html=SPKDOGA.view(h);tab='doga-run'}
  else if(h==='practice'){html=practiceMenu();tab='practice'}
  else if(h.startsWith('q-')){html=startQuiz(h.slice(2));tab='practice'}
  else if(h==='speak'){html=speakView('all');tab='speak'}
  else if(h.startsWith('speak-')){html=speakView(h.slice(6));tab='speak'}
  else if(h==='write'){html=writeView();tab='write'}
+ else if(h==='mistakes'){html=mist.view();tab='practice'}
+ else if(h==='streak'){html=seri.view();tab='progress'}
  else if(h==='progress'){html=progressView();tab='progress'}
  else if(h==='battle'){html=battleView();tab='class'}
  else if(window.CLOUD&&CLOUD.has(h)){html=CLOUD.view(h);tab=CLOUD.tab(h)}
@@ -474,7 +491,7 @@ app.addEventListener('click',e=>{
  if(b.id==='failtest'){playFail();return}
  if(b.id==='faildel'){songPut(null,'fail').then(loadFail).then(()=>{store.set('failname','');const s=document.getElementById('failst');if(s)s.textContent='Default sound'});return}
  if(b.id==='notifdel'){songPut(null,'notif').then(loadNotif).then(()=>{store.set('notifname','');const s=document.getElementById('notifst');if(s)s.textContent='Built-in: GTA IV notification'});return}
- if(b.id==='songdel'){songPut(null).then(loadSong).then(()=>{store.set('songname','');const s=document.getElementById('songst');if(s)s.textContent='Built-in: GTA IV Mission Passed'});return}
+ if(b.id==='songdel'){songPut(null).then(loadSong).then(()=>{store.set('songname','');const s=document.getElementById('songst');if(s)s.textContent='Built-in melody'});return}
  if(b.dataset.tp){const [ti,k]=b.dataset.tp.split(':').map(Number);const t=B.teams[ti];t.pick=k;t.at=Math.max(0,B.left);bRender();return}
  if(b.id==='bstart'){bStart();return}
  if(b.id==='breveal'){bReveal();return}
@@ -495,7 +512,7 @@ app.addEventListener('click',e=>{
 });
 app.addEventListener('change',e=>{
 
- if(e.target.id==='goalsel'){const d=daily();d.goal=+e.target.value;store.set('daily',d);store.set('goalset',true);sync();route()}
+ if(e.target.id==='goalsel'){const d=daily();d.hit=d.hit||{};Object.keys(d.days).forEach(k=>{if(goalMet(k,d))d.hit[k]=1});d.goal=+e.target.value;store.set('daily',d);store.set('goalset',true);sync();seri.plug();route()}
  if(e.target.id==='songin'){const f=e.target.files&&e.target.files[0];if(!f)return;const s=document.getElementById('songst');if(f.size>30e6){s.textContent='File is too big (max 30 MB).';return}songPut(f).then(loadSong).then(()=>{store.set('songname',f.name);s.textContent='Your song: '+f.name},()=>{s.textContent='Could not save the file in this browser.'})}
  if(e.target.id==='failin'){const f=e.target.files&&e.target.files[0];if(!f)return;const s=document.getElementById('failst');if(f.size>10e6){s.textContent='File is too big (max 10 MB).';return}songPut(f,'fail').then(loadFail).then(()=>{store.set('failname',f.name);s.textContent='Your sound: '+f.name;playFail()},()=>{s.textContent='Could not save the file in this browser.'})}
  if(e.target.id==='pointsin'){const f=e.target.files&&e.target.files[0];if(!f)return;const el=document.getElementById('pointsst');if(f.size>10e6){if(el)el.textContent='En fazla 10 MB.';return;}songPut(f,'points').then(loadPoints).then(()=>{store.set('pointsname',f.name);if(el)el.textContent=f.name;playPoints();},()=>{if(el)el.textContent='Ses kaydedilemedi.';});}
@@ -875,13 +892,13 @@ function courseView(kind){const E=kind==='el',L=E?ELU:tlU(),TR=!E&&tlTr(),s=scor
  <div class="row sec"><a class="btn" href="#q-g:${E?'elit':'tlit'}">${TR?'♾ Sonsuz pratik (tüm kurs)':'♾ Endless practice (whole course)'}</a><a class="btn alt" href="#q-${E?'elmix':'tlmix'}">${TR?'Derslerden karışık quiz':'Mixed quiz from the lessons'}</a></div>
  ${cats.length?`<div class="sec"><h3>${TR?'♾ Konuya göre sonsuz pratik':'♾ Endless practice by topic'}</h3><div class="row">${cats.map(c=>`<a class="btn sm alt" href="#q-g:${c.id}">${esc(c.title)}</a>`).join('')}</div></div>`:''}
  <div class="grid">${L.map(uCard).join('')}</div>
- ${L.map(u=>`<div class="sec"><h3 style="color:${u.color}">${esc(u.title)}</h3><div class="row">${u.topics.map(t=>`<a class="btn sm alt" href="#t-${t.id}">${esc(t.title)} ${s[t.id]?'· '+s[t.id]+'%':''}</a>`).join('')}<a class="btn sm" href="#q-${u.id}">Quiz</a></div></div>`).join('')}`}
+ ${L.map(u=>`<div class="sec"><h3 class="renk" style="--c:${u.color}">${esc(u.title)}</h3><div class="row">${u.topics.map(t=>`<a class="btn sm alt" href="#t-${t.id}">${esc(t.title)} ${s[t.id]?'· '+s[t.id]+'%':''}</a>`).join('')}<a class="btn sm" href="#q-${u.id}">Quiz</a></div></div>`).join('')}`}
 function litView(){const s=scores();return `<a class="crumb" href="#learn">‹ Learn</a><h1>📚 Literature</h1><p class="muted">İngiliz ve Amerikan edebiyatı, Türk edebiyatı (İngilizce anlatmayı öğren) ve aynı temayı iki edebiyatta karşılaştıran Comparative Literature dersleri. Her dersin sonunda quiz var.</p>
  ${ELU.length||TLA.length?`<div class="grid sec">${ELU.length?`<a class="card unit" style="--c:#2980b9" href="#englit"><span class="n">🎓</span><h3>English Literature</h3><p>Kurs: ${ELU.length} ünite · ${ELU.reduce((a,u)=>a+u.topics.length,0)} ders · şiir bilgisi, tiyatro tarihi, yazarlar · ♾ sonsuz pratik</p></a>`:''}${TLA.length?`<a class="card unit" style="--c:#c0392b" href="#turklit"><span class="n">🇹🇷</span><h3>Turkish Literature / Türk Edebiyatı</h3><p>Kurs (🇹🇷 Türkçe veya 🇬🇧 English): ${tlU().length} ünite · ${tlU().reduce((a,u)=>a+u.topics.length,0)} ders · söz sanatları, akımlar, Cumhuriyet dönemi · ♾ sonsuz pratik</p></a>`:''}</div>`:''}
  ${LIT.some(u=>/^lh/.test(u.id))?`<div class="sec"><h2>📜 History of English Literature</h2><p class="muted">Mina Urgan'ın 5 ciltlik <i>İngiliz Edebiyatı Tarihi</i> sırasıyla: Eski İngilizceden Oscar Wilde'a. Dersler İngilizce, ipuçları Türkçe.</p><div class="grid">${LIT.filter(u=>/^lh/.test(u.id)).map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">${esc(u.n)}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} ders ${lvB(lvRange(u.topics.map(t=>t.lv)))}</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div><div class="row" style="margin-top:10px"><a class="btn" href="#q-lhmix">History of English Literature: mixed quiz</a><a class="btn alt" href="#q-g:lith">♾ Endless literature history</a></div></div><h2>More literature</h2>`:''}
  <div class="grid">${LIT.filter(u=>!/^lh/.test(u.id)).map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">${esc(u.n)}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} ders ${lvB(lvRange(u.topics.map(t=>t.lv)))}</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div>
  <div class="sec"><h2>Quizzes</h2><div class="row">${LIT.map(u=>`<a class="btn sm" href="#q-${u.id}">${esc(u.title)}</a>`).join('')}<a class="btn sm alt" href="#q-litmix">Mixed literature quiz</a></div></div>
- ${LIT.map(u=>`<div class="sec"><h3 style="color:${u.color}">${esc(u.title)}</h3><div class="row">${u.topics.map(t=>`<a class="btn sm alt" href="#t-${t.id}">${esc(t.title)} ${s[t.id]?'· '+s[t.id]+'%':''}</a>`).join('')}</div></div>`).join('')}`}
+ ${LIT.map(u=>`<div class="sec"><h3 class="renk" style="--c:${u.color}">${esc(u.title)}</h3><div class="row">${u.topics.map(t=>`<a class="btn sm alt" href="#t-${t.id}">${esc(t.title)} ${s[t.id]?'· '+s[t.id]+'%':''}</a>`).join('')}</div></div>`).join('')}`}
 const _unit=unit;unit=function(id){let h=_unit(id);const u=LU.find(x=>x.id===id);if(u&&u.lit)h=h.replace('href="#sounds">‹ Sounds & Linguistics',u.el?'href="#englit">‹ English Literature':u.tl?'href="#turklit">‹ Turkish Literature':'href="#lit">‹ Literature').replace('>Unit '+u.n+': ','>');return h};
 
 /* ---------- quizzes ---------- */
@@ -953,7 +970,7 @@ function duelSetup(){return `<a class="crumb" href="#play">‹ Play</a><h1>⚔�
  <div class="row" style="margin-top:14px"><button class="btn">Start duel</button><span id="dmsg" class="muted"></span></div></form>`}
 function duelBoard(){return `<div class="row" style="justify-content:space-between;font:800 22px 'Baloo 2'"><span style="color:#e5383b">${esc(DU.p[0])}: ${DU.s[0]}</span><span class="muted" style="font-size:16px">${DU.tm?'🏆 '+esc(DU.tm)+' · ':''}${esc(pSrcName(DU.src))}</span><span style="color:#1f6feb">${esc(DU.p[1])}: ${DU.s[1]}</span></div>`}
 function duelQ(){const q=DU.qs[DU.i];const rev=DU.phase==='reveal';
- const side=k=>`<div class="dpl" style="border-color:${k?'#1f6feb':'#e5383b'}"><h3 style="margin:.2em 0;color:${k?'#1f6feb':'#e5383b'}">${esc(DU.p[k])}${rev?` <span class="chip">+${DU.g[k]}</span>`:DU.pick[k]!=null?' <span class="chip">✔ locked</span>':''}</h3>${q[2].map((o,j)=>`<button class="dopt ${DU.pick[k]===j?'pick':''} ${rev&&j===q[3]?'right':''} ${rev&&DU.pick[k]===j&&j!==q[3]?'wrong':''}" data-dp="${k}" data-do="${j}" style="background:${AC[j%4]}" ${rev||DU.pick[k]!=null?'disabled':''}><span class="dk">${DK[k][j]||''}</span> ${esc(o)}</button>`).join('')}</div>`;
+ const side=k=>`<div class="dpl" style="border-color:${k?'#1f6feb':'#e5383b'}"><h3 class="renk" style="margin:.2em 0;--c:${k?'#1f6feb':'#e5383b'}">${esc(DU.p[k])}${rev?` <span class="chip">+${DU.g[k]}</span>`:DU.pick[k]!=null?' <span class="chip">✔ locked</span>':''}</h3>${q[2].map((o,j)=>`<button class="dopt ${DU.pick[k]===j?'pick':''} ${rev&&j===q[3]?'right':''} ${rev&&DU.pick[k]===j&&j!==q[3]?'wrong':''}" data-dp="${k}" data-do="${j}" style="background:${AC[j%4]}" ${rev||DU.pick[k]!=null?'disabled':''}><span class="dk">${DK[k][j]||''}</span> ${esc(o)}</button>`).join('')}</div>`;
  return `<div class="duelwrap">${duelBoard()}<div class="qcard" style="margin:10px 0"><span class="chip">${DU.tm&&DU.sd?'Sudden death':'Question '+(DU.i+1)+' / '+DU.qs.length}</span> <span class="timer" id="dtm">${rev?'':DU.left}</span><div class="bar" style="height:8px;margin:6px 0"><i id="dbar" style="width:${rev?0:DU.left/DU.secs*100}%"></i></div>${pq(q[1])}${rev&&q[4]?`<p class="muted">${esc(q[4])}</p>`:''}</div><div class="duel">${side(0)}${side(1)}</div>
  ${rev?`<div class="row" style="margin-top:12px;justify-content:center"><button class="btn" id="dnext">${DU.i+1<DU.qs.length||DU.tie?'Next question':'See the winner'}</button></div>`:''}</div>`}
 function duelEnd(){const w=DU.winner!=null?DU.winner:DU.s[0]===DU.s[1]?-1:DU.s[0]>DU.s[1]?0:1;const btns=DU.tm?'<button class="btn" id="tback2">Back to the bracket</button>':'<button class="btn" id="dagain">Rematch</button><button class="btn alt" id="dnew">New duel</button><a class="btn alt" href="#play">Play hub</a>';return `<div class="duelwrap">${duelBoard()}<h1 style="text-align:center">${w<0?'Berabere! It\'s a draw!':'🏆 '+esc(DU.p[w])+' wins!'}</h1><p style="text-align:center;font-size:1.3em">${esc(DU.p[0])} ${DU.s[0]} – ${DU.s[1]} ${esc(DU.p[1])}</p><div class="row" style="justify-content:center">${btns}</div></div>`}
@@ -1401,7 +1418,7 @@ const remember=qs=>{qs.forEach(q=>seen.add(norm(q[1])));const a=[...seen];store.
 function fromBank(it){const [q,r,w,why]=it;const R=Array.isArray(r)?r:[r];const right=R[0];const fillS=x=>gsent(x==='–'?q.replace(/ ?___ ?/,m=>m.startsWith(' ')&&m.endsWith(' ')?' ':''):q.replace('___',x));
  const t=pk(['mc','mc','mc','gap','tf','which','fix']);
  if(t==='mc')return gmc(q,right,w,why);
- if(t==='gap'&&right!=='–'&&String(right).split(' ').length<=4)return ggap(q+(/\(.*\)/.test(q)?'':'\n(Type the missing word/s)'),R,why);
+ if(t==='gap'&&right!=='–'&&String(right).split(' ').length<=4)return ggap(q+(/\(.*\)/.test(q)?'':'\n(Type the missing word/s'+(/^\w{3,}$/.test(right)?' · starts with “'+right[0]+'”':'')+')'),R,why);
  if(t==='tf'){const ok=Math.random()<.5;return gtf(`${TFQ} This sentence is correct:\n“${fillS(ok?right:pk(w))}”`,ok,'✔ '+fillS(right)+(why?' · '+why:''))}
  if(t==='which')return gmc('Which sentence is correct?',fillS(right),w.map(fillS),why);
  if(t==='fix'){const bad=pk(w.filter(x=>x!=='–'));if(!bad||right==='–')return gmc(q,right,w,why);return ggap(`Find the mistake and write the correct word/s:\n“${fillS(bad)}”\n(${bad} → ?)`,R,why)}
@@ -1572,8 +1589,8 @@ function rolesView(){const L=rFilter();
 function newVals(r){const v={};Object.keys(r.vars||{}).forEach(k=>v[k]=rp(r.vars[k]));return v}
 function roleView(id){const r=RL.find(x=>x.id===id);if(!r)return rolesView();if(!RP||RP.id!==id)RP={id,vals:newVals(r),swap:false,tw:null,model:false};
  const v=RP.vals,[A,B]=RP.swap?[r.b,r.a]:[r.a,r.b],[pA,pB]=RP.swap?[r.pb,r.pa]:[r.pa,r.pb];
- const card=(lab,col,x,ph)=>`<div class="card" style="border:3px solid ${col}"><h3 style="margin-top:0;color:${col}">${lab}: ${esc(x.r)}</h3><p><b>Your goal:</b> ${esc(fillV(x.g,v))}</p><b>Useful phrases</b><ul class="ex">${ph.map(p=>`<li>${sayBtn(p)}<span>${esc(p)}</span></li>`).join('')}</ul></div>`;
- const model=r.model.map(([w,t])=>{const who=(w==='A')!==RP.swap?'A':'B';const col=who==='A'?'#1f6feb':'#e5383b';const role=w==='A'?r.a.r:r.b.r;return `<div class="dline" style="border-left:5px solid ${col}"><b style="color:${col}">${esc(role)}:</b> ${sayBtn(fillV(t,v))} ${esc(fillV(t,v))}</div>`}).join('');
+ const card=(lab,col,x,ph)=>`<div class="card" style="border:3px solid ${col}"><h3 class="renk" style="margin-top:0;--c:${col}">${lab}: ${esc(x.r)}</h3><p><b>Your goal:</b> ${esc(fillV(x.g,v))}</p><b>Useful phrases</b><ul class="ex">${ph.map(p=>`<li>${sayBtn(p)}<span>${esc(p)}</span></li>`).join('')}</ul></div>`;
+ const model=r.model.map(([w,t])=>{const who=(w==='A')!==RP.swap?'A':'B';const col=who==='A'?'#1f6feb':'#e5383b';const role=w==='A'?r.a.r:r.b.r;return `<div class="dline" style="border-left:5px solid ${col}"><b class="renk" style="--c:${col}">${esc(role)}:</b> ${sayBtn(fillV(t,v))} ${esc(fillV(t,v))}</div>`}).join('');
  return `<a class="crumb" href="#roles">‹ Role-play</a><h1>${esc(r.title)} ${lvB(r.lv)}</h1><p class="muted">${esc(r.cat)} · ${esc(r.tr)}. Work in pairs: Student A and Student B. Read your card, plan for one minute, then talk for 2–3 minutes without reading the model.</p>
  <div class="row" style="margin-bottom:10px"><button class="btn sm alt" data-rx="swap">🔀 Swap roles</button><button class="btn sm alt" data-rx="vals">🎲 New details</button><button class="btn sm" data-rx="tw">⚡ Twist!</button><button class="btn sm alt" data-rx="timer">⏱ 3-minute timer</button><span class="timer" id="rtm" style="display:none"></span></div>
  ${RP.tw?`<div class="twist" style="margin-bottom:10px">⚡ Twist: ${esc(fillV(RP.tw,v))}</div>`:''}
@@ -1594,7 +1611,7 @@ function dramaView(){const L=DR.filter(d=>RS.dcat==='all'||d.kind===RS.dcat);con
 function sceneView(id){const d=DR.find(x=>x.id===id)||window.SPKMYDRAMA?.scene(id);if(!d)return dramaView();if(!DS||DS.id!==id)DS={id,me:null,hide:false};
  const chars=[...new Set(d.lines.map(l=>l[0]).filter(c=>c!=='—'))];
  const lines=d.lines.map(([c,t,g])=>{const mine=c===DS.me;const col=c==='—'?'#888':['#1f6feb','#e5383b','#1f9d55','#c98a00','#7b2d8e'][chars.indexOf(c)%5];const shown=mine&&DS.hide?esc(t.split(' ').slice(0,2).join(' '))+' …':esc(t);
-  return `<div class="dline ${mine?'mine':''}" style="border-left:5px solid ${col}">${c==='—'?`<i class="muted">${esc(t)}</i>`:`<b style="color:${col}">${esc(c)}:</b> ${mine?'':sayBtn(t)} <span style="white-space:pre-line">${shown}</span>${mine?SPKSPEECH.widget(t,'read'):''}${g?`<div class="muted" style="font-size:.9em">↳ ${esc(g)}</div>`:''}`}</div>`}).join('');
+  return `<div class="dline ${mine?'mine':''}" style="border-left:5px solid ${col}">${c==='—'?`<i class="muted">${esc(t)}</i>`:`<b class="renk" style="--c:${col}">${esc(c)}:</b> ${mine?'':sayBtn(t)} <span style="white-space:pre-line">${shown}</span>${mine?SPKSPEECH.widget(t,'read'):''}${g?`<div class="muted" style="font-size:.9em">↳ ${esc(g)}</div>`:''}`}</div>`}).join('');
  return `<a class="crumb" href="#${d.mine?'drama-maker/'+esc(d.mine):'drama'}">‹ ${d.mine?esc(d.play):'Drama scenes'}</a><h1>${esc(d.play)}: ${esc(d.scene)} ${lvB(d.lv)}</h1><p class="muted">${d.mine?'Kendi oluşturduğun drama':esc(d.author)+', '+esc(d.year)} ${d.mine?'':'· '}${d.mine?'':d.original?'Original Speakopat Studio scene':d.adapted?'Adapted into simple modern English':'Original text, with modern English help (↳)'}</p>
  <div class="card"><b>The situation:</b> ${esc(d.ctx)}<br><span class="muted">${esc(d.tr||'')}</span></div>
  <div class="row sec"><b>Choose your role:</b>${chars.map(c=>`<button class="btn sm ${DS.me===c?'':'alt'}" data-dme="${esc(c)}">${esc(c)}</button>`).join('')}${DS.me?`<button class="btn sm alt" data-rx="dhide">${DS.hide?'Show my lines':'🙈 Hide my lines (rehearse)'}</button>`:''}<button class="btn sm" data-rx="dplay">▶ Listen to the scene</button><button class="btn sm alt" data-rx="dstop">■ Stop</button></div>
@@ -1684,19 +1701,19 @@ function examsView(){const s=scores();const xv=XV();
  const vc=L=>`<a class="card unit" style="--c:#8e44ad" href="#vl-${vk(L)}"><span class="n">${lvB(L.lv)}</span><h3>${esc(L.exam)}</h3><p>${esc(L.tr)} · ${L.sets.length} sets · ${L.sets.reduce((a,x)=>a+x.w.length,0)} words</p></a>`;
  return `<a class="crumb" href="#learn">‹ Learn</a><h1>🎓 Exams</h1><p class="muted">YDS, YDT (YKS Dil), Cambridge ve IELTS: sınav formatı, her soru tipi için strateji, özgün pratik soruları ve okuma parçaları. Her dersin sonunda quiz var; ünite quizi tüm soru tiplerini karıştırır.</p>
  <div class="grid">${EXU.map(u=>`<a class="card unit" style="--c:${u.color}" href="#u-${u.id}"><span class="n">${esc(u.n)}</span><h3>${esc(u.title)}</h3><p>${esc(u.tr)} · ${u.topics.length} ders · ${u.topics.reduce((a,t)=>a+t.q.length,0)} soru</p><div class="bar"><i style="width:${unitPct(u)}%"></i></div></a>`).join('')}</div>
- <div class="sec"><h2>Quick tests</h2><div class="row">${EXU.map(u=>`<a class="btn sm" style="background:${u.color}" href="#q-${u.id}">${esc(u.n)} mixed test</a>`).join('')}${[['yds-reading1','YDS reading'],['ydt-reading1','YDT reading'],['ydt-situation','YDT situation'],['ielts-reading','IELTS T/F/NG'],['cam-fce','B2 First Use of English'],['iex-cils','CILS B1'],['iex-yds','YDS İtalyanca']].filter(([id])=>topicById(id).length).map(([id,l])=>`<a class="btn sm alt" href="#q-${id}">${l}</a>`).join('')}</div></div>
+ <div class="sec"><h2>Quick tests</h2><div class="row">${EXU.map(u=>`<a class="btn sm" style="background:color-mix(in oklab,${u.color} 78%,#000);color:#fff" href="#q-${u.id}">${esc(u.n)} mixed test</a>`).join('')}${[['yds-reading1','YDS reading'],['ydt-reading1','YDT reading'],['ydt-situation','YDT situation'],['ielts-reading','IELTS T/F/NG'],['cam-fce','B2 First Use of English'],['iex-cils','CILS B1'],['iex-yds','YDS İtalyanca']].filter(([id])=>topicById(id).length).map(([id,l])=>`<a class="btn sm alt" href="#q-${id}">${l}</a>`).join('')}</div></div>
  ${xv.length?`<div class="sec"><h2>Exam & academic vocabulary</h2><div class="grid">${xv.map(vc).join('')}</div></div>`:''}
- ${EXU.map(u=>`<div class="sec"><h3 style="color:${u.color}">${esc(u.title)}</h3><div class="row">${u.topics.map(t=>`<a class="btn sm alt" href="#t-${t.id}">${esc(t.title)} ${s[t.id]?'· '+s[t.id]+'%':''}</a>`).join('')}</div></div>`).join('')}`}
+ ${EXU.map(u=>`<div class="sec"><h3 class="renk" style="--c:${u.color}">${esc(u.title)}</h3><div class="row">${u.topics.map(t=>`<a class="btn sm alt" href="#t-${t.id}">${esc(t.title)} ${s[t.id]?'· '+s[t.id]+'%':''}</a>`).join('')}</div></div>`).join('')}`}
 const psgFix=h=>h.replace(/(<div class="qtext"[^>]*>)([\s\S]*?)⁂/,(m,a,p)=>`<div class="psg">${p}</div>${a}`).replace(/⁂/g,' ▶ ');
 {const _qv=quizView;quizView=function(){return psgFix(_qv.apply(this,arguments))}}
 if(typeof battleQ==='function'){const _bq=battleQ;battleQ=function(){return psgFix(_bq.apply(this,arguments))}}
 {const _u3=unit;unit=function(id){let h=_u3(id);const u=LU.find(x=>x.id===id);if(u&&u.exam)h=h.replace('href="#sounds">‹ Sounds & Linguistics','href="#exams">‹ Exams').replace('>Unit '+u.n+': ','>');return h}}
 {const hideX=f=>function(){const x=XV();if(!x.length)return f.apply(this,arguments);const keep=V.slice();V.splice(0,V.length,...V.filter(L=>!x.includes(L)));try{return f.apply(this,arguments)}finally{V.splice(0,V.length,...keep)}};
  const _vh=vocabHome;const _vh2=hideX(_vh);vocabHome=function(){const x=XV();return _vh2()+(x.length?`<div class="sec"><h2>Exam & academic vocabulary</h2><p class="muted">YDS ve YDT kelime listeleri, sınav phrasal verb\'leri, bağlaçlar ve "basit kelime → akademik karşılığı" setleri.</p><div class="grid">${x.map(L=>`<a class="card unit" style="--c:#8e44ad" href="#vl-${vk(L)}"><span class="n">${lvB(L.lv)}</span><h3>${esc(L.exam)}</h3><p>${esc(L.tr)} · ${L.sets.length} sets · ${L.sets.reduce((a,s)=>a+s.w.length,0)} words</p></a>`).join('')}</div></div>`:'')};
- const _pm3=practiceMenu;const _pm4=hideX(_pm3);practiceMenu=function(){const x=XV();return _pm4()+`<div class="sec"><h2>Exam practice</h2><div class="row">${EXU.map(u=>`<a class="btn sm" style="background:${u.color}" href="#q-${u.id}">${esc(u.n)}</a>`).join('')}${x.map(L=>`<a class="btn sm alt" href="#q-vl:${vk(L)}">${esc(L.exam)}</a>`).join('')}<a class="btn sm alt" href="#exams">All exams ›</a></div></div>`}}
+ const _pm3=practiceMenu;const _pm4=hideX(_pm3);practiceMenu=function(){const x=XV();return _pm4()+`<div class="sec"><h2>Exam practice</h2><div class="row">${EXU.map(u=>`<a class="btn sm" style="background:color-mix(in oklab,${u.color} 78%,#000);color:#fff" href="#q-${u.id}">${esc(u.n)}</a>`).join('')}${x.map(L=>`<a class="btn sm alt" href="#q-vl:${vk(L)}">${esc(L.exam)}</a>`).join('')}<a class="btn sm alt" href="#exams">All exams ›</a></div></div>`}}
 {const _rt3=route;route=function(){const h=(location.hash||'').slice(1);
  if(h==='exams'){stopTimer();app.innerHTML=examsView();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t==='learn'));window.scrollTo(0,0);bind();pill();return}
- const r=_rt3.apply(this,arguments);if(h==='learn'&&!app.querySelector('a[href="#exams"]')){const row=app.querySelector('a[href="#lit"]')||app.querySelector('a[href="#sounds"]');if(row)row.insertAdjacentHTML('beforebegin','<a class="btn" style="background:#c0392b" href="#exams">🎓 Exams: YDS · YDT · Cambridge · IELTS</a>')}return r}}
+ const r=_rt3.apply(this,arguments);if(h==='learn'&&!app.querySelector('a[href="#exams"]')){const row=app.querySelector('a[href="#lit"]')||app.querySelector('a[href="#sounds"]');if(row)row.insertAdjacentHTML('beforebegin','<a class="btn" style="background:#a93226;color:#fff" href="#exams">🎓 Exams: YDS · YDT · Cambridge · IELTS</a>')}return r}}
 /* EXAMX END */
 /* DRAGX START */
 /* Drag & drop for smartboards and touch screens: drag word-bank chips into gaps, drag answer options onto the question.
@@ -1793,7 +1810,7 @@ startQuiz=function(key){
    if(!U.includes(unit)||unit.track||unit.foundation)return t.q;
    const generator={forTopic:()=>genFor(t.title),make:GEN.make};
    return SPKEXP.grammarBank(t,generator,featureLang,SPKITGRAM,key);
-  }).map(({q,tid})=>({q,tid:multiTopics.get(tid).t.id}));
+  },Math.random,l=>SPKEXP.pickVaried(l,l.length)).map(({q,tid})=>({q,tid:multiTopics.get(tid).t.id}));
   if(!pool.length)return practiceMenu();
   Q={key,title:GIT?'Argomenti selezionati':'Selected topics',pool:applyMode(pool),i:0,res:[],answered:false,endless:1};
   return quizView();
@@ -1815,7 +1832,7 @@ startQuiz=function(key){
   }else bank=SPKEXP.grammarBank(t,GEN,featureLang,SPKITGRAM);
   let used=store.get('bankSeen:'+id,[]),fresh=bank.filter(q=>!used.includes(SPKEXP.norm(q[1])));
   if(fresh.length<10){used=[];fresh=bank}
-  const batch=shuffle(fresh).slice(0,10);used.push(...batch.map(q=>SPKEXP.norm(q[1])));store.set('bankSeen:'+id,used);
+  const batch=SPKEXP.pickVaried(fresh,10);used.push(...batch.map(q=>SPKEXP.norm(q[1])));store.set('bankSeen:'+id,used);
   Q={key,title:t.title+' · 10 soru',pool:applyMode(batch.map(q=>({q,tid:id}))),i:0,res:[],answered:false,endless:1};return quizView();
  }
  return featureQuiz.apply(this,arguments);
@@ -1922,8 +1939,10 @@ const lgs=GIT?null:SPKLGS.create({app,esc,store,sayBtn,addXP,track,notify,startS
 const examBuilder=GIT?null:SPKEXAM.create({app,esc,store,notify,refresh:()=>route(),lgs,bankText:SPKEXAMBANK});
 const dramaMaker=GIT?null:SPKDRAMAMAKER.create({app,esc,store,refresh:()=>route(),plotsText:SPKDRAMAPLOTS});window.SPKMYDRAMA=dramaMaker;
 const activities=window.SPKACT?.create({app,esc,store,refresh:()=>route()});
+const sheets=GIT?null:window.SPKSHEETUI?.create({app,esc,store,notify,addXP,answerSound,doneSound:playDone,siteTopic:id=>{for(const u of U){const t=u.topics.find(x=>x.id===id);if(t)return t;}return null;},vocab:()=>V.flatMap(L=>L.sets.map(s=>({id:s.id,title:s.title,level:L.lv,words:s.w})))});
+const todo=window.SPKTODO?.create({store,esc,notify});if(todo)SPKTODO.link=todo.link;const pomo=window.SPKPOMO?.create({store,esc,notify,todo,app});
 const oldLearnGuide=learn;
-learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec learn-extra">'+(!GIT?'<a class="btn" href="#bastan-sona">Baştan Sona İngilizce</a>'+lgs.button+examBuilder.button+writing.button:'')+'<a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a><a class="btn alt" href="#literature">📚 Literature</a><a class="btn alt" href="#dictionary">📖 Dictionary</a></div>');};
+learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec learn-extra">'+(!GIT?'<a class="btn" href="#bastan-sona">Baştan Sona İngilizce</a>'+lgs.button+examBuilder.button+writing.button+(sheets?.button||''):'')+'<a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a><a class="btn alt" href="#literature">📚 Literature</a><a class="btn alt" href="#dictionary">📖 Dictionary</a></div>');};
 const oldVocabGuide=vocabHome;
 vocabHome=function(){return oldVocabGuide.apply(this,arguments).replace('</h1>','</h1>'+(!GIT?'<div class="row sec"><a class="btn" href="#phrasal">Phrasal verbs</a></div>':''));};
 const deepLibrary=SPKDEEP.create({app,esc,sayBtn});
@@ -1934,17 +1953,18 @@ const maze=window.SPKMAZE?.create({app,esc,store,startSound:playStartQ,answerSou
  units:()=>U.map(u=>({u,list:u.topics.filter(t=>!t.test).map(t=>({key:SPKMULTI.topicKey(u.id,t.id),title:t.title}))})).filter(x=>x.list.length),
  questions(ids,count){
   let list=ids.filter(id=>multiTopics.has(id));if(!list.length)list=shuffle([...multiTopics].filter(([,x])=>U.includes(x.unit)).map(([k])=>k)).slice(0,10);
-  return SPKMULTI.selectQuestions(list.map(id=>({id})),count,key=>{const {unit,t}=multiTopics.get(key),bank=unit.track||unit.foundation?t.q:SPKEXP.grammarBank(t,{forTopic:()=>genFor(t.title),make:GEN.make},featureLang,SPKITGRAM,key);return bank.filter(q=>q[0]==='mc');}).map(x=>x.q);
+  return SPKMULTI.selectQuestions(list.map(id=>({id})),count,key=>{const {unit,t}=multiTopics.get(key),bank=unit.track||unit.foundation?t.q:SPKEXP.grammarBank(t,{forTopic:()=>genFor(t.title),make:GEN.make},featureLang,SPKITGRAM,key);return bank.filter(q=>q[0]==='mc');},Math.random,l=>SPKEXP.pickVaried(l,l.length)).map(x=>x.q);
  }});
 const previousRoute=route;
-route=function(){if(window.SPKVERSE?.active())return;if(window.SPKDOGA?.has(location.hash.slice(1))&&SPKDOGA.open(location.hash.slice(1)))return; // oturum yenilenince oyun baştan yüklenmesin
- if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||lgs?.route()||examBuilder?.route()||dramaMaker?.route()||activities?.route()||writing?.route()||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
+route=function(){if(window.SPKVERSE?.active())return;const pomoOpen=pomo?.route();if(pomoOpen||todo?.route(app)){stopTimer();bStop();stopSong();return;}if(window.SPKDOGA?.has(location.hash.slice(1))&&SPKDOGA.open(location.hash.slice(1)))return; // oturum yenilenince oyun baştan yüklenmesin
+ if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||lgs?.route()||examBuilder?.route()||dramaMaker?.route()||activities?.route()||sheets?.route()||writing?.route()||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;
 quizView=function(){if(Q&&Q.i<Q.pool.length&&(soundedQuiz!==Q||soundedIndex!==Q.i)){const opening=soundedQuiz!==Q&&Q.i===0;soundedQuiz=Q;soundedIndex=Q.i;opening?playStartQ():playNewQ();}return renderQuiz.apply(this,arguments);};
 SPKMULTISOURCES.install(app);
-Object.assign(window.SPKAPP,{addXP,route,esc,notify,celebrate,playSong,playNotif,playOk,playFail,playNewQ,playDuelQ,playStartQ,playPoints,playDone,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
+Object.assign(window.SPKAPP,{addXP,route,todo,esc,notify,celebrate,playSong,playNotif,playOk,playFail,playNewQ,playDuelQ,playStartQ,playPoints,playDone,songPut,loadSounds:()=>Promise.all([loadSong(),loadNotif(),loadFail()]),store,daily,streak,scores,today,shuffle,U,PK,CLASSES,topicById,sayBtn,speak});
 window.addEventListener('hashchange',()=>{practicePromptKey=null;route()});
 loadSong();loadNotif();loadFail();loadPoints();
-route();
-if('serviceWorker' in navigator&&!window.Capacitor?.isNativePlatform?.()){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+route();seri.start();todo?.start();pomo?.begin();
+if('serviceWorker' in navigator&&!window.Capacitor?.isNativePlatform?.()){try{navigator.serviceWorker.register('sw.js').catch(()=>{});/* büyük dosyalar (oyunlar, sözlük) sayfa rahatlayınca, veri tasarrufu kapalıysa iner */
+ const c=navigator.connection;if(!(c&&(c.saveData||c.type==='cellular'||/2g|3g/.test(c.effectiveType||''))))setTimeout(()=>navigator.serviceWorker.ready.then(r=>r.active&&r.active.postMessage('buyuk')).catch(()=>{}),20000)}catch(e){}}
 }

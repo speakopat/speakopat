@@ -4,11 +4,14 @@
  'use strict';
  const ctx=()=>window.DOGA_CTX?.()||{};
  const native=()=>!!window.Capacitor?.isNativePlatform?.();
- const GAMES={'doga-run':['Koşu','doga-run/index.html','Boğa 10.5 Run oyunu'],'doga-kafa':['Kafa Topu','doga-kafa/index.html','Boğa 10.5 Kafa Topu oyunu'],'doga-fighter':['Fighter','doga-fighter/index.html','10.5 Fighter oyunu'],'doga-stars':['Stars','doga-stars/index.html','Boğa Stars 10.5 oyunu'],'doga-rpg':['Destan','doga-rpg/index.html','10.5 Destanı oyunu'],'doga-kart':['Grammars','doga-kart/index.html','King of Grammars kart oyunu'],'doga-tabu':['Word Buzz','doga-tabu/index.html','Word Buzz yasak kelime oyunu'],'doga-renk':['Clash','doga-renk/index.html','Colour Clash kart oyunu'],'doga-krallik':['Kingdoms','doga-krallik/index.html','Grammar Kingdoms harita oyunu'],'speako-guys':['Speako Guys','speako-guys/index.html','Speako Guys engelli yarış oyunu'],'speakoblox':['Speakoblox','speakoblox/index.html','Speakoblox mini oyun dünyası'],'bandirma-futbol':['⚽ Futbol','bandirma-futbol/index.html','Bandırma Futbol oyunu'],'boya-baskini':['🎨 Boya Baskını','boya-baskini/index.html','Boya Baskını paintball oyunu'],'uc-koridor':['🏰 Üç Koridor','uc-koridor/index.html','Üç Koridor takım oyunu'],'doga-lore':['📖 BCU','doga-lore/index.html','Bandırma Cinematic Universe karakter hikâyeleri']};
+ const GAMES={'doga-run':['Koşu','doga-run/index.html','Boğa 10.5 Run oyunu'],'doga-kafa':['Kafa Topu','doga-kafa/index.html','Boğa 10.5 Kafa Topu oyunu'],'doga-fighter':['Fighter','doga-fighter/index.html','10.5 Fighter oyunu'],'doga-stars':['Stars','doga-stars/index.html','Boğa Stars 10.5 oyunu'],'doga-rpg':['Destan','doga-rpg/index.html','10.5 Destanı oyunu'],'doga-kart':['Grammars','doga-kart/index.html','King of Grammars kart oyunu'],'doga-tabu':['Word Buzz','doga-tabu/index.html','Word Buzz yasak kelime oyunu'],'doga-renk':['Clash','doga-renk/index.html','Colour Clash kart oyunu'],'doga-krallik':['Kingdoms','doga-krallik/index.html','Grammar Kingdoms harita oyunu'],'speako-guys':['Speako Guys','speako-guys/index.html','Speako Guys engelli yarış oyunu'],'speakoblox':['Speakoblox','speakoblox/index.html','Speakoblox mini oyun dünyası'],'bandirma-futbol':['⚽ Futbol','bandirma-futbol/index.html','Bandırma Futbol oyunu'],'bandirma-basketbol':['🏀 Basketbol','bandirma-basketbol/index.html','Bandırma Basketbol oyunu'],'bandirma-voleybol':['🏐 Voleybol','bandirma-voleybol/index.html','Bandırma Voleybol oyunu'],'bandirma-tenis':['🎾 Tenis','bandirma-tenis/index.html','Bandırma Tenis oyunu'],'bandirma-masa-tenisi':['🏓 Masa Tenisi','bandirma-masa-tenisi/index.html','Bandırma Masa Tenisi oyunu'],'boya-baskini':['🎨 Boya Baskını','boya-baskini/index.html','Boya Baskını paintball oyunu'],'uc-koridor':['🏰 Üç Koridor','uc-koridor/index.html','Üç Koridor takım oyunu'],'doga-lore':['📖 BCU','doga-lore/index.html','Bandırma Cinematic Universe karakter hikâyeleri']};
  // Sinematik açılış: her ziyarette bir kez, istenirse 🎬 düğmesiyle yeniden
  const introVar=()=>{try{return !!window.sessionStorage&&!sessionStorage.getItem('doga_intro');}catch{return false;}};
- const view=(id='doga-run')=>'<div class="dogawrap"><div class="dogabar"><h1><img class="boga-brand-mark" src="bandirma-boga.png" alt="Bandırma Boğa Koleji" width="129" height="37"> Boğa 10.5</h1><nav class="dogaseg" aria-label="Oyun seç">'+Object.keys(GAMES).map(k=>'<a href="#'+k+'"'+(k===id?' aria-current="page"':'')+'>'+GAMES[k][0]+'</a>').join('')+'</nav><div class="dogabtns">'+(native()?'':'<a class="btn alt" id="dogaApk" href="doga-run/Boga-10.5-Run.apk" download="Boga-10.5-Run.apk" title="Android uygulamasını indir">APK indir</a>')+'<button type="button" class="btn alt" id="dogaIntroBtn" aria-label="Açılışı izle" title="Açılışı izle">🎬</button><button type="button" class="btn alt" id="dogaFull">Tam ekran</button></div></div>'
-  +'<iframe id="dogaFrame" data-game="'+id+'" '+(introVar()?'data-src':'src')+'="'+GAMES[id][1]+'" title="'+GAMES[id][2]+'" allow="fullscreen; autoplay; vibrate" allowfullscreen></iframe><button type="button" id="dogaExit" aria-label="Tam ekrandan çık">✕</button></div>';
+ // #oyun ya da QR ile gelen #oyun/123456
+ const coz=h=>{const m=/^([\w-]+)(?:\/(\d{6}))?$/.exec(h||'');return m&&Object.hasOwn(GAMES,m[1])?{id:m[1],oda:m[2]||''}:null;};
+ const cerceve=(id,oda)=>GAMES[id][1]+(oda?'#oda='+oda:'');
+ const view=(h='doga-run')=>{const {id,oda}=coz(h)||{id:'doga-run',oda:''};return '<div class="dogawrap"><div class="dogabar"><h1><img class="boga-brand-mark" src="bandirma-boga.png" alt="Bandırma Boğa Koleji" width="129" height="37"> Boğa 10.5</h1><nav class="dogaseg" aria-label="Oyun seç">'+Object.keys(GAMES).map(k=>'<a href="#'+k+'"'+(k===id?' aria-current="page"':'')+'>'+GAMES[k][0]+'</a>').join('')+'</nav><div class="dogabtns">'+(native()?'':'<a class="btn alt" id="dogaApk" href="doga-run/Boga-10.5-Run.apk" download="Boga-10.5-Run.apk" title="Android uygulamasını indir">APK indir</a>')+'<button type="button" class="btn alt" id="dogaIntroBtn" aria-label="Açılışı izle" title="Açılışı izle">🎬</button><button type="button" class="btn alt" id="dogaFull">Tam ekran</button></div></div>'
+  +'<iframe id="dogaFrame" data-game="'+id+(oda?'/'+oda:'')+'" '+(introVar()&&!oda?'data-src':'src')+'="'+cerceve(id,oda)+'" title="'+GAMES[id][2]+'" allow="fullscreen; autoplay; vibrate" allowfullscreen></iframe><button type="button" id="dogaExit" aria-label="Tam ekrandan çık">✕</button></div>';};
  function intro(son){
   document.getElementById('dogaIntro')?.remove();try{sessionStorage.setItem('doga_intro','1');}catch{}
   const i=document.createElement('iframe');i.id='dogaIntro';i.title='Speakopat Studios: Bandırma Cinematic Universe (BCU)';i.allow='autoplay';i.src='doga-intro/index.html';
@@ -18,6 +21,7 @@
  }
  function mount(){
   const f=document.getElementById('dogaFrame'),b=document.getElementById('dogaFull');if(!f)return;
+  const sec=document.querySelector?.('.dogaseg [aria-current]');if(sec)sec.parentNode.scrollLeft=Math.max(0,sec.offsetLeft-sec.parentNode.offsetLeft-60); // telefonda seçili oyun görünsün
   const ac=()=>{if(f.dataset.src){f.src=f.dataset.src;f.removeAttribute('data-src');}};
   if(f.dataset.src)intro(ac);document.getElementById('dogaIntroBtn').onclick=()=>intro(()=>f.contentWindow?.focus());
   f.addEventListener('load',()=>f.contentWindow?.focus());
@@ -81,7 +85,10 @@
  }
  window.DOGA_NET={
   state:()=>{const c=ctx();return c.me&&c.fb?'ok':c.authReady?'login':'wait';},
-  name:()=>ctx().name||'',login:()=>{location.hash='account';},transport,board,signal
+  name:()=>ctx().name||'',login:()=>{try{const h=location.hash.slice(1);if(coz(h)?.oda)sessionStorage.setItem('spk_oda',h);}catch{}location.hash='account';don();},transport,board,signal
  };
- window.SPKDOGA={has:h=>Object.hasOwn(GAMES,h),view,mount,open:id=>document.getElementById('dogaFrame')?.dataset.game===(id||'doga-run')};
+ // QR ile gelip giriş yapan oyuncu odasına geri döner
+ let bek=0;function don(){if(bek)clearInterval(bek);let h='';try{h=sessionStorage.getItem('spk_oda')||'';}catch{}if(!coz(h)?.oda)return;let n=0;bek=setInterval(()=>{if(++n>900)return clearInterval(bek);if(window.DOGA_NET.state()!=='ok')return;clearInterval(bek);try{sessionStorage.removeItem('spk_oda');}catch{}if(!coz(location.hash.slice(1)))location.hash=h;},1000);}
+ don();
+ window.SPKDOGA={has:h=>!!coz(h),view,mount,open:id=>document.getElementById('dogaFrame')?.dataset.game===(id||'doga-run')};
 })();

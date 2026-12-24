@@ -8,24 +8,27 @@ function records(exam){
  ...data.s.map((r,i)=>({r,id:'s-'+i,group:'s'+r[0],label:skillNames[r[0]]||r[0],kind:'skills'})),
  ...data.special.filter(r=>r[0]===exam).map((r,i)=>({r,id:'x-'+i,group:'x'+exam,label:exam.toUpperCase()+' focus',kind:'exam'}))];
  return all.map((x,i)=>{
-  const r=x.r,peers=all.filter(y=>y!==x),rot=(a,n)=>{n%=a.length;return a.slice(n).concat(a.slice(0,n));};
+  const r=x.r,gram=x.kind==='grammar',same=y=>(y.kind==='grammar')===gram,rot=(a,n)=>{n%=a.length;return a.slice(n).concat(a.slice(0,n));};
+  // Yakın konular önce gelir: çeldiriciler ilgisiz değil, gerçekten karıştırılan yapılardan seçilir.
+  const near=all.filter(y=>y!==x&&same(y)&&y.group===x.group),far=all.filter(y=>y!==x&&same(y)&&y.group!==x.group);
   function choice(prompt,answer,alternatives,why,n){
    const opts=rot([answer,...new Set(alternatives.filter(v=>v&&v!==answer))].slice(0,4),n%4);
    return ['mc',prompt,opts,opts.indexOf(answer),why];
   }
-  const peersAt=n=>rot(peers,n).map(y=>y.r);
-  const q=[
-   choice(r[9],r[10],r.slice(11,14),r[2],i),
-   choice('Which correction fixes this sentence? '+r[7],r[8],peersAt(i).map(y=>y[8]),r[3],i+1),
-   choice('Which structure matches this lesson? '+r[1],r[4],peersAt(i+1).map(y=>y[4]),r[2],i+2),
-   choice('Which English example matches this Turkish meaning? '+r[6],r[5],peersAt(i+2).map(y=>y[5]),r[6],i+3),
-   choice('Which explanation applies to '+r[1]+'?',r[2],peersAt(i+3).map(y=>y[2]),r[2],i),
-   choice('Which reminder helps distinguish the forms in '+r[1]+'?',r[3],peersAt(i+4).map(y=>y[3]),r[3],i+1),
-   choice('Choose the example for the structure '+r[4]+'.',r[5],peersAt(i+5).map(y=>y[5]),r[2],i+2),
-   choice('Which Turkish meaning matches: '+r[5],r[6],peersAt(i+6).map(y=>y[6]),r[6],i+3),
-   choice('Choose the corrected form of: '+r[7],r[8], [r[7],...peersAt(i+7).map(y=>y[7])],r[3],i),
-   choice('Which rule explains the answer “'+r[10]+'” in the exercise?',r[2],peersAt(i+8).map(y=>y[2]),r[2],i+1)
-  ];
+  const pick=(k,n)=>[...rot(near.length?near:far,n).slice(0,2),...rot(far,n)].map(y=>y.r[k]),away=(k,n)=>rot(far,n).map(y=>y.r[k]);
+  // Metne dayanan sorularda metin de sorunun içinde görünür.
+  const main=gram||!/^(Which|What|How|Why|Who|Where)\b[^?]*\?$/.test(r[9])?r[9]:'“'+r[5]+'” '+r[9];
+  const q=[choice(main,r[10],r.slice(11,14),r[2],i)],tam=!r[5].includes('___')&&r[0]!=='cohesion'; // boşluklu ya da fazladan cümleli metin çeviri sorusu olmaz
+  if(tam)q.push(choice('Which English sentence matches this Turkish meaning? '+r[6],r[5],pick(5,i+2),r[5]+' = '+r[6],i+3),
+   choice('Which Turkish meaning matches: '+r[5],r[6],pick(6,i+6),r[5]+' = '+r[6],i+2));
+  if(gram)q.push(
+   choice('Which sentence is correct?',r[8],[r[7],...pick(7,i)],'✗ '+r[7]+' → ✓ '+r[8]+' · '+r[3],i+1),
+   choice('Which sentence has a mistake?',r[7],pick(5,i+1),'✗ '+r[7]+' → ✓ '+r[8]+' · '+r[3],i+2),
+   choice('Which structure is used in this sentence? '+r[5],r[4],away(4,i+1),r[2],i),
+   choice('Choose the example for the structure '+r[4]+'.',r[5],away(5,i+5),r[2],i+3));
+  else if(/[çğıöşüİ]/.test(r[8])&&!/\.$/.test(r[8]))q.push(choice(r[1]+': hangisi doğru yaklaşım?',r[8],[r[7],...away(7,i)].filter(v=>/[çğıöşüİ]/.test(v)),r[3],i+1));
+  const ek=x.kind==='exam'?'x-'+data.special.indexOf(r):x.id;
+  for(const [n,e] of ((data.extra||{})[ek]||[]).entries())q.push(choice(e[0],e[1],e.slice(2,5),e[5],i+n*3+1));
   return {...x,title:r[1],rule:r[2],contrast:r[3],form:r[4],example:r[5],translation:r[6],wrong:r[7],fix:r[8],q};
  });
 }

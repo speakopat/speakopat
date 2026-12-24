@@ -23,7 +23,7 @@ const journeyLive=createJourneyLive({context:()=>({fb,me}),esc,store});
 const teacherPanel=createTeacherPanel({esc,store});
 const teacherResources=createTeacherResources({context:()=>({fb,me,isAdmin}),esc});
 const safety=createChatSafety({context:()=>({fb,me}),store,esc});
-const accountDelete=createAccountDelete({context:()=>({fb,me,isAdmin,schoolProfile,classes:CLS.map(c=>c.id)}),esc,clearDevice:()=>{for(const k of Object.keys(localStorage))if(/^(spk[._-]|d105_|doga_|kafa_)/.test(k))localStorage.removeItem(k)}});
+const accountDelete=createAccountDelete({context:()=>({fb,me,isAdmin,schoolProfile,classes:CLS.map(c=>c.id)}),esc,forgetTodo:id=>A.todo?.forget(id),clearDevice:()=>{for(const k of Object.keys(localStorage))if(/^(spk[._-]|d105_|doga_|kafa_)/.test(k))localStorage.removeItem(k);A.todo?.forget()}});
 const S = { tclass: store.get('tclass', '9A'), chatCls: null, dmWith: null, game: null, pin: null };
 
 function weekId(d = new Date()) {
@@ -70,12 +70,22 @@ async function boot() {
       if (profile) unsub.push(fb.onSnapshot(fb.doc(fb.db, 'users', u.uid), s => { profile = s.data() || profile }));
     }
     window.SPKCLASSOPATCLOUD = isAdmin ? schoolClassApi() : null;
-    badge(); loadExtra(); loadSounds(); loadWatch();
+    todoAccount(); badge(); loadExtra(); loadSounds(); loadWatch();
     // Writing, yazma dersleri ve Speaking çarkı hesaba bağlı değil: geç gelen giriş bilgisi dönen çarkı ya da açık örneği silmesin
-    if (!/^#(write$|writing-|speak$|speak-|lgs|exam|drama-maker|activities)/.test(location.hash)) A.route();
+    if (!/^#(write$|writing-|speak$|speak-|lgs|exam|drama-maker|activities|todo|pomodoro)/.test(location.hash)) A.route();
   });
 }
 
+/* To-do list: kişinin yalnızca kendi okuyup yazabildiği belge (todoLists/{uid}) */
+function todoAccount() {
+  if (!A.todo) return; const u = me; if (!u) return A.todo.account(null);
+  const ref = fb.doc(fb.db, 'todoLists', u.uid), mail = String(u.email || ''), data = s => s.exists() ? s.data().data : null;
+  A.todo.account({ uid: u.uid, mail, name: profile?.name || u.displayName || mail.split('@')[0] }, {
+    read: async () => data(await fb.getDocFromServer(ref)),
+    listen: (ok, no) => fb.onSnapshot(ref, s => ok(data(s), s.metadata.fromCache), no),
+    save: fn => fb.runTransaction(fb.db, async t => { const next = fn(data(await t.get(ref))); if (next != null) t.set(ref, { data: next, updatedAt: fb.serverTimestamp() }); return next; })
+  });
+}
 /* class sounds: the teacher uploads them once (content/sound_*), every signed-in student's device gets them as its default */
 let soundsLoaded = false; const classSnd = {};
 async function loadSounds() {
@@ -108,6 +118,7 @@ async function loadWatch() {
 }
 let extraLoaded = false;
 async function loadExtra() {
+  if (window.SPKLANG !== 'it' && window.SPKBANK) return; // İngilizce sorular artık speaking-bank içinde, seviyeleri gözden geçirildi
   if (extraLoaded || !me || !(isAdmin || profile?.approved)) return;
   try { const s = await fb.getDoc(fb.doc(fb.db, 'content', 'speaking500')); if (!s.exists()) return; extraLoaded = true;
     const have = new Set(SPK.speaking.map(x => x.q)); (s.data().items || []).forEach(x => { if (x && x.q && !have.has(x.q)) SPK.speaking.push({ u: String(x.u), t: String(x.t), q: String(x.q), lv: /^[ABC][12]$/.test(x.lv) ? x.lv : '', src: '500' }) });
