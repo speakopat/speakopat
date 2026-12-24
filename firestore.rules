@@ -61,6 +61,13 @@ service cloud.firestore {
       allow update: if isTeacher();
       allow delete: if isTeacher() || (own(uid) && !isFamily());
     }
+    // Kişinin engelledikleri ve kullanım koşulları onayı: kendisinden başka kimse göremez.
+    match /accountPrefs/{uid} {
+      allow get, delete: if own(uid);
+      allow create, update: if own(uid) && request.resource.data.keys().hasOnly(['blocked','terms'])
+        && request.resource.data.blocked is list && request.resource.data.blocked.size() <= 200
+        && request.resource.data.terms is string && request.resource.data.terms.size() <= 10;
+    }
     // Konu ve yanlış kaydı: onaylı öğrenci yalnızca kendi kaydını yazar, öğretmen okur.
     match /progress/{uid} {
       allow read: if isTeacher() || (signedIn() && request.auth.uid == uid);

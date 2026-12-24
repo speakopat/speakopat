@@ -3,7 +3,7 @@
 window.SPKAPP={};const LVS=['Pre-A1','A1','A2','B1','B2','C1','C2'],lvB=l=>l?`<span class="lv lv-${esc(l.replace(/[^A-Za-z0-9]/g,''))}" title="CEFR level">${esc(l)}</span>`:'',lvRange=a=>{const s=[...new Set(a.filter(Boolean))].sort((x,y)=>LVS.indexOf(x)-LVS.indexOf(y));return s.length?(s.length>1?s[0]+'–'+s[s.length-1]:s[0]):''};
 const V=SPK.vocab||[],WT=SPK.watch||[],LU=SPK.ling||[],PH=SPK.phon||{sounds:[],words:[]};
 const U=SPK.units,S=SPK.speaking,W=SPK.writing,PK=SPK.packs||[],CLASSES=['9/A','10/A','11/A','11/B'],app=document.getElementById('app');
-SPKPREA1.apply(S,window.SPKLANG||'en');
+if(window.SPKLANG==='it')SPKPREA1.apply(S,'it');else SPKBANK.apply(S);
 if(window.SPKLANG!=='it')U.push(SPKFOUNDATION.unit(),SPKADVANCED.unit('ydt',SPKADVQUESTIONS),SPKADVANCED.unit('yds',SPKADVQUESTIONS));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('spk.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('spk.'+k,JSON.stringify(v))}catch(e){}}};
@@ -236,20 +236,22 @@ function spinTo(n,cb){
  const done=()=>{if(el.isConnected!==false)cb(k)};const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;setTimeout(done,reduce?50:4300);
 }
 let SP={u:'all',lv:'all'};
+const elim=SPKELIM.create({store,esc,it:window.SPKLANG==='it'});
 const spMatch=(v,x)=>SPKMULTISOURCES.unpack(v).some(s=>s==='all'||s===x.u||s==='s:'+x.u+'~'+x.t);
-const spPool=()=>S.filter(x=>spMatch(SP.u,x)&&(SP.lv==='all'||x.lv===SP.lv));
+const spRaw=()=>S.filter(x=>spMatch(SP.u,x)&&(SP.lv==='all'||x.lv===SP.lv)),spPool=()=>elim.free(spRaw(),x=>x.q);
+const spTip={'Pre-A1':'one word or a short sentence is enough.'},spHint=lv=>window.SPKLANG!=='it'&&SPKBANK.HINT[lv]?SPKBANK.HINT[lv][0]+' ('+SPKBANK.HINT[lv][1]+')':'';
 const spGroups=(v,lv)=>spCatalog.list('all',lv).filter(g=>spMatch(v,{u:g.u,t:g.t}));
 const spCount=(v,lv)=>spGroups(v,lv).reduce((n,g)=>n+spCatalog.countGroup(g,lv),0);
 function speakView(uid){
  if(uid&&uid!=='all')SP.u=uid;
- let pool=spPool();if(!pool.length){SP.lv='all';pool=spPool()}
+ let raw=spRaw();if(!raw.length){SP.lv='all';raw=spRaw()}const pool=elim.free(raw,x=>x.q);
  const segs=SP.u==='all'?SU().filter(u=>pool.some(x=>x.u===u.id)).map(u=>({l:(u.id==='gen'?'★ ':'U'+u.n+' ')+u.title,f:x=>x.u===u.id})):[...new Set(pool.map(x=>x.t))].map(t=>({l:t,f:x=>x.t===t}));
  SP.segs=segs;
  return `<h1>Speaking wheel</h1><p class="muted">Çarkı çevir, gelen soruyu sayaç bitene kadar cevapla. Sınıfta projeksiyonda kullanmak için "Big screen" moduna geç.</p>
  <div class="row" style="margin-bottom:16px"><label for="spu"><b>Unit</b></label><select id="spu"><option value="all">All units (${spCatalog.count('all',SP.lv)})</option>${SU().filter(u=>S.some(x=>x.u===u.id)).map(u=>`<option value="${u.id}" ${SP.u===u.id?'selected':''}>${esc(suName(u))} (${spCatalog.count(u.id,SP.lv)})</option>`).join('')}<optgroup label="Speaking topics">${[...new Map(S.map(x=>[x.u+"~"+x.t,x])).entries()].map(([k,x])=>`<option value="s:${esc(k)}">${esc(x.t)} · ${esc(x.u)}</option>`).join('')}</optgroup></select>
  <label for="splv"><b>Level</b></label><select id="splv"><option value="all">All levels</option>${LVS.map(l=>{const n=spCount(SP.u,l);return n?`<option value="${l}" ${SP.lv===l?'selected':''}>${l} (${n})</option>`:''}).join('')}</select>
  <label for="spt"><b>Timer</b></label><select id="spt">${[30,60,90,120].map(s=>`<option ${s===store.get('timer',60)?'selected':''} value="${s}">${s} sec</option>`).join('')}</select><button class="btn sm alt" id="bigb">Big screen</button></div>
- <div class="spin">${wheelSvg(segs.map(s=>s.l))}<div class="prompt" id="pcard"><span class="chip">Ready</span><div class="big">Spin the wheel to get a speaking question.</div><p class="muted">${SP.lv==='Pre-A1'?'Tip: one word or a short sentence is enough.':'Tip: answer in at least three sentences and give a reason (because, so, although).'}</p></div></div>`;
+ ${pool.length?`<div class="spin">${wheelSvg(segs.map(s=>s.l))}<div class="prompt" id="pcard"><span class="chip">Ready</span><div class="big">Spin the wheel to get a speaking question.</div><p class="muted">Tip: ${esc(spHint(SP.lv)||(SP.lv==='Pre-A1'?spTip['Pre-A1']:'answer in full sentences and give a reason (because, so, although).'))}</p></div></div>`:elim.finished(raw,x=>x.q)}${pool.length?elim.status(raw,x=>x.q):''}`;
 }
 function showSpeak(k){
  const seg=SP.segs[k];const pool=spPool().filter(seg.f);
@@ -261,15 +263,15 @@ function showSpeak(k){
  SP.last=k;
 }
 function runTimer(secs){stopTimer();let s=secs;const el=document.getElementById('tm');timerId=setInterval(()=>{s--;if(el)el.textContent=s;if(s<=0){stopTimer();if(el)el.textContent="Time's up!";try{const a=new AudioContext(),o=a.createOscillator();o.frequency.value=660;o.connect(a.destination);o.start();o.stop(a.currentTime+.35)}catch(e){}}},1000)}
-let WR={lv:'all'};
+let WR={lv:'all'};const wKey=w=>w.b||w.p;
 function writeView(){
- const pool=WR.lv==='all'?W:W.filter(w=>w.lv===WR.lv);WR.pool=pool;
+ const raw=WR.lv==='all'?W:W.filter(w=>w.lv===WR.lv),pool=elim.free(raw,wKey);WR.pool=pool;
  const draft=store.get('draft',{p:null,t:''});
  if(draft.w&&W[draft.p]?.p!==draft.w.p){let i=W.findIndex(x=>x.p===draft.w.p);if(i<0)i=W.push(draft.w)-1;draft.p=i;store.set('draft',draft);} // konu listesi her açılışta yeniden karışıyor
  return `<h1>Writing wheel</h1><p class="muted">Seviyeni seç, çarkı çevir, gelen konuyu yaz. Taslağın bu cihazda otomatik kaydedilir.</p>
  <div class="row" style="margin-bottom:16px"><label for="wlv"><b>Level</b></label><select id="wlv">${['all',...LVS.filter(l=>W.some(w=>w.lv===l))].map(l=>`<option value="${l}" ${WR.lv===l?'selected':''}>${l==='all'?'All levels':l} (${l==='all'?W.length:W.filter(w=>w.lv===l).length})</option>`).join('')}</select></div>
- <div class="spin">${wheelSvg(pool.map(w=>w.lv+' '+w.ty))}<div class="prompt" id="wcard">${draft.p!=null&&W[draft.p]?wCard(W[draft.p]):'<span class="chip">Ready</span><div class="big">Spin the wheel to get a writing task.</div>'}</div></div>
- <div class="sec"><h2>Your writing</h2><textarea id="wta" placeholder="Start writing here…">${esc(draft.t)}</textarea><div class="row"><span id="wc" class="muted">0 words</span><button class="btn sm" id="wcopy">Copy text</button><button class="btn sm alt" id="wclear">Clear</button><button class="btn sm" id="wdone">I finished (+30 XP)</button><span id="wmsg" class="muted"></span></div>
+ ${pool.length?elim.status(raw,wKey):elim.finished(raw,wKey)}<div class="spin">${pool.length?wheelSvg(pool.map(w=>w.lv+' '+w.ty)):''}<div class="prompt" id="wcard">${draft.p!=null&&W[draft.p]?wCard(W[draft.p]):'<span class="chip">Ready</span><div class="big">Spin the wheel to get a writing task.</div>'}</div></div>
+ <div class="sec"><h2>Your writing</h2><textarea id="wta" placeholder="Start writing here…">${esc(draft.t)}</textarea><div class="row"><span id="wc" class="muted">0 words</span><button class="btn sm" id="wcopy">Copy text</button><button class="btn sm alt" id="wclear">Clear</button><button class="btn sm" id="wdone">I finished (+30 XP)</button><span id="wmsg" class="muted"></span></div>${elim.box(draft.p!=null&&W[draft.p]?wKey(W[draft.p]):'',null)}
  <h3 style="margin-top:20px">Checklist</h3><ul class="check">${['Paragraflara böldüm (giriş, gelişme, sonuç).','Konunun dilbilgisi yapısını en az 3 kez kullandım.','Bağlaçlar kullandım (first, however, because, so...).','Kelime sayısına uydum.','Büyük harf, nokta ve yazımı kontrol ettim.'].map((c,k)=>`<li><label><input type="checkbox" data-ck="${k}"> ${c}</label></li>`).join('')}</ul></div>`;
 }
 function wCard(w){const u=U.find(x=>x.id===w.u);return `<span class="chip" style="background:${u.color};color:#fff">${w.lv} · ${esc(w.ty)} · ${w.w.replace(/ words$/,'')} words</span><div class="big">${esc(w.p)}</div><p><b>Grammar focus:</b> Unit ${u.n} ${esc(u.title)}<br><span class="muted">${esc(w.h)}</span></p><a href="#u-${u.id}">Review Unit ${u.n} ›</a>`}
@@ -457,9 +459,9 @@ app.addEventListener('click',e=>{
  if(b.dataset.say){speak(b.dataset.say);return}
  if(b.matches('.quiz .opt[data-k]')&&Q&&!Q.answered){const it=Q.pool[Q.i].q;const k=+b.dataset.k;const ok=k===it[3];b.closest('.quiz').querySelectorAll('.opt[data-k]').forEach((o,j)=>{o.disabled=true;if(j===it[3])o.classList.add('ok');else if(j===k)o.classList.add('no')});answer(ok,it[4],it[2][it[3]]);return}
 
- if(b.id==='spdone'){b.disabled=true;b.textContent='Nice! +10 XP';notify('Speaking task completed (+10 XP)');addXP(10);return}
+ if(b.id==='spdone'){b.disabled=true;b.textContent='Nice! +10 XP';notify('Speaking task completed (+10 XP)');addXP(10);elim.answered();return}
  if(b.id==='wdone'){const t=document.getElementById('wta').value,n=(t.match(/\S+/g)||[]).length,dr=store.get('draft',{p:null});const w=W[dr.p];const min=w?parseInt(w.w):40;const m=document.getElementById('wmsg');
-  if(n<min){m.textContent=`En az ${min} kelime yaz (şu an ${n}).`;return}if(!onceToday('write',dr.p)){m.textContent='Bu görev için bugün XP aldın.';return}m.textContent='Well done! +30 XP';notify('Writing task completed (+30 XP)');addXP(30);return}
+  if(n<min){m.textContent=`En az ${min} kelime yaz (şu an ${n}).`;return}if(w){elim.box(wKey(w),()=>{store.set('draft',{p:null,t:document.getElementById('wta')?.value||''});route()});elim.answered()}if(!onceToday('write',dr.p)){m.textContent='Bu görev için bugün XP aldın.';return}m.textContent='Well done! +30 XP';notify('Writing task completed (+30 XP)');addXP(30);return}
  if(b.id==='songtest'){playSong();return}
  if(b.id==='wspk'){if(onceToday('wspk',b.dataset.w)){addXP(10);notify('Speaking done (+10 XP)')}b.disabled=true;return}
  if(b.id==='qcog'){const p=document.getElementById('qset');if(p)p.hidden=!p.hidden;return}
@@ -798,11 +800,11 @@ const _sv=speakView;speakView=function(uid){let h=_sv(uid);
 /* ---------- Chaos mode ---------- */
 let CH={lv:'all',cur:null,n:0};
 function chaosPool(){const L=CH.lv;const out=[];
- FN.funny.forEach(([lv,q])=>lvOK(lv,L)&&out.push({q,src:'Fun',lv}));
+ FN.funny.forEach(([lv,q,b])=>lvOK(lv,L)&&out.push({q,b,src:'Fun',lv}));
  S.forEach(x=>lvOK(x.lv,L)&&out.push({q:x.q,src:'Speaking',lv:x.lv}));
  FN.trivia.forEach(t=>lvOK(t[1],L)&&out.push({q:t[5],src:'Trivia talk',lv:t[1]}));
  ID.forEach(x=>lvOK(x[1],L)&&out.push({q:`Tell a short story that ends with: “${x[3].split(' / ')[0]}”`,src:'Idiom',lv:x[1]}));
- return out}
+ const left=elim.free(out,x=>x.b||x.q);return left.length?left:out}
 function chaosNew(){const p=chaosPool();CH.cur={...pick(p),tw:pick(FN.twists),secs:pick([20,30,45,60])};CH.n++;playPracticePrompt('chaos')}
 function chaosView(){if(!CH.cur)chaosNew();const c=CH.cur;
  return `${modeBar('chaos')}<h1>🌀 Chaos mode</h1><p class="muted">Her şey rastgele: soru, kural ve süre! Eğlenceli sorular, seviye soruları, trivia ve deyimler karışık gelir. Sınıfta projeksiyonda oynayın: herkes sırayla cevaplar.</p>
@@ -810,17 +812,17 @@ function chaosView(){if(!CH.cur)chaosNew();const c=CH.cur;
  <div class="prompt chaos"><span class="chip" style="background:#7b2d8e;color:#fff">Round ${CH.n} · ${esc(c.src)}</span> ${lvB(c.lv)}
  <div class="big">${esc(c.q)}</div><p class="twist">⚡ <b>Twist:</b> ${esc(c.tw)}</p>
  ${timerRow(c.secs,sayBtn(c.q))}
- <div class="row" style="margin-top:10px"><button class="btn" data-fx="chnext">⚡ Next chaos</button><button class="btn sm alt" data-fx="chtw">New twist</button><button class="btn sm" data-fx="done" data-k="chaos">I answered (+5 XP)</button></div></div>`}
+ <div class="row" style="margin-top:10px"><button class="btn" data-fx="chnext">⚡ Next chaos</button><button class="btn sm alt" data-fx="chtw">New twist</button><button class="btn sm" data-fx="done" data-k="chaos">I answered (+5 XP)</button></div>${elim.box(c.b||c.q,()=>document.querySelector('[data-fx=chnext]')?.click())}</div>`}
 
 /* ---------- Fun mode ---------- */
 let FQ={lv:'all',cat:'all',i:null};
-const funPool=()=>FN.funny.map((x,i)=>({i,lv:x[0],q:x[1],c:funCat(x[1])})).filter(x=>lvOK(x.lv,FQ.lv)&&SPKMULTISOURCES.includes(FQ.cat,x.c));
-function funView(){const p=funPool();if(FQ.i==null||!p.some(x=>x.i===FQ.i)){FQ.i=p.length?pick(p).i:null;if(FQ.i!=null)playPracticePrompt('fun');}const x=FQ.i!=null?FN.funny[FQ.i]:null;
+const funPool=()=>FN.funny.map((x,i)=>({i,lv:x[0],q:x[1],c:funCat(x[1])})).filter(x=>lvOK(x.lv,FQ.lv)&&SPKMULTISOURCES.includes(FQ.cat,x.c)),fKey=x=>FN.funny[x.i][2]||x.q,funFree=()=>elim.free(funPool(),fKey);
+function funView(){const raw=funPool(),p=elim.free(raw,fKey);if(FQ.i==null||!p.some(x=>x.i===FQ.i)){FQ.i=p.length?pick(p).i:null;if(FQ.i!=null)playPracticePrompt('fun');}const x=FQ.i!=null?FN.funny[FQ.i]:null;
  return `${modeBar('funq')}<h1>😂 Fun mode</h1><p class="muted">Komik ve hayal gücü isteyen sorular: "Would you rather…", "What if…", rol yapma görevleri. En az 3 cümle ve bir sebep (because) ile cevapla.</p>
  <div class="row" style="margin-bottom:12px">${lvSel('fqlv',FQ.lv,'Max level')}<label for="fqcat"><b>Type</b></label><select id="fqcat">${Object.entries(FCAT).map(([k,l])=>`<option value="${k}" ${FQ.cat===k?'selected':''}>${l}</option>`).join('')}</select><span class="muted">${p.length} questions</span></div>
  ${x?`<div class="prompt funcard"><span class="chip">${esc(FCAT[funCat(x[1])])}</span> ${lvB(x[0])}<div class="big">${esc(x[1])}</div>${timerRow(60,sayBtn(x[1]))}
  ${SPKSPEECH.widget(x[1])}
- <div class="row" style="margin-top:10px"><button class="btn" data-fx="funnext">Next question 🎲</button><button class="btn sm" data-fx="done" data-k="fun">I answered (+5 XP)</button></div></div>`:'<p>No questions for this choice.</p>'}
+ <div class="row" style="margin-top:10px"><button class="btn" data-fx="funnext">Next question 🎲</button><button class="btn sm" data-fx="done" data-k="fun">I answered (+5 XP)</button></div>${elim.box(x[2]||x[1],()=>document.querySelector('[data-fx=funnext]')?.click())}</div>${elim.status(raw,fKey)}`:raw.length?elim.finished(raw,fKey):'<p>No questions for this choice.</p>'}
  <div class="sec"><a class="btn alt" href="#trivia">🧠 Trivia talk</a> <a class="btn alt" href="#chaos">🌀 Chaos mode</a></div>`}
 
 /* ---------- Trivia talk ---------- */
@@ -832,14 +834,14 @@ function triviaView(){
  if(!group)return modeBar('trivia')+'<h1>🧠 Trivia</h1><p class="muted">Choose Common Trivia or a separate topic.</p><div class="grid">'+
   triviaBank.groups.map(g=>'<a class="card unit" href="#trivia-'+g.id+'"><h2>'+esc(g.title)+'</h2><p>'+g.indexes.length+' questions</p></a>').join('')+'</div>';
  if(TV.cat!==group.id){TV.cat=group.id;TV.i=null;TV.ans=null;TV.opts=null;}
- const p=tvPool();if(TV.i==null||!p.some(x=>x.i===TV.i)){TV.i=p.length?pick(p).i:null;TV.ans=null;TV.opts=null;if(TV.i!=null)playPracticePrompt('trivia:'+group.id);}
+ const raw=tvPool(),tKey=x=>x.t[2],p=elim.free(raw,tKey);if(TV.i==null||!(p.some(x=>x.i===TV.i)||TV.ans!=null&&raw.some(x=>x.i===TV.i))){TV.i=p.length?pick(p).i:null;TV.ans=null;TV.opts=null;if(TV.i!=null)playPracticePrompt('trivia:'+group.id);}
  const t=TV.i!=null?FN.trivia[TV.i]:null;if(t&&!TV.opts)TV.opts=shuffle([t[3],...t[4]]);
  return modeBar('trivia')+'<a class="crumb" href="#trivia">‹ Trivia categories</a><h1>'+esc(group.title)+'</h1>'+
  '<div class="row sec">'+lvSel('tvlv',TV.lv,'Max level')+' <a class="btn sm alt" href="#q-trivia:'+group.id+'">Trivia quiz (10)</a></div>'+
  (t?'<div class="prompt">'+lvB(t[1])+'<div class="big">'+esc(t[2])+'</div><div class="opts">'+TV.opts.map((o,k)=>
  '<button class="opt '+(TV.ans!=null?(o===t[3]?'ok':k===TV.ans?'no':''):'')+'" data-fx="tvans" data-k="'+k+'" '+(TV.ans!=null?'disabled':'')+'>'+esc(o)+'</button>').join('')+'</div>'+
  (TV.ans!=null?'<div class="qcard sec"><b>'+ (TV.opts[TV.ans]===t[3]?'Correct!':'The answer is:')+' '+esc(t[3])+'</b><h3>Talk more</h3><p>'+esc(t[5]||'Explain your answer to a partner.')+'</p>'+timerRow(60,'')+'</div>':'')+
- '<div class="row sec"><button class="btn" data-fx="tvnext">Next question</button>'+(TV.ans!=null?'<button class="btn sm" data-fx="done" data-k="trivia">I talked about it (+5 XP)</button>':'')+'</div></div>':'<p>No questions for this level.</p>');
+ '<div class="row sec"><button class="btn" data-fx="tvnext">Next question</button>'+(TV.ans!=null?'<button class="btn sm" data-fx="done" data-k="trivia">I talked about it (+5 XP)</button>':'')+'</div>'+elim.box(t[2],()=>document.querySelector('[data-fx=tvnext]')?.click())+'</div>'+elim.status(raw,tKey):raw.length?elim.finished(raw,tKey):'<p>No questions for this level.</p>');
 }
 
 /* ---------- English facts ---------- */
@@ -906,11 +908,11 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(!b)ret
  if(f==='timer'){runTimer(+b.dataset.s);return}
  if(f==='chnext'){chaosNew();route();return}
  if(f==='chtw'){CH.cur.tw=pick(FN.twists);route();return}
- if(f==='funnext'){const p=funPool().filter(x=>x.i!==FQ.i);if(p.length){FQ.i=pick(p).i;playNewQ()}route();return}
- if(f==='tvnext'){const p=tvPool().filter(x=>x.i!==TV.i);TV.i=p.length?pick(p).i:null;TV.ans=null;TV.opts=null;if(TV.i!=null)playNewQ();route();return}
+ if(f==='funnext'){const p=funFree().filter(x=>x.i!==FQ.i);if(p.length){FQ.i=pick(p).i;playNewQ()}route();return}
+ if(f==='tvnext'){const p=elim.free(tvPool(),x=>x.t[2]).filter(x=>x.i!==TV.i);TV.i=p.length?pick(p).i:null;TV.ans=null;TV.opts=null;if(TV.i!=null)playNewQ();route();return}
  if(f==='tvans'){if(TV.ans!=null)return;TV.ans=+b.dataset.k;const ok=TV.opts[TV.ans]===FN.trivia[TV.i][3];answerSound(ok);if(ok&&onceToday('trivia',TV.i))addXP(2);route();return}
  if(f==='idt'){IDF.t=b.dataset.t;route();return}
- if(f==='done'){b.disabled=true;b.textContent='Nice! +5 XP';addXP(5);notify('Speaking task completed (+5 XP)',1);return}});
+ if(f==='done'){b.disabled=true;b.textContent='Nice! +5 XP';addXP(5);notify('Speaking task completed (+5 XP)',1);elim.answered();return}});
 })();
 /* FUNX END */
 /* PLAYX START */
@@ -1742,12 +1744,12 @@ const spCatalog=SPKCATALOG.create(S,SPKEXP,featureLang);
 let spLast=null,similarUsed=new Set();
 showSpeak=function(k){
  const seg=SP.segs[k];if(!seg)return;
- let pool=spPool().filter(seg.f);if(!pool.length)return;
+ let pool=spPool().filter(seg.f);if(!pool.length){route();return}
  if(spLast&&spLast.k===k){const same=pool.filter(x=>x.u===spLast.u&&x.t===spLast.t);if(same.length)pool=same}
  const base=pool[Math.floor(Math.random()*pool.length)];
  const group=S.filter(x=>x.u===base.u&&x.t===base.t);
  const generated=SPKEXP.speakingFor(group,featureLang).filter(x=>SP.lv==='all'||x.lv===SP.lv);
- const candidates=pool.filter(x=>x.u===base.u&&x.t===base.t).concat(generated);
+ const candidates=pool.filter(x=>x.u===base.u&&x.t===base.t).concat(elim.free(generated,x=>x.b||x.q));
  const seen=store.get('seen',[]);let fresh=candidates.filter(x=>!seen.includes(x.q));if(!fresh.length)fresh=candidates;
  const q=fresh[Math.floor(Math.random()*fresh.length)];if(!q)return;
  seen.push(q.q);store.set('seen',seen.slice(-1200));displaySpeakingQuestion(q,k);
@@ -1757,8 +1759,8 @@ function displaySpeakingQuestion(q,k){
  spLast={k,u:q.u,t:q.t,q:q.q,lv:q.lv};similarUsed=new Set([SPKEXP.norm(q.q)]);
  const u=SU().find(x=>x.id===q.u)||SU()[SU().length-1],secs=+document.getElementById('spt').value;
  document.getElementById('pcard').innerHTML='<span class="chip" style="background:'+u.color+';color:#fff">'+esc(q.t)+'</span> '+lvB(q.lv)+
- '<div class="big">'+esc(q.q)+'</div><button class="btn sm alt" data-similar="1">'+(GIT?'Genera domande simili':'Generate similar questions')+'</button><div id="similar-list"></div>'+
- '<div class="row"><span class="timer" id="tm">'+secs+'</span><button class="btn sm" id="tgo">Start timer</button>'+sayBtn(q.q)+'<button class="btn sm alt" id="again2">Same topic, new question</button></div><div class="row" style="margin-top:10px"><button class="btn sm" id="spdone">I answered it (+10 XP)</button></div>';
+ '<div class="big">'+esc(q.q)+'</div>'+(spHint(q.lv)?'<p class="muted sp-hint">'+esc(spHint(q.lv))+'</p>':'')+'<button class="btn sm alt" data-similar="1">'+(GIT?'Genera domande simili':'Generate similar questions')+'</button><div id="similar-list"></div>'+
+ '<div class="row"><span class="timer" id="tm">'+secs+'</span><button class="btn sm" id="tgo">Start timer</button>'+sayBtn(q.q)+'<button class="btn sm alt" id="again2">Same topic, new question</button></div><div class="row" style="margin-top:10px"><button class="btn sm" id="spdone">I answered it (+10 XP)</button></div>'+elim.box(q.b||q.q,()=>showSpeak(SP.last));
  document.getElementById('pcard').insertAdjacentHTML('beforeend',SPKSPEECH.widget(q.q));
  SP.last=k;
 }
@@ -1766,7 +1768,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest&&e.target.closest('[data-similar]');if(!b||!spLast)return;
  const box=document.getElementById('similar-list');if(!box)return;
  const base=S.find(x=>x.u===spLast.u&&x.t===spLast.t&&spLast.q.includes(x.q))||spLast;
- const getSimilar=()=>spLast.lv==='Pre-A1'?SPKPREA1.similar(spLast.t,featureLang,similarUsed,5):SPKEXP.similar(base,featureLang,similarUsed,5);
+ const getSimilar=()=>!GIT?SPKBANK.similar(elim.free(S,x=>x.q),spLast,similarUsed,5):spLast.lv==='Pre-A1'?SPKPREA1.similar(spLast.t,featureLang,similarUsed,5):SPKEXP.similar(base,featureLang,similarUsed,5);
  let list=getSimilar();
  if(!list.length){similarUsed=new Set([SPKEXP.norm(spLast.q)]);list=getSimilar()}
  box.innerHTML='<ol>'+list.map(q=>'<li>'+esc(q)+' '+sayBtn(q)+'</li>').join('')+'</ol>';
@@ -1850,19 +1852,21 @@ function speakingBrowser(){
   return '<option value="'+g.id+'" '+(g.id===browseSpeakingId?'selected':'')+'>'+esc(label)+' ('+spCatalog.countGroup(g,SP.lv)+')</option>';
  }).join('');
  return '<details class="card sec" id="speaking-browser"><summary><b>'+(GIT?'Sfoglia le domande':'Browse speaking questions')+'</b></summary>'+
- '<p class="muted">'+(GIT?'Scegli una categoria per vedere tutte le domande.':'Choose a category to see every available question, including the 400 new variations.')+'</p>'+
+ '<p class="muted">'+(GIT?'Scegli una categoria per vedere tutte le domande.':'Choose a category to see every available question.')+'</p>'+
  '<label>'+(GIT?'Categoria':'Category')+' <select id="sp-browse-group">'+options+'</select></label><div id="sp-browse-content">'+speakingBrowserPage()+'</div></details>';
 }
 function speakingBrowserPage(){
  const rows=spCatalog.rows(browseSpeakingId,SP.lv),size=10;
  const pages=Math.max(1,Math.ceil(rows.length/size));browseSpeakingPage=Math.min(browseSpeakingPage,pages-1);
  const from=browseSpeakingPage*size;
- return '<ol start="'+(from+1)+'">'+rows.slice(from,from+size).map((q,i)=>'<li>'+esc(q.q)+' '+sayBtn(q.q)+
+ return '<ol start="'+(from+1)+'">'+rows.slice(from,from+size).map((q,i)=>elim.has(q.b||q.q)?'<li class="elim-off"><s>'+esc(q.q)+'</s> <button class="btn sm alt" data-elim="back" data-q="'+esc(q.b||q.q)+'">'+(GIT?'Ripristina':'Geri getir')+'</button></li>':'<li>'+esc(q.q)+' '+sayBtn(q.q)+
  ' <button class="btn sm alt" data-sp-use="'+(from+i)+'">'+(GIT?'Esercitati':'Practise')+'</button></li>').join('')+'</ol>'+
  '<div class="row"><button class="btn sm alt" data-sp-page="-1" '+(browseSpeakingPage===0?'disabled':'')+'>‹</button> '+
  (browseSpeakingPage+1)+' / '+pages+' <button class="btn sm alt" data-sp-page="1" '+(browseSpeakingPage>=pages-1?'disabled':'')+'>›</button></div>';
 }
 function refreshSpeakingBrowser(){const el=document.getElementById('sp-browse-content');if(el)el.innerHTML=speakingBrowserPage();}
+document.addEventListener('click',e=>elim.click(e,why=>why==='back'?refreshSpeakingBrowser():route()));
+document.addEventListener('change',e=>elim.change(e));
 document.addEventListener('change',e=>{
  if(e.target.id!=='sp-browse-group')return;
  browseSpeakingId=+e.target.value;browseSpeakingPage=0;refreshSpeakingBrowser();
@@ -1917,6 +1921,7 @@ if(writing){const cardBefore=wCard,viewBefore=writeView;wCard=function(w){return
 const lgs=GIT?null:SPKLGS.create({app,esc,store,sayBtn,addXP,track,notify,startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone,texts:SPKLGSTEXT});
 const examBuilder=GIT?null:SPKEXAM.create({app,esc,store,notify,refresh:()=>route(),lgs,bankText:SPKEXAMBANK});
 const dramaMaker=GIT?null:SPKDRAMAMAKER.create({app,esc,store,refresh:()=>route(),plotsText:SPKDRAMAPLOTS});window.SPKMYDRAMA=dramaMaker;
+const activities=window.SPKACT?.create({app,esc,store,refresh:()=>route()});
 const oldLearnGuide=learn;
 learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec learn-extra">'+(!GIT?'<a class="btn" href="#bastan-sona">Baştan Sona İngilizce</a>'+lgs.button+examBuilder.button+writing.button:'')+'<a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a><a class="btn alt" href="#literature">📚 Literature</a><a class="btn alt" href="#dictionary">📖 Dictionary</a></div>');};
 const oldVocabGuide=vocabHome;
@@ -1933,7 +1938,7 @@ const maze=window.SPKMAZE?.create({app,esc,store,startSound:playStartQ,answerSou
  }});
 const previousRoute=route;
 route=function(){if(window.SPKVERSE?.active())return;if(window.SPKDOGA?.has(location.hash.slice(1))&&SPKDOGA.open(location.hash.slice(1)))return; // oturum yenilenince oyun baştan yüklenmesin
- if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||lgs?.route()||examBuilder?.route()||dramaMaker?.route()||writing?.route()||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
+ if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||lgs?.route()||examBuilder?.route()||dramaMaker?.route()||activities?.route()||writing?.route()||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;
 quizView=function(){if(Q&&Q.i<Q.pool.length&&(soundedQuiz!==Q||soundedIndex!==Q.i)){const opening=soundedQuiz!==Q&&Q.i===0;soundedQuiz=Q;soundedIndex=Q.i;opening?playStartQ():playNewQ();}return renderQuiz.apply(this,arguments);};
 SPKMULTISOURCES.install(app);

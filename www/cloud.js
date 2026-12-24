@@ -5,6 +5,7 @@ import { createSchoolLive } from './school-live.js';
 import { createJourneyLive } from './journey-live.js';
 import { createTeacherResources } from './teacher-resources.js';
 import { createTeacherPanel, addAnswer, cleanProgress } from './teacher-panel.js';
+import { createChatSafety, ACCEPT_TEXT } from './chat-safety.js';
 import { createAccountDelete } from './account-delete.js';
 import { FIREBASE_CONFIG } from './firebase-config.js';
 
@@ -21,6 +22,7 @@ const schoolLive=createSchoolLive({context:()=>({fb,me}),esc,units:U});
 const journeyLive=createJourneyLive({context:()=>({fb,me}),esc,store});
 const teacherPanel=createTeacherPanel({esc,store});
 const teacherResources=createTeacherResources({context:()=>({fb,me,isAdmin}),esc});
+const safety=createChatSafety({context:()=>({fb,me}),store,esc});
 const accountDelete=createAccountDelete({context:()=>({fb,me,isAdmin,schoolProfile,classes:CLS.map(c=>c.id)}),esc,clearDevice:()=>{for(const k of Object.keys(localStorage))if(/^(spk[._-]|d105_|doga_|kafa_)/.test(k))localStorage.removeItem(k)}});
 const S = { tclass: store.get('tclass', '9A'), chatCls: null, dmWith: null, game: null, pin: null };
 
@@ -70,7 +72,7 @@ async function boot() {
     window.SPKCLASSOPATCLOUD = isAdmin ? schoolClassApi() : null;
     badge(); loadExtra(); loadSounds(); loadWatch();
     // Writing, yazma dersleri ve Speaking çarkı hesaba bağlı değil: geç gelen giriş bilgisi dönen çarkı ya da açık örneği silmesin
-    if (!/^#(write$|writing-|speak$|speak-|lgs|exam|drama-maker)/.test(location.hash)) A.route();
+    if (!/^#(write$|writing-|speak$|speak-|lgs|exam|drama-maker|activities)/.test(location.hash)) A.route();
   });
 }
 
@@ -149,7 +151,7 @@ function badge() {
 /* ---------- views ---------- */
 function has(h) { return ROUTES.includes(h.split('-')[0]) }
 function tab(h) { return h === 'jlive' ? 'journey' : h === 'hesapsil' ? 'account' : h === 'school' || h === 'account' ? h : 'class' }
-const accountLinks = h => ['account', 'school', 'class', 'login', 'profile'].includes(h) ? `<p class="muted" style="margin-top:28px"><a href="gizlilik.html">Gizlilik politikası</a> · <a href="#hesapsil">Hesabımı sil</a></p>` : '';
+const accountLinks = h => ['account', 'school', 'class', 'login', 'profile'].includes(h) ? `<p class="muted" style="margin-top:28px"><a href="gizlilik.html">Gizlilik politikası</a> · <a href="kullanim-kosullari.html">Kullanım koşulları</a> · <a href="#hesapsil">Hesabımı sil</a></p>` : '';
 function view(h) {
   if(h==='slive')return schoolLive.view();
   if(h==='tresources')return teacherResources.view();
@@ -193,6 +195,7 @@ function loginView() {
    <label>Class code<br><input class="namein" id="jcode" maxlength="12" required autocomplete="off"></label>
    <label>Username<br><input class="namein" id="juser" maxlength="20" required autocomplete="username" placeholder="ozank9a"></label>
    <label>PIN (6 digits)<br><input class="namein" id="jpin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="new-password"></label>
+   <p><label><input type="checkbox" id="jterms" required> ${ACCEPT_TEXT}</label></p>
    <div class="row" style="margin-top:12px"><button class="btn">Join</button><span id="lmsg" class="muted"></span></div></form>`;
   else if (mode === 'in') form = `<form id="inf" class="qcard" style="max-width:520px">
    <label>Username<br><input class="namein" id="iuser" required autocomplete="username"></label>
@@ -201,7 +204,7 @@ function loginView() {
   else form = `<form id="tf" class="qcard" style="max-width:520px">
    <label>Account email<br><input class="namein" id="temail" type="email" required autocomplete="email"></label>
    <label>Password<br><input class="namein" id="tpass" type="password" minlength="8" required autocomplete="current-password"></label>
-   <div class="row" style="margin-top:12px"><button class="btn" data-tm="in">Sign in</button>${mode === 'family' ? '' : '<button class="btn alt" data-tm="up">Create teacher account</button>'}<span id="lmsg" class="muted"></span></div></form>`;
+   <div class="row" style="margin-top:12px"><button class="btn" data-tm="in">Sign in</button>${mode === 'family' ? '' : '<button class="btn alt" data-tm="up">Create teacher account</button>'}<span id="lmsg" class="muted"></span></div>${mode === 'family' ? '' : '<p class="muted">Öğretmen hesabı açarak <a href="kullanim-kosullari.html">kullanım koşullarını</a> kabul edersin.</p>'}</form>`;
   return `<h1>${me ? 'Account' : 'Join Speakopat'}</h1>${me ? `<p>Signed in. <button class="btn sm alt" id="signout">Sign out</button></p>` : tabs + form}`;
 }
 
@@ -293,6 +296,7 @@ function bindProfile() {
   el('avatar-clear').onclick = () => { avatarDraft = ''; preview(); msg('Save to remove.'); };
   el('avatar-file').onchange = async e => { try { avatarDraft = await SPKAVATAR.resize(e.target.files[0]); preview(); msg('Save to apply.'); } catch (err) { msg(err.message); } };
   el('avatar-save').onclick = async () => { const b = el('avatar-save'); b.disabled = true; try {
+    if (/^data:/.test(avatarDraft || '')) { await safety.load(); if (!safety.accepted()) { el('avatar-msg').innerHTML = `Fotoğraf yüklemeden önce: <label><input type="checkbox" id="avatar-terms"> ${ACCEPT_TEXT}</label>`; el('avatar-terms').onchange = async e => { if (e.target.checked) { await safety.accept(); el('avatar-save')?.click() } }; return } }
     await fb.updateDoc(fb.doc(fb.db, 'users', me.uid), { avatar: avatarDraft || '', updatedAt: fb.serverTimestamp() });
     msg('Profile picture saved.');
   } catch (err) { msg('Kaydedilemedi: ' + (err.code || err.message)); } finally { b.disabled = false; } };
@@ -325,7 +329,7 @@ function chatView(cid) {
   ${isAdmin ? `<div class="row" style="margin-bottom:10px">${CLS.map(x => `<a class="btn sm ${x.id === c ? '' : 'alt'}" href="#chat-${x.id}">${x.name}</a>`).join('')}</div>` : ''}
   <p class="muted">Kurallar: İngilizce yazmaya çalış, kibar ol, kişisel bilgi (telefon, adres, şifre) paylaşma. Öğretmenin tüm mesajları görebilir.</p>
   <div id="msgs" class="qcard" style="max-height:60vh;overflow:auto;display:grid;gap:8px"><span class="muted">Loading…</span></div>
-  <form id="chatf" class="row" style="margin-top:10px"><input class="namein" id="chatin" maxlength="300" autocomplete="off" placeholder="Write in English…" style="flex:1"><button class="btn">Send</button></form><div id="chatmsg" class="muted"></div>`;
+  <form id="chatf" class="row" style="margin-top:10px"><input class="namein" id="chatin" maxlength="300" autocomplete="off" placeholder="Write in English…" style="flex:1"><button class="btn">Send</button></form><div id="chatmsg" class="muted" role="status"></div><div id="blockbox"></div>`;
 }
 function dmView(sid) {
   if (isAdmin && !sid) return `<a class="crumb" href="#teacher">‹ Teacher</a><h1>Messages</h1><div id="dmlist" class="muted">Loading…</div>`;
@@ -597,6 +601,7 @@ function bindLogin() {
       try {
         await fb.setDoc(fb.doc(fb.db, 'users', cred.user.uid), { name, username: user.toLowerCase(), cls, joinCode: code, role: 'student', approved: false, muted: false, xpTotal: 0, weekXP: 0, weekId: weekId(), streak: 0, todayXP: 0, createdAt: fb.serverTimestamp(), updatedAt: fb.serverTimestamp() });
       } catch (err) { await cred.user.delete().catch(() => { }); return msg(err.code === 'permission-denied' ? 'Sınıf kodu yanlış. Öğretmenine sor.' : 'Firestore hazır değil (' + (err.code || err.message) + '). Firebase Console → Firestore Database → Create database ve kuralları yayınla.') }
+      await safety.accept(cred.user.uid);
       profile = (await fb.getDoc(fb.doc(fb.db, 'users', cred.user.uid))).data(); notify('Welcome to ' + clsName(cls) + '!'); location.hash = 'class'; A.route();
     } catch (err) { msg(err.code === 'auth/email-already-in-use' ? 'Bu kullanıcı adı alınmış.' : authErr(err)) }
   };
@@ -637,23 +642,37 @@ function msgHtml(m, id, mod) {
   const mine = m.uid === me.uid;
   return `<div style="justify-self:${mine ? 'end' : 'start'};max-width:85%;background:${mine ? 'color-mix(in srgb,var(--sun) 40%,var(--bg))' : 'var(--bg)'};border:2px solid var(--line);border-radius:14px;padding:6px 10px">
    <div style="font-size:13px" class="muted"><b>${esc(m.name || 'Teacher')}</b> · ${fmtT(m.t)}</div><div>${m.hidden ? '<i class="muted">Removed by teacher</i>' : esc(m.text)}</div>
-   ${mod ? `<div class="row" style="gap:6px;margin-top:4px">${isAdmin ? `<button class="btn sm alt" data-hide="${id}">${m.hidden ? 'Show' : 'Hide'}</button><button class="btn sm alt" data-mute="${esc(m.uid)}">Mute writer</button>` : !mine && !m.hidden ? `<button class="btn sm alt" data-report="${id}">Report</button>` : ''}</div>` : ''}</div>`;
+   ${mod ? `<div class="row" style="gap:6px;margin-top:4px">${isAdmin ? `<button class="btn sm alt" data-hide="${id}">${m.hidden ? 'Show' : 'Hide'}</button><button class="btn sm alt" data-mute="${esc(m.uid)}">Mute writer</button>` : !mine && !m.hidden ? `<button class="btn sm alt" data-report="${id}">Report</button><button class="btn sm alt" data-block="${esc(m.uid)}">Block</button>` : ''}</div>` : ''}</div>`;
 }
-function bindChat() {
+// Öğrenci yazışma ekranlarını kullanım koşullarını kabul edince görür.
+async function termsOk(form) {
+  if (isAdmin) return true; const box = el('msgs'); await safety.load(); if (!box || el('msgs') !== box) return false; if (safety.accepted()) return true;
+  el(form).style.display = 'none'; box.style.maxHeight = 'none'; box.innerHTML = safety.gateHtml(); el('termsf').onsubmit = async e => { e.preventDefault(); e.target.querySelector('button').disabled = true; await safety.accept(); A.route() }; return false;
+}
+async function bindChat() {
+  if (!await termsOk('chatf')) return;
   const c = S.chatCls, col = fb.collection(fb.db, 'classes', c, 'messages'), box = el('msgs');
+  let last = []; const seen = d => isAdmin || !safety.isBlocked(d.data().uid);
+  const draw = () => { box.innerHTML = last.filter(seen).map(d => msgHtml(d.data(), d.id, true)).join('') || '<span class="muted">No messages yet. Say hello in English!</span>' };
+  const drawBlocked = async () => { const b = el('blockbox'); if (!b || isAdmin) return; const h = await safety.listHtml(); if (el('blockbox') === b) b.innerHTML = h };
+  drawBlocked(); if (el('blockbox')) el('blockbox').onclick = async e => { const b = e.target.closest('[data-unblock]'); if (!b) return; b.disabled = true; await safety.unblock(b.dataset.unblock); draw(); drawBlocked() };
   unsub.push(fb.onSnapshot(fb.doc(fb.db, 'classes', c), s => { const open = (s.data() || {}).chatOpen !== false; const f = el('chatf'); if (f) f.style.display = open || isAdmin ? '' : 'none'; const m = el('chatmsg'); if (m) m.textContent = open ? '' : 'Chat is closed right now. Öğretmenin sohbeti şu an kapattı.' }));
   let first = true;
   unsub.push(fb.onSnapshot(fb.query(col, fb.orderBy('t', 'desc'), fb.limit(100)), snap => {
-    const docs = snap.docs.slice().reverse(); box.innerHTML = docs.map(d => msgHtml(d.data(), d.id, true)).join('') || '<span class="muted">No messages yet. Say hello in English!</span>'; box.scrollTop = box.scrollHeight;
-    if (!first && snap.docChanges().some(ch => ch.type === 'added' && ch.doc.data().uid !== me.uid)) A.playNotif(); first = false;
+    last = snap.docs.slice().reverse(); draw(); box.scrollTop = box.scrollHeight;
+    if (!first && snap.docChanges().some(ch => ch.type === 'added' && ch.doc.data().uid !== me.uid && seen(ch.doc))) A.playNotif(); first = false;
   }));
   el('chatf').onsubmit = async e => { e.preventDefault(); const inp = el('chatin'), t = clean(inp.value); if (!t) return; if (BAD.test(t)) { el('chatmsg').textContent = 'Bu mesaj uygun değil. Lütfen kibar ol.'; return } if (profile?.muted) { el('chatmsg').textContent = 'Öğretmenin seni şimdilik susturdu.'; return } inp.value = ''; try { await fb.addDoc(col, { uid: me.uid, name: isAdmin ? 'Teacher' : profile.name, text: t, hidden: false, t: fb.serverTimestamp() }) } catch (err) { el('chatmsg').textContent = 'Gönderilemedi.' } };
   box.onclick = async e => { const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.hide) { const ref = fb.doc(col, b.dataset.hide); const s = await fb.getDoc(ref); await fb.updateDoc(ref, { hidden: !s.data().hidden }) }
     if (b.dataset.mute) { await fb.updateDoc(fb.doc(fb.db, 'users', b.dataset.mute), { muted: true }).catch(() => { }); notify('Student muted. Unmute in the teacher panel.') }
-    if (b.dataset.report) { await fb.addDoc(fb.collection(fb.db, 'reports'), { cls: c, msgId: b.dataset.report, by: me.uid, t: fb.serverTimestamp() }); b.textContent = 'Reported'; b.disabled = true } };
+    if (b.dataset.report) { await fb.addDoc(fb.collection(fb.db, 'reports'), { cls: c, msgId: b.dataset.report, by: me.uid, t: fb.serverTimestamp() }); b.textContent = 'Reported'; b.disabled = true }
+    if (b.dataset.block) { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Engellensin mi? Yeniden dokun'; return }
+      b.disabled = true; let why; try { why = await safety.block(b.dataset.block) } catch (err) { why = 'Engellenemedi. Bağlantını kontrol edip yeniden dene.' } if (why) { el('chatmsg').textContent = why; b.textContent = 'Block'; b.dataset.sure = ''; b.disabled = false; return }
+      el('chatmsg').textContent = 'Engellendi. Bu kişinin mesajlarını artık görmeyeceksin; ona haber verilmez.'; draw(); drawBlocked() } };
 }
-function bindDm(sid) {
+async function bindDm(sid) {
+  if (!(isAdmin && !sid) && !await termsOk('dmf')) return;
   if (isAdmin && !sid) { const box = el('dmlist'); unsub.push(fb.onSnapshot(fb.query(fb.collection(fb.db, 'dms'), fb.orderBy('lastT', 'desc'), fb.limit(100)), snap => { box.classList.remove('muted'); box.innerHTML = snap.docs.map(d => { const x = d.data(); return `<a class="card" style="margin-bottom:8px" href="#dm-${esc(d.id)}"><b>${esc(x.name)}</b> <span class="muted">${esc(clsName(x.cls))} · ${fmtT(x.lastT)}</span>${x.unreadTeacher ? ' <span class="chip" style="background:var(--coral);color:#fff">new</span>' : ''}</a>` }).join('') || '<p class="muted">No messages yet.</p>' })); return }
   const who = S.dmWith, col = fb.collection(fb.db, 'dms', who, 'messages'), box = el('msgs');
   fb.setDoc(fb.doc(fb.db, 'dms', who), isAdmin ? { unreadTeacher: false } : { name: profile.name, cls: profile.cls, unreadStudent: false }, { merge: true }).catch(() => { });

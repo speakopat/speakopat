@@ -12,10 +12,10 @@
   for(const g of groups){
    const add=lv=>g.levels.set(lv,(g.levels.get(lv)||0)+1);
    g.items.forEach(x=>add(x.lv));
-   const eligible=g.items.filter(x=>x.lv!=='Pre-A1');
+   const eligible=lang==='it'?g.items.filter(x=>x.lv!=='Pre-A1'):[];
    if(eligible.length)for(let n=0;n<400;n++)add(eligible[Math.floor(n/20)%eligible.length].lv);
   }
-  const countGroup=(g,lv)=>lv==='all'?g.items.length+(g.items.some(x=>x.lv!=='Pre-A1')?400:0):(g.levels.get(lv)||0);
+  const countGroup=(g,lv)=>lv==='all'?g.items.length+(lang==='it'&&g.items.some(x=>x.lv!=='Pre-A1')?400:0):(g.levels.get(lv)||0);
   const list=(unit='all',lv='all')=>groups.filter(g=>(unit==='all'||g.u===unit)&&countGroup(g,lv)>0);
   const count=(unit='all',lv='all')=>list(unit,lv).reduce((n,g)=>n+countGroup(g,lv),0);
   function rows(id,lv='all'){

@@ -87,3 +87,15 @@ body{padding-bottom:48px!important}body:has(#mz) .word-tools{display:none}
 .dmg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px 18px}.dmf{display:grid;gap:4px;margin-bottom:10px}.dmf :is(input,select,textarea),.dmc :is(input,select){width:100%;min-width:0;min-height:44px;padding:8px 12px;border:2px solid var(--line);border-radius:10px;font:inherit;background:var(--paper,var(--card));color:inherit;box-sizing:border-box}.dmf textarea{line-height:1.6}.dmf .muted{font-size:.88em}
 .dmc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-bottom:8px;max-width:620px;align-items:center}.dmp p{margin:0 0 8px;max-width:72ch}.dms{opacity:.85}.dml.me{border-left:5px solid var(--sun,#ffcf33);padding-left:10px;font-weight:700}
 @media print{.dml{break-inside:avoid}.dml.me{border-left:4px solid #000!important}.ex-paper.dmp{font-size:14px}}
+
+/* School Activities */
+.act-g{grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}.act-g .card{display:flex;flex-direction:column;gap:4px}.act-g .chip{margin-top:auto;align-self:flex-start}.act-g p{margin:0}.act-i{font-size:34px;line-height:1.2}
+.act-guide{max-width:76ch;margin:18px 0 28px}.act-guide h2{font-size:22px;margin:22px 0 6px}.act-guide :is(ul,ol){margin:0;padding-left:1.4em}.act-guide li{margin:.3em 0}
+.act-t{width:auto;min-width:min(100%,420px);margin:6px 0 10px}.act-t th{color:inherit}.act-t.kv th{width:min(170px,34vw)}.act-t :is(th,td){overflow-wrap:normal;word-break:normal;hyphens:none}.act-q{margin:8px 0;padding:8px 14px;border-left:4px solid var(--sun);background:var(--soft);border-radius:0 10px 10px 0}.act-q p{margin:3px 0}
+#actform h2{font-size:24px}.act-n{min-height:90px!important}.act-p :is(ul,ol){margin:4px 0 8px;padding-left:1.5em}
+.act-tm{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}#acttm{font:800 34px "Baloo 2",sans-serif;font-variant-numeric:tabular-nums;min-width:3em}#acttm.low{color:var(--bad)}
+@media print{.act-t{width:100%}.act-t :is(th,td){border:1px solid #999;padding:4px 6px}.act-q{border-left:3px solid #000!important}.act-p tr{break-inside:avoid}}
+/* Soruyu ele */
+.elim:not(:empty){margin-top:12px;padding-top:12px;border-top:2px dashed var(--line)}.elim p{margin:0 0 8px}.elim-auto{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:15px;cursor:pointer}.elim-auto input{width:20px;height:20px;flex:none}.elim-st{margin:14px 0;align-items:center}.elim-off s{opacity:.6}.sp-hint{margin:0 0 10px}
+#speaking-browser label{display:block}#speaking-browser select{max-width:100%;text-overflow:ellipsis}#sp-browse-content li{overflow-wrap:anywhere}
+.wheelbox{overflow-x:clip}

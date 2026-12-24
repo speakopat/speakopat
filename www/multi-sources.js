@@ -1,9 +1,10 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.SPKMULTISOURCES=api;})(typeof window!=='undefined'?window:null,function(){
 'use strict';
 const prefix='multi:';
+const alias=v=>(typeof window!=='undefined'&&window.SPKBANK?window.SPKBANK.alias(v):v); // adı değişen konuşma konuları
 function unpack(value){
- if(typeof value!=='string'||!value.startsWith(prefix))return [value];
- try{const a=JSON.parse(decodeURIComponent(value.slice(prefix.length)));return Array.isArray(a)&&a.length?a.filter(x=>typeof x==='string'):[];}catch{return [];}
+ if(typeof value!=='string'||!value.startsWith(prefix))return [alias(value)];
+ try{const a=JSON.parse(decodeURIComponent(value.slice(prefix.length)));return Array.isArray(a)&&a.length?[...new Set(a.filter(x=>typeof x==='string').map(alias))]:[];}catch{return [];}
 }
 function pack(values){const a=[...new Set(values.filter(x=>typeof x==='string'&&x))];return a.length===1?a[0]:prefix+encodeURIComponent(JSON.stringify(a));}
 function includes(value,item){const a=unpack(value);return a.includes('all')||a.includes(item);}

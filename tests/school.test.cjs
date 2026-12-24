@@ -25,7 +25,7 @@ test('School invitations normalize pasted codes and preserve role in links',asyn
  const {normalizeInvite,inviteError,inviteLink}=await import('../www/school-invite.js');
  assert.equal(normalizeInvite(' abcd-ef12 3456 '),'ABCDEF123456');
  assert.equal(inviteError('ABCDEF123456'),'');
- assert.match(inviteError('AB12'),'12');
+ assert.match(inviteError('AB12'),/12/);
  const u=new URL(inviteLink('https://speakopat.com/#school','abcdef123456','parent'));
  assert.equal(u.searchParams.get('role'),'parent');assert.equal(u.searchParams.get('invite'),'ABCDEF123456');
 });

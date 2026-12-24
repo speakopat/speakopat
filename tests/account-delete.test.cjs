@@ -7,12 +7,12 @@ function fake(docs,denied=()=>false){const log=[],mk=p=>({p,id:p.split('/').pop(
   where:(f,o,v)=>x=>o==='=='?x[f]===v:(x[f]||[]).includes(v),query:(c,w)=>({...c,w}),
   getDocsFromServer:async q=>({docs:Object.keys(docs).filter(k=>k.startsWith(q.p+'/')&&!k.slice(q.p.length+1).includes('/')&&(!q.w||q.w(docs[k]))).map(snap)}),getDocFromServer:async r=>snap(r.p),
   deleteDoc:async r=>rm(r),updateDoc:async(r,d)=>{log.push('update '+r.p);Object.assign(docs[r.p],d);},writeBatch:()=>{const q=[];return {delete:r=>q.push(r),commit:async()=>{assert.ok(q.length<=400);q.forEach(rm);}};}};}
-const seed=()=>({'users/a':{approved:true,cls:'9A'},'users/b':{approved:true},'progress/a':{},'progress/b':{},'classes/9A/messages/1':{uid:'a'},'classes/9A/messages/2':{uid:'b'},'classes/10A/messages/3':{uid:'a'},
+const seed=()=>({'users/a':{approved:true,cls:'9A'},'users/b':{approved:true},'progress/a':{},'accountPrefs/a':{blocked:['b']},'accountPrefs/b':{blocked:['a']},'progress/b':{},'classes/9A/messages/1':{uid:'a'},'classes/9A/messages/2':{uid:'b'},'classes/10A/messages/3':{uid:'a'},
  'dms/a':{},'dms/a/messages/1':{uid:'T'},'dms/b/messages/1':{uid:'b'},'reports/1':{by:'a'},'reports/2':{by:'b'},'games/1':{classes:['9A'],phase:'end'},'games/1/players/a':{},'games/1/players/b':{},'games/1/answers/a_0':{uid:'a'},'games/1/answers/b_0':{uid:'b'},
  'raceScores/a':{},'raceDuels/a_b':{from:'a',to:'b'},'raceDuels/b_a':{from:'b',to:'a'},'raceDuels/b_c':{from:'b',to:'c'}});
 const who=['9A','10A'];
 test('hesap silme kişinin bütün kayıtlarını siler, başkasınınkine dokunmaz',async()=>{const {eraseAccount}=await load(),f=fake(seed());await eraseAccount(f,'a',who);
- assert.deepEqual(Object.keys(f.docs).sort(),['classes/9A/messages/2','dms/b/messages/1','games/1','games/1/answers/b_0','games/1/players/b','progress/b','raceDuels/b_c','reports/2','users/b']);
+ assert.deepEqual(Object.keys(f.docs).sort(),['classes/9A/messages/2','dms/b/messages/1','games/1','games/1/answers/b_0','games/1/players/b','progress/b','raceDuels/b_c','reports/2','users/b'].concat('accountPrefs/b').sort());
  assert.equal(f.log[0],'schoolEnrollments/a');assert.equal(f.log.at(-1),'users/a');assert.ok(f.log.indexOf('update users/a')<f.log.indexOf('classes/9A/messages/1'));});
 test('kurallar yayınlanmadıysa hiçbir şey silinmez',async()=>{const {eraseAccount}=await load(),d=seed(),f=fake(d,p=>p.startsWith('schoolEnrollments'));await assert.rejects(eraseAccount(f,'a',who),{code:'permission-denied'});assert.deepEqual(d,seed());});
 test('süren oyunda durur, yarıda kalan silme yeniden denenebilir',async()=>{const {eraseAccount}=await load();

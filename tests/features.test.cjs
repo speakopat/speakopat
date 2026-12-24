@@ -23,7 +23,7 @@ for(const lang of ['en','it'])test(lang+' grammar, speaking and trivia banks',()
  for(const q of f.S){const k=q.u+'|'+q.t;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(q);}
  for(const [k,group] of groups){
   const bank=exp.speakingFor(group,lang);
-  const eligible=group.some(q=>q.lv!=='Pre-A1');
+  const eligible=lang==='it'&&group.some(q=>q.lv!=='Pre-A1');
   assert.equal(bank.length,eligible?400:0,k);
   assert.equal(new Set(bank.map(q=>exp.norm(q.q))).size,bank.length,k);
   assert.ok(bank.every(q=>q.lv!=='Pre-A1'),k);
@@ -159,7 +159,7 @@ test('speaking catalog counts match browsable questions, including Cambridge sty
   }
   const cambridge=cat.list('gen','all');
   assert.ok(cambridge.length>0);
-  for(const g of cambridge)assert.equal(cat.rows(g.id,'all').length,g.items.length+(g.items.some(x=>x.lv!=='Pre-A1')?400:0));
+  for(const g of cambridge)assert.equal(cat.rows(g.id,'all').length,g.items.length+(lang==='it'&&g.items.some(x=>x.lv!=='Pre-A1')?400:0));
   const html=f.speakView('gen');
   assert.match(html,lang==='it'?/Sfoglia le domande/:/Browse speaking questions/);
   assert.match(html,/data-sp-use=/);

@@ -77,6 +77,8 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
    await noDel('classes/9A/messages/a','sil');await noDel('dms/sil/messages/a','sil');await noDel('reports/r1','sil');
    const ap='users/sil?updateMask.fieldPaths=approved';await no('PATCH',ap,{approved:false},'baska');await ok('PATCH',ap,{approved:false},'sil');await no('PATCH',ap,{approved:true},'sil');
    await noDel('classes/9A/messages/b','sil');await noDel('reports/r2','sil');await noDel('dms/sil/messages/a','baska');await noDel('users/baska','sil');
+   const pr={blocked:['baska'],terms:'2026-12-24'};await ok('PATCH','accountPrefs/sil',pr,'sil');await ok('GET','accountPrefs/sil',null,'sil');await no('GET','accountPrefs/sil',null,'baska');await no('GET','accountPrefs/sil',null,'teacher');await no('GET','accountPrefs',null,'sil');
+   await no('PATCH','accountPrefs/sil',pr,'baska');await no('PATCH','accountPrefs/sil',{...pr,x:1},'sil');await no('PATCH','accountPrefs/sil',{...pr,blocked:Array(201).fill('u')},'sil');await noDel('accountPrefs/sil','baska');await del('accountPrefs/sil','sil');
    for(const p of ['classes/9A/messages/a','dms/sil/messages/a','dms/sil','reports/r1','progress/sil','schoolEnrollments/sil','users/sil'])await del(p,'sil');
    await ok('PATCH','families/evli',{cls:'9A'});await ok('PATCH','familyThreads/evli/messages/a',{text:'x',teacher:true});await ok('PATCH','familyReports/evli',{points:1});
    await noDel('familyThreads/evli/messages/a','evli');await noDel('families/evli','sil');await noDel('familyReports/evli','sil');
