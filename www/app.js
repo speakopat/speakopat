@@ -1587,19 +1587,19 @@ const DP=[...new Set(DR.map(d=>d.play))];
 let DS=null; // {id, me, hide}
 function dramaView(){const L=DR.filter(d=>RS.dcat==='all'||d.kind===RS.dcat);const byPlay={};L.forEach(d=>(byPlay[d.play]=byPlay[d.play]||[]).push(d));
  return `${modeBar('drama')}<h1>🎬 Drama scenes</h1><p class="muted">Klasik oyunlardan ve özgün stüdyo metinlerinden sahneler: rolünü seç, kendi repliklerini oku, diğer rolleri uygulama seslendirsin. Telaffuz ve vurgu ipuçları, kelimeler ve tartışma soruları var. Shakespeare ve eski oyunlar orijinal dilinde (yanında modern İngilizcesi); Yunan ve çeviri oyunlar sade İngilizceye uyarlandı. ${DR.length} sahne, ${DP.length} oyun.</p>
- <div class="row" style="margin-bottom:12px"><label><b>Type</b> ${sel('dcat',RS.dcat,[['all','All'],['tragedy','Tragedy'],['comedy','Comedy'],['other','History, problem plays & more'],...SPKDRAMASTUDIO.genres])}</label><button class="btn" data-rx="drand">🎲 Random scene</button></div>
+ <div class="row" style="margin-bottom:12px"><label><b>Type</b> ${sel('dcat',RS.dcat,[['all','All'],['tragedy','Tragedy'],['comedy','Comedy'],['other','History, problem plays & more'],...SPKDRAMASTUDIO.genres])}</label><button class="btn" data-rx="drand">🎲 Random scene</button>${window.SPKMYDRAMA?.button||''}</div>
  ${Object.keys(byPlay).map(p=>{const xs=byPlay[p];const d0=xs[0];return `<div class="sec"><h3 style="margin-bottom:4px">${esc(p)} <span class="muted" style="font-weight:400">· ${esc(d0.author)}, ${esc(d0.year)}</span></h3><div class="row">${xs.map(d=>`<a class="btn sm alt" href="#scene-${d.id}">${esc(d.scene)} ${lvB(d.lv)}</a>`).join('')}</div></div>`}).join('')}`}
-function sceneView(id){const d=DR.find(x=>x.id===id);if(!d)return dramaView();if(!DS||DS.id!==id)DS={id,me:null,hide:false};
+function sceneView(id){const d=DR.find(x=>x.id===id)||window.SPKMYDRAMA?.scene(id);if(!d)return dramaView();if(!DS||DS.id!==id)DS={id,me:null,hide:false};
  const chars=[...new Set(d.lines.map(l=>l[0]).filter(c=>c!=='—'))];
  const lines=d.lines.map(([c,t,g])=>{const mine=c===DS.me;const col=c==='—'?'#888':['#1f6feb','#e5383b','#1f9d55','#c98a00','#7b2d8e'][chars.indexOf(c)%5];const shown=mine&&DS.hide?esc(t.split(' ').slice(0,2).join(' '))+' …':esc(t);
   return `<div class="dline ${mine?'mine':''}" style="border-left:5px solid ${col}">${c==='—'?`<i class="muted">${esc(t)}</i>`:`<b style="color:${col}">${esc(c)}:</b> ${mine?'':sayBtn(t)} <span style="white-space:pre-line">${shown}</span>${mine?SPKSPEECH.widget(t,'read'):''}${g?`<div class="muted" style="font-size:.9em">↳ ${esc(g)}</div>`:''}`}</div>`}).join('');
- return `<a class="crumb" href="#drama">‹ Drama scenes</a><h1>${esc(d.play)}: ${esc(d.scene)} ${lvB(d.lv)}</h1><p class="muted">${esc(d.author)}, ${esc(d.year)} · ${d.original?'Original Speakopat Studio scene':d.adapted?'Adapted into simple modern English':'Original text, with modern English help (↳)'}</p>
+ return `<a class="crumb" href="#${d.mine?'drama-maker/'+esc(d.mine):'drama'}">‹ ${d.mine?esc(d.play):'Drama scenes'}</a><h1>${esc(d.play)}: ${esc(d.scene)} ${lvB(d.lv)}</h1><p class="muted">${d.mine?'Kendi oluşturduğun drama':esc(d.author)+', '+esc(d.year)} ${d.mine?'':'· '}${d.mine?'':d.original?'Original Speakopat Studio scene':d.adapted?'Adapted into simple modern English':'Original text, with modern English help (↳)'}</p>
  <div class="card"><b>The situation:</b> ${esc(d.ctx)}<br><span class="muted">${esc(d.tr||'')}</span></div>
  <div class="row sec"><b>Choose your role:</b>${chars.map(c=>`<button class="btn sm ${DS.me===c?'':'alt'}" data-dme="${esc(c)}">${esc(c)}</button>`).join('')}${DS.me?`<button class="btn sm alt" data-rx="dhide">${DS.hide?'Show my lines':'🙈 Hide my lines (rehearse)'}</button>`:''}<button class="btn sm" data-rx="dplay">▶ Listen to the scene</button><button class="btn sm alt" data-rx="dstop">■ Stop</button></div>
  <div class="sec dlg">${lines}</div>
-   <details class="sec card"><summary><b>Original rehearsal continuation</b></summary><p class="muted">Speakopat Studio improvisation practice. These lines are additional practice material.</p>
-   <div class="dlg">${SPKDRAMASTUDIO.continuation(d).map(([c,t])=>'<div class="dline"><b>'+esc(c)+':</b> '+sayBtn(t)+' '+esc(t)+'</div>').join('')}</div></details>
-   <div class="row sec">${DR.filter(x=>x.play===d.play&&x.id!==d.id).map(x=>'<a class="btn sm alt" href="#scene-'+esc(x.id)+'">'+esc(x.scene)+'</a>').join('')}</div>
+   ${d.mine?'':`<details class="sec card"><summary><b>Original rehearsal continuation</b></summary><p class="muted">Speakopat Studio improvisation practice. These lines are additional practice material.</p>
+   <div class="dlg">${SPKDRAMASTUDIO.continuation(d).map(([c,t])=>'<div class="dline"><b>'+esc(c)+':</b> '+sayBtn(t)+' '+esc(t)+'</div>').join('')}</div></details>`}
+   <div class="row sec">${(d.sibs||DR.filter(x=>x.play===d.play)).filter(x=>x.id!==d.id).map(x=>'<a class="btn sm alt" href="#scene-'+esc(x.id)+'">'+esc(x.scene)+'</a>').join('')}</div>
  ${d.words&&d.words.length?`<div class="sec card"><h3 style="margin-top:0">📖 Words</h3><ul class="ex">${d.words.map(([w,m])=>`<li>${sayBtn(w)}<span><b>${esc(w)}</b> = ${esc(m)}</span></li>`).join('')}</ul></div>`:''}
  ${d.tips&&d.tips.length?`<div class="sec card"><h3 style="margin-top:0">🗣 Pronunciation & acting tips</h3><ul>${d.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:''}
  ${d.qs&&d.qs.length?`<div class="sec card"><h3 style="margin-top:0">💬 Talk about it</h3><ul class="ex">${d.qs.map(q=>`<li>${sayBtn(q)}<span>${esc(q)}</span></li>`).join('')}</ul></div>`:''}
@@ -1916,6 +1916,7 @@ const writing=GIT?null:SPKWRITE.create({app,esc,store,sayBtn,addXP,notify,refres
 if(writing){const cardBefore=wCard,viewBefore=writeView;wCard=function(w){return cardBefore(w)+writing.cardButton(w);};writeView=function(){return viewBefore.apply(this,arguments).replace('</h1>','</h1><div class="row learn-extra" style="margin-bottom:8px">'+writing.button+'</div>').replace('<div class="sec"><h2>Your writing</h2>','<div id="wsample"></div>$&');};}
 const lgs=GIT?null:SPKLGS.create({app,esc,store,sayBtn,addXP,track,notify,startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone,texts:SPKLGSTEXT});
 const examBuilder=GIT?null:SPKEXAM.create({app,esc,store,notify,refresh:()=>route(),lgs,bankText:SPKEXAMBANK});
+const dramaMaker=GIT?null:SPKDRAMAMAKER.create({app,esc,store,refresh:()=>route(),plotsText:SPKDRAMAPLOTS});window.SPKMYDRAMA=dramaMaker;
 const oldLearnGuide=learn;
 learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec learn-extra">'+(!GIT?'<a class="btn" href="#bastan-sona">Baştan Sona İngilizce</a>'+lgs.button+examBuilder.button+writing.button:'')+'<a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a><a class="btn alt" href="#literature">📚 Literature</a><a class="btn alt" href="#dictionary">📖 Dictionary</a></div>');};
 const oldVocabGuide=vocabHome;
@@ -1932,7 +1933,7 @@ const maze=window.SPKMAZE?.create({app,esc,store,startSound:playStartQ,answerSou
  }});
 const previousRoute=route;
 route=function(){if(window.SPKVERSE?.active())return;if(window.SPKDOGA?.has(location.hash.slice(1))&&SPKDOGA.open(location.hash.slice(1)))return; // oturum yenilenince oyun baştan yüklenmesin
- if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||lgs?.route()||examBuilder?.route()||writing?.route()||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
+ if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||lgs?.route()||examBuilder?.route()||dramaMaker?.route()||writing?.route()||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;
 quizView=function(){if(Q&&Q.i<Q.pool.length&&(soundedQuiz!==Q||soundedIndex!==Q.i)){const opening=soundedQuiz!==Q&&Q.i===0;soundedQuiz=Q;soundedIndex=Q.i;opening?playStartQ():playNewQ();}return renderQuiz.apply(this,arguments);};
 SPKMULTISOURCES.install(app);
