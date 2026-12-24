@@ -48,6 +48,7 @@ const delay=n=>new Promise(r=>setTimeout(r,n));let chrome,ws;
  assert.ok(await evalJS("document.querySelector('#verse h1').textContent.includes('Live Code')"));
  await nav('grammar-verse');
  assert.ok(await evalJS("!!document.querySelector('.verse-hero')"));
+ assert.equal(await evalJS("Array.from(document.querySelectorAll('.verse-card a')).filter(link=>link.hash.startsWith('#grammar-verse-arcade/')).length"),7);
  await evalJS("document.querySelector('[data-verse=practice]').click();document.querySelector('[name=topic]').checked=true;document.querySelector('[data-setup] button').click()");
  assert.ok(await evalJS("document.querySelectorAll('.verse-option').length===4"));
  await nav('grammar-verse-live');

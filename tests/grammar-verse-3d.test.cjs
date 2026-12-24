@@ -8,6 +8,7 @@ test('the seven Arcade options ship actual compiled 3D engines and distinct stor
   const html=content(id+'.html');
   assert.ok(html.includes('createElementNS'),id+' creates its canvas at runtime');
   assert.ok(/WebGLRenderer|WebGL/.test(html),id+' includes renderer code');
+  for(const name of ['Osman Efe Teacher','Voleybolcu Elif','Ece','Mina'])assert.ok(html.includes(name),id+' includes '+name);
   assert.ok(html.includes(game.title+' · Grammar Verse'));
   assert.ok(html.includes('window.V3_MODE='+JSON.stringify(id)));
   assert.ok(!html.includes('window.parent.DOGA_NET'));
@@ -30,12 +31,12 @@ test('Grammar Verse bridge uses a separate school and mode namespace',()=>{
 test('the English tasks feed actual movement, match energy and native question handlers',()=>{
  const syntax=content('sprint.html'),shots=content('shots.html'),clash=content('clash.html'),relay=content('relay.html');
  assert.ok(syntax.includes('this.verseBoost>0'));
- assert.ok(syntax.includes('se.launch()'));
+ assert.match(syntax,/verseBoost=5;[^;]*\.pow\.rocket<=0/);
  assert.ok(shots.includes('player.pow=Math.min(600'));
  assert.ok(clash.includes('player.en=Math.min(100'));
  assert.ok(relay.includes('p.sc=Math.min(1000'));
  assert.ok(content('decks.html').includes('window.V3.nativeQuestion(t.next())'));
- assert.ok(content('story.html').includes('Nd(target)'));
+ assert.match(content('story.html'),/if\(Rn\[target\]&&at\.r!==target\)\{\w+\(target\);return true\}/);
  assert.ok(content('reddertude.html').includes('sn.findIndex(character=>character.id==="redder")'));
 });
 
