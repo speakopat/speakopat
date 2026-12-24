@@ -5,13 +5,14 @@ import { createSchoolLive } from './school-live.js';
 import { createJourneyLive } from './journey-live.js';
 import { createTeacherResources } from './teacher-resources.js';
 import { createTeacherPanel, addAnswer, cleanProgress } from './teacher-panel.js';
+import { createAccountDelete } from './account-delete.js';
 import { FIREBASE_CONFIG } from './firebase-config.js';
 
 const A = window.SPKAPP;
 const { esc, notify, store, shuffle, U, PK, CLASSES } = A;
 const CLS = CLASSES.map(n => ({ id: n.replace('/', ''), name: n })); // 9A, 10A, 11A, 11B
 const clsName = id => (CLS.find(c => c.id === id) || { name: id || '' }).name;
-const ROUTES = ['tresources','jlive','slive','account','school', 'login', 'class', 'rank', 'chat', 'dm', 'live', 'teacher', 'media', 'profile', 'classstory'];
+const ROUTES = ['hesapsil','tresources','jlive','slive','account','school', 'login', 'class', 'rank', 'chat', 'dm', 'live', 'teacher', 'media', 'profile', 'classstory'];
 const ready = !!(FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey);
 
 let authReady = false, fb = null, me = null, profile = null, schoolProfile = null, schoolOff = null, family = null, isAdmin = false, unsub = [];
@@ -20,6 +21,7 @@ const schoolLive=createSchoolLive({context:()=>({fb,me}),esc,units:U});
 const journeyLive=createJourneyLive({context:()=>({fb,me}),esc,store});
 const teacherPanel=createTeacherPanel({esc,store});
 const teacherResources=createTeacherResources({context:()=>({fb,me,isAdmin}),esc});
+const accountDelete=createAccountDelete({context:()=>({fb,me,isAdmin,schoolProfile,classes:CLS.map(c=>c.id)}),esc,clearDevice:()=>{for(const k of Object.keys(localStorage))if(/^(spk[._-]|d105_|doga_|kafa_)/.test(k))localStorage.removeItem(k)}});
 const S = { tclass: store.get('tclass', '9A'), chatCls: null, dmWith: null, game: null, pin: null };
 
 function weekId(d = new Date()) {
@@ -146,13 +148,15 @@ function badge() {
 
 /* ---------- views ---------- */
 function has(h) { return ROUTES.includes(h.split('-')[0]) }
-function tab(h) { return h === 'jlive' ? 'journey' : h === 'school' || h === 'account' ? h : 'class' }
+function tab(h) { return h === 'jlive' ? 'journey' : h === 'hesapsil' ? 'account' : h === 'school' || h === 'account' ? h : 'class' }
+const accountLinks = h => ['account', 'school', 'class', 'login', 'profile'].includes(h) ? `<p class="muted" style="margin-top:28px"><a href="gizlilik.html">Gizlilik politikası</a> · <a href="#hesapsil">Hesabımı sil</a></p>` : '';
 function view(h) {
   if(h==='slive')return schoolLive.view();
   if(h==='tresources')return teacherResources.view();
   if(h==='jlive')return journeyLive.view();
   if (h === 'school' || h === 'account') return school.view();
   clear();
+  if (h === 'hesapsil') return accountDelete.view();
   if (!ready) return `<h1>Class features</h1><p>Sınıf özellikleri henüz bağlanmadı. Öğretmen Firebase ayarlarını ekleyince giriş, sıralama ve sohbet açılacak.</p>`;
   if (!fb) return `<p class="muted">Connecting…</p>`;
   const r = h.split('-')[0];
@@ -556,6 +560,7 @@ setInterval(() => { document.querySelectorAll('[data-ends]').forEach(t => { cons
 
 /* ---------- live data per view ---------- */
 function bind(h) {
+  if(h==='hesapsil')return accountDelete.bind();
   if(h==='slive'||(h==='live'&&schoolProfile&&!isAdmin))return schoolLive.bind();
   if(h==='tresources')return teacherResources.bind();
   if(h==='jlive')return journeyLive.bind();
@@ -820,7 +825,7 @@ function renderActivity(m) {
 }
 
 window.DOGA_CTX = () => ({ fb, me, authReady, name: profile?.name || schoolProfile?.name || me?.displayName || '' });
-window.CLOUD = { has, tab, view, bind, addXP, track, userId:()=>me?.uid||"", getIdToken:()=>me?.getIdToken?.()||null, guestReady:()=>authReady&&!me };
+window.CLOUD = { has, tab, view: h => view(h) + accountLinks(h), bind, addXP, track, userId:()=>me?.uid||"", getIdToken:()=>me?.getIdToken?.()||null, guestReady:()=>authReady&&!me };
 badge();
 boot().catch(e => console.error('Class features could not start', e));
 if (location.hash.slice(1).split('-')[0] && has(location.hash.slice(1))) A.route();
