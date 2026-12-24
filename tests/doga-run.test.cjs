@@ -42,3 +42,13 @@ test('Cinematic intro plays once per visit and then loads the game',()=>{
  on.message.forEach(f=>f({source:made[0].contentWindow,data:{dogaIntro:'bitti'}}));assert.equal(frame.src,'doga-kart/index.html');assert.ok(made[0].gone);
  assert.match(w.SPKDOGA.view('doga-run'),/ src="doga-run\/index\.html"/);
 });
+test('iPad and iPhone never use Safari full screen, the page-filling mode opens instead',async()=>{
+ for(const own of [true,false]){
+  let native=0,fills=[];const cls={add(){},remove(){},toggle(){}},frame={dataset:{game:'doga-run'},addEventListener(){},requestFullscreen(){native++;return Promise.resolve();},parentNode:{classList:{toggle:(k,v)=>fills.push([k,v])}}},els={dogaFrame:frame,dogaFull:{},dogaExit:{},dogaIntroBtn:{}};
+  const w={SPKOWNFULL:own,addEventListener(){},scrollTo(){}};vm.runInNewContext(read('doga-run.js'),{window:w,document:{getElementById:i=>els[i]||null,documentElement:{classList:cls}},location:{},setTimeout:()=>1,clearTimeout(){}});
+  w.SPKDOGA.mount();els.dogaFull.onclick();await null;assert.equal(native,own?0:1);assert.deepEqual(fills,own?[['dogamax',true]]:[]);if(own){els.dogaExit.onclick();assert.deepEqual(fills.at(-1),['dogamax',false]);}
+ }
+ for(const f of ['maze.js','pomodoro.js','teacher-resources.js','grammar-verse-arcade.js','doga-run.js'])assert.match(read(f),/SPKOWNFULL/,f);
+ const flag=(ua,platform,maxTouchPoints)=>{const w={};vm.runInNewContext(/window\.SPKOWNFULL=[^;]+;/.exec(read('index.html'))[0],{window:w,navigator:{userAgent:ua,platform,maxTouchPoints}});return w.SPKOWNFULL;};
+ assert.equal(flag('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari','MacIntel',5),true,'iPad');assert.equal(flag('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari','MacIntel',0),false,'Mac');assert.equal(flag('Mozilla/5.0 (iPhone; CPU iPhone OS 18_5)','iPhone',5),true);assert.equal(flag('Mozilla/5.0 (Linux; Android 15)','Linux armv8',5),false);assert.equal(flag('Mozilla/5.0 (Windows NT 10.0)','Win32',10),false,'smart board');
+});

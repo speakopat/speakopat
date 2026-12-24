@@ -25,9 +25,9 @@
   const ac=()=>{if(f.dataset.src){f.src=f.dataset.src;f.removeAttribute('data-src');}};
   if(f.dataset.src)intro(ac);document.getElementById('dogaIntroBtn').onclick=()=>intro(()=>f.contentWindow?.focus());
   f.addEventListener('load',()=>f.contentWindow?.focus());
-  // iPhone'da gerçek tam ekran yok: oyun sayfanın tamamını kaplar, ✕ ile çıkılır
+  // iPhone'da gerçek tam ekran yok, iPad'inki de aşağı kaydırınca kapanıyor (SPKOWNFULL): oyun sayfanın tamamını kaplar, ✕ ile çıkılır
   const fill=on=>{f.parentNode.classList.toggle('dogamax',on);document.documentElement.classList.toggle('pdf-full',on);if(on)window.scrollTo(0,0);f.contentWindow?.focus();};
-  b.onclick=()=>{const go=f.requestFullscreen||f.webkitRequestFullscreen;if(!go)return fill(true);try{Promise.resolve(go.call(f)).then(()=>f.contentWindow?.focus()).catch(()=>fill(true));}catch{fill(true);}};
+  b.onclick=()=>{const go=!window.SPKOWNFULL&&(f.requestFullscreen||f.webkitRequestFullscreen);if(!go)return fill(true);try{Promise.resolve(go.call(f)).then(()=>f.contentWindow?.focus()).catch(()=>fill(true));}catch{fill(true);}};
   document.getElementById('dogaExit').onclick=()=>fill(false);
   window.addEventListener('hashchange',()=>document.documentElement.classList.remove('pdf-full'),{once:true});
  }

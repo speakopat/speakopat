@@ -188,7 +188,7 @@ ol.facts li{display:flex;gap:8px;align-items:flex-start;margin:8px 0}.funcard .b
 <symbol id="spk" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
 </defs></svg>
 <main id="app"><p>Speakopat English is loading…</p></main>
-<script>window.SPKLANG=(function(){try{return localStorage.getItem("spk.lang")==="\"it\""?"it":"en"}catch(e){return "en"}})();document.write(SPKLANG==="it"?'<script src="data-it.js"><\/script>':'<script src="data.js"><\/script><script src="packs.js"><\/script>')</script>
+<script>/* iPad ve iPhone: Safari tam ekranında parmakla aşağı kaydırmak tam ekrandan çıkarıyor ve kapatılamıyor. Orada hep kendi tam ekranımız açılır. */window.SPKOWNFULL=/iP(ad|hone|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);window.SPKLANG=(function(){try{return localStorage.getItem("spk.lang")==="\"it\""?"it":"en"}catch(e){return "en"}})();document.write(SPKLANG==="it"?'<script src="data-it.js"><\/script>':'<script src="data.js"><\/script><script src="packs.js"><\/script>')</script>
 <script src="trivia-facts.js"></script>
 <script src="trivia-extra.js"></script>
 <script src="trivia-open.js"></script>
