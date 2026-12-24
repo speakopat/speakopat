@@ -222,7 +222,10 @@
     }
     // Konunun kendi cümleleri önce gelir; genel üreteç kalanı tamamlar.
     if (lang === 'en' && typeof SPKGRAMX !== 'undefined') for (const q of shuffle(SPKGRAMX.make(topic.id), random)) add(q);
-    const ids = generator && generator.forTopic ? generator.forTopic(topic.id) : [];
+    // Dersin kendi örnek ve hatalarından sorular.
+    if (lang === 'en' && typeof SPKNOTES !== 'undefined') for (const q of shuffle(SPKNOTES.questions(topic), random)) add(q);
+    // Başka konuların da karıştığı geniş havuzlar yalnız o karşılaştırmayı işleyen derslerde kullanılır.
+    const ids = (generator && generator.forTopic ? generator.forTopic(topic.id) : []).filter(id => lang !== 'en' || fits(id, topic.id));
     // Existing topic generators use Math.random synchronously. Seed it for a stable bank.
     const oldRandom = Math.random;
     try {
@@ -250,6 +253,11 @@
     if (grammarCache.size >= 12) grammarCache.delete(grammarCache.keys().next().value);
     grammarCache.set(key, bank); return bank;
   }
+  const WIDE = {'x:conj':[],'x:modal':[],'x:adv':['goodwell'],'x:quant':['quantifiers','amounts'],'x:pron':['personal'],'x:pron2':[],'x:used':['habits','wishvswouldrather'],
+    'x:emb':['nounclause'],'x:ger':['gerinf','gerinfsim'],'x:inv':['inv-neg'],'x:prepx':['prepositions','preps2','inonat'],'x:rep':['repchanges'],'x:caus':['causative'],'x:wish':['wish','wishtypes','unrealpast'],
+    'x:passrep':['saidto','advpassive'],'x:partc':['participles','partypes','advparticiple'],rel:['defining','rel3'],cond:['cond12'],comp:['comparison'],mm:['manymuch','quantifiers'],
+    pass:['passive'],'vs:PS-PC':['present','presentforms'],'tense:PC':['pc'],'tense:PaC':['pastc'],'tense:PP':['ppres'],'tense:PaP':['pastperfs'],'tense:FP':['futperfs'],aan:['aan'],'x:art':['articles','theart']};
+  const fits = (pool, id) => !WIDE[pool] || WIDE[pool].includes(id);
   /* Aynı cümlenin farklı görevleri tek sınavda yan yana gelmesin: soruyu temel cümlesine indirger. */
   const baseKey = q => rawKey(q).replace(/["“”‘’']/g, '');
   function rawKey(q) {

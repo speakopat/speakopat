@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),W=require('../www/worksheet-maker.js'),U=require('../www/worksheet-ui.js'),{boot}=require('./features-harness.cjs');
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),BAD=/undefined|NaN|\[object|\{p\}|null|\s{2}| [.?!,]|\.\./;
-test('içerik: 54 konu, her cümlede bir doğru ve iki farklı yanlış, her konuda soru',()=>{
- assert.equal(W.TOPICS.length,54);assert.equal(new Set(W.TOPICS.map(t=>t.id)).size,54);
+test('içerik: 55 konu, her cümlede bir doğru ve iki farklı yanlış, her konuda soru',()=>{
+ assert.equal(W.TOPICS.length,55);assert.equal(new Set(W.TOPICS.map(t=>t.id)).size,55);
  for(const t of W.TOPICS){assert.ok(W.LEVELS.includes(t.lv),t.id);assert.ok(t.R.length&&t.Q.length&&t.W,t.id);assert.match(t.id,/^[a-z0-9]+$/);if(t.tense)assert.ok(t.T&&t.F.length>=4,t.id);else assert.ok(t.S.length>=8,t.id+t.S.length);
   for(const s of t.S){assert.equal(s.w.length,2);assert.equal(new Set([s.a[0],...s.w].map(x=>x.toLowerCase())).size,3,t.id+W.full(s));assert.doesNotMatch(W.full(s).replace(/^"[^"]+" /,''),BAD,W.full(s));}
   assert.ok(t.S.every(s=>s.hint)||t.S.some(s=>s.hint)||t.box,t.id+' boşluk doldurmada ne yazılacağı belli değil');}

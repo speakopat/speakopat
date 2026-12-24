@@ -419,6 +419,25 @@ S We live [further|farer|more far] from school than you do. (far)
 Q Which is more useful, a phone or a computer?|Is life in a village better than life in a city?|Are cats smarter than dogs?|How are you different from your best friend?|Was life easier for your grandparents?
 F is taller than you|gets up earlier than you|has longer hair than you|has a bigger family than you|is a faster runner than you|is more patient than you
 W Compare two places that you know well. Write ten sentences.
+@adjord|B1|Adjective order|Sıfat sırası|adjorder|
+R The usual order is: opinion, size, age, shape, colour, origin, material, purpose + noun.
+S I bought a [lovely small leather|small leather lovely|lovely leather small] bag in Florence. (leather / lovely / small)
+S My grandmother has a [beautiful old French|French old beautiful|French beautiful old] clock. (French / beautiful / old)
+S They live in a [charming little white|little charming white|white little charming] house by the sea. (white / little / charming)
+S We ate at a [long brown wooden|wooden long brown|long wooden brown] table. (brown / long / wooden)
+S He gave her a [gorgeous blue Indian|blue Indian gorgeous|Indian gorgeous blue] ring. (Indian / blue / gorgeous)
+S There is a [large round metal|round large metal|round metal large] mirror in the hall. (large / metal / round)
+S I found a [tiny ancient Roman|Roman ancient tiny|Roman tiny ancient] coin on the beach. (Roman / ancient / tiny)
+S He drives a [noisy old yellow|yellow old noisy|noisy yellow old] van. (yellow / old / noisy)
+S We watched a [brilliant new Korean|new brilliant Korean|Korean new brilliant] film last night. (Korean / brilliant / new)
+S My uncle sold his [huge modern Italian|Italian huge modern|modern huge Italian] boat. (Italian / huge / modern)
+S She keeps her keys in a [square black plastic|black square plastic|plastic square black] box. (black / plastic / square)
+S The museum has a [priceless Chinese glass|priceless glass Chinese|Chinese glass priceless] vase. (Chinese / glass / priceless)
+S Dad is wearing his [comfortable red running|running red comfortable|comfortable running red] shoes. (running / red / comfortable)
+S We need a [strong grey sleeping|sleeping grey strong|grey strong sleeping] bag for the trip. (grey / sleeping / strong)
+Q Can you describe your favourite jacket with three adjectives?|What is the most beautiful old building in your town?|What does your bag look like?|Which would you buy: a small new phone or a big old computer?|Can you describe a strange object that you have at home?
+F has a big black bag|lives in a small modern flat|has a lovely old photo at home|is wearing comfortable white shoes|has a tall young cousin
+W Write an advert for five things that you want to sell. Use two or three adjectives for each one.
 @superl|A2|Superlatives|En üstünlük|superlatives|
 R Short adjectives take the ... -est. Long adjectives take the most .... Good becomes the best and bad becomes the worst.
 S This is [the oldest|the most old|older] building in the city. (old)

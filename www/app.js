@@ -4,7 +4,7 @@ window.SPKAPP={};const LVS=['Pre-A1','A1','A2','B1','B2','C1','C2'],lvB=l=>l?`<s
 const V=SPK.vocab||[],WT=SPK.watch||[],LU=SPK.ling||[],PH=SPK.phon||{sounds:[],words:[]};
 const U=SPK.units,S=SPK.speaking,W=SPK.writing,PK=SPK.packs||[],CLASSES=['9/A','10/A','11/A','11/B'],app=document.getElementById('app');
 if(window.SPKLANG==='it')SPKPREA1.apply(S,'it');else SPKBANK.apply(S);
-if(window.SPKLANG!=='it')SPKGRAMX.attach(U);
+if(window.SPKLANG!=='it'){SPKGRAMX.attach(U);SPKNOTES.attach(U);}
 if(window.SPKLANG!=='it')U.push(SPKFOUNDATION.unit(),SPKADVANCED.unit('ydt',SPKADVQUESTIONS),SPKADVANCED.unit('yds',SPKADVQUESTIONS));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('spk.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('spk.'+k,JSON.stringify(v))}catch(e){}}};
@@ -119,7 +119,7 @@ function vocabLevel(lv){const L=vL(lv);if(!L)return vocabHome();
  <div class="grid">${L.sets.map(s=>`<a class="card unit" style="--c:var(--coral)" href="#vs-${s.id}"><h3>${esc(s.title)}</h3><p>${esc(s.tr)} · ${s.w.length} words</p><div class="bar"><i style="width:${vPct(s)}%"></i></div></a>`).join('')}</div>`}
 function vocabSetView(id){const r=vSet(id);if(!r)return vocabHome();const [L,s]=r;const i=L.sets.indexOf(s),nx=L.sets[i+1];if(onceToday('vread',id))setTimeout(()=>{notify('Word set opened: '+s.title+' (+5 XP)');addXP(5)},300);
  return `<a class="crumb" href="#vl-${vk(L)}">‹ ${esc(L.lv)} ${esc(L.exam)}</a><h1>${esc(s.title)} ${lvB(L.lv)}</h1><p class="muted" style="font-size:18px">${esc(s.tr)}</p>
- <ul class="ex wlist">${s.w.map(w=>`<li>${sayBtn(vClean(w[0]))}<span><b>${esc(vClean(w[0]))}</b> · ${esc(w[1])}<span class="ex2">${esc(w[2])}</span></span>${sayBtn(w[2])}<span></span></li>`).join('')}</ul>
+ <ul class="ex wlist">${s.w.map(w=>`<li>${sayBtn(vClean(w[0]))}<span><b>${esc(vClean(w[0]))}</b> · ${esc(w[1])}${!GIT&&window.SPKMATCH?.DEF.has(w[0])?`<span class="ex2" lang="en"><i>${esc(SPKMATCH.DEF.get(w[0]))}</i></span>`:""}<span class="ex2">${esc(w[2])}</span></span>${sayBtn(w[2])}<span></span></li>`).join('')}</ul>
  <div class="row sec"><a class="btn" href="#q-vs:${s.id}">Quiz (${s.w.length})</a><a class="btn alt" href="#q-vsc:${s.id}">Sentences</a><a class="btn alt" href="#q-vsp:${s.id}">Spelling</a><a class="btn alt" href="#fc-${s.id}">Flashcards</a><a class="btn alt" href="#vm-${s.id}">Match game</a>${nx?`<a class="btn alt" href="#vs-${nx.id}">Next: ${esc(nx.title)}</a>`:''}</div>`}
 const SU=()=>U.concat([{id:'gen',n:'★',title:'Cambridge-style speaking',color:'#e07a00'}]);
 const suName=u=>u.id==='gen'?u.title:`Unit ${u.n}: ${u.title}`;
@@ -1269,6 +1269,7 @@ if(GEN_EN){const E=GEN_EN;
  gcat('irr','Irregular verbs (V1–V2–V3)','More grammar',E.irrItem);gcat('aan','a / an','More grammar',E.aanItem);gcat('prep','in / on / at (time)','More grammar',E.prepItem);gcat('plur','Plurals','More grammar',E.plurItem);gcat('mm','much / many','More grammar',E.mmItem);}
 gcat('gram','All grammar topics (Excellence units)','Grammar',gFromTopics(isGram));
 gcat('vocab',GIT?'Vocabolario (tutti i livelli)':'Vocabulary (all levels)','Words & culture',gVocab);
+if(!GIT&&window.SPKMATCH)gcat('defs','English definitions → words','Words & culture',()=>{const L=SPKMATCH.words(V),q=L.length?SPKMATCH.defQuestion(gpick(L),L):null;return q&&gmc('Which word means: “'+q.q+'”?',q.a,q.o.filter(x=>x!==q.a),q.why)});
 gcat('idioms',GIT?'Espressioni e modi di dire':'Idioms & expressions','Words & culture',gIdiom);
 gcat('facts',GIT?'Curiosità':'Facts','Words & culture',gFacts);
 gcat('trivia',GIT?'Trivia (cultura generale)':'Trivia (general knowledge)','Words & culture',gTrivia2);
@@ -1940,11 +1941,13 @@ const examBuilder=GIT?null:SPKEXAM.create({app,esc,store,notify,refresh:()=>rout
 const dramaMaker=GIT?null:SPKDRAMAMAKER.create({app,esc,store,refresh:()=>route(),plotsText:SPKDRAMAPLOTS});window.SPKMYDRAMA=dramaMaker;
 const activities=window.SPKACT?.create({app,esc,store,refresh:()=>route()});
 const sheets=GIT?null:window.SPKSHEETUI?.create({app,esc,store,notify,addXP,answerSound,doneSound:playDone,siteTopic:id=>{for(const u of U){const t=u.topics.find(x=>x.id===id);if(t)return t;}return null;},vocab:()=>V.flatMap(L=>L.sets.map(s=>({id:s.id,title:s.title,level:L.lv,words:s.w})))});
-const todo=window.SPKTODO?.create({store,esc,notify});if(todo)SPKTODO.link=todo.link;const pomo=window.SPKPOMO?.create({store,esc,notify,todo,app});
+const advisor=GIT?null:window.SPKADVISOR?.mount({app,esc,store,lib:()=>({units:U,sheets:window.SPKSHEET,speaking:S,vocab:V.flatMap(L=>L.sets.map(s=>({title:s.title,level:L.lv,words:s.w})))})});
+const matchPages=GIT?null:window.SPKMATCH?.create({app,esc,store,addXP,ok:playOk,no:playFail,done:playDone,start:playStartQ,vocab:()=>V,gen:()=>GB});
+const todo=window.SPKTODO?.create({store,esc,notify});if(todo)SPKTODO.link=todo.link;const pomo=window.SPKPOMO?.create({store,esc,notify,todo,app,amb:window.SPKAMB});
 const oldLearnGuide=learn;
-learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec learn-extra">'+(!GIT?'<a class="btn" href="#bastan-sona">Baştan Sona İngilizce</a>'+lgs.button+examBuilder.button+writing.button+(sheets?.button||''):'')+'<a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a><a class="btn alt" href="#literature">📚 Literature</a><a class="btn alt" href="#dictionary">📖 Dictionary</a></div>');};
+learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec learn-extra">'+(!GIT?'<a class="btn" href="#bastan-sona">Baştan Sona İngilizce</a>'+lgs.button+examBuilder.button+writing.button+(sheets?.button||'')+(advisor?.button||''):'')+'<a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a><a class="btn alt" href="#literature">📚 Literature</a><a class="btn alt" href="#dictionary">📖 Dictionary</a></div>');};
 const oldVocabGuide=vocabHome;
-vocabHome=function(){return oldVocabGuide.apply(this,arguments).replace('</h1>','</h1>'+(!GIT?'<div class="row sec"><a class="btn" href="#phrasal">Phrasal verbs</a></div>':''));};
+vocabHome=function(){return oldVocabGuide.apply(this,arguments).replace('</h1>','</h1>'+(!GIT?'<div class="row sec"><a class="btn" href="#phrasal">Phrasal verbs</a>'+(matchPages?.vocabButton||'')+'</div>':''));};
 const deepLibrary=SPKDEEP.create({app,esc,sayBtn});
 const baseUnitWithDetails=unit;
 unit=function(id){const html=baseUnitWithDetails.apply(this,arguments);return html+(!GIT?deepLibrary.supplement(U.find(u=>u.id===id)):'');};
@@ -1957,7 +1960,7 @@ const maze=window.SPKMAZE?.create({app,esc,store,startSound:playStartQ,answerSou
  }});
 const previousRoute=route;
 route=function(){if(window.SPKVERSE?.active())return;const pomoOpen=pomo?.route();if(pomoOpen||todo?.route(app)){stopTimer();bStop();stopSong();return;}if(window.SPKDOGA?.has(location.hash.slice(1))&&SPKDOGA.open(location.hash.slice(1)))return; // oturum yenilenince oyun baştan yüklenmesin
- if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||lgs?.route()||examBuilder?.route()||dramaMaker?.route()||activities?.route()||sheets?.route()||writing?.route()||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
+ if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||lgs?.route()||examBuilder?.route()||dramaMaker?.route()||activities?.route()||sheets?.route()||advisor?.route()||matchPages?.route()||writing?.route()||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;
 quizView=function(){if(Q&&Q.i<Q.pool.length&&(soundedQuiz!==Q||soundedIndex!==Q.i)){const opening=soundedQuiz!==Q&&Q.i===0;soundedQuiz=Q;soundedIndex=Q.i;opening?playStartQ():playNewQ();}return renderQuiz.apply(this,arguments);};
 SPKMULTISOURCES.install(app);
