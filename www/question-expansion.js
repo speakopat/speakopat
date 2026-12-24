@@ -64,7 +64,9 @@
     return out;
   }
   const speakingCache = new Map();
+  /* İngilizce sorular elle yazılmış bankadan gelir (speaking-bank.js); sarmalama yalnızca İtalyanca içerikte kullanılır. */
   function speakingFor(items, lang) {
+    if (lang !== 'it') return [];
     items=items.filter(x=>x.lv!=='Pre-A1');
     if (!items.length) return [];
     const key = lang + ':' + items[0].u + ':' + items[0].t;
@@ -73,7 +75,7 @@
     for (const n of shuffle(Array.from({length:400}, (_,i)=>i),random)) {
       const base = items[Math.floor(n/20) % items.length];
       const q = contexts[Math.floor(n/20)][it] + (it ? ', rispondi. ' : ', answer this. ') + base.q + ' ' + tasks[n%20][it];
-      result.push({u:base.u,t:base.t,q,lv:base.lv,src:'practice'});
+      result.push({u:base.u,t:base.t,q,b:base.q,lv:base.lv,src:'practice'});
     }
     if (speakingCache.size >= 24) speakingCache.delete(speakingCache.keys().next().value);
     speakingCache.set(key, result);
@@ -98,7 +100,7 @@
       const texts = prompts(rows.map(x => x[1]), lang, 'fun:' + k);
       texts.forEach((q, i) => {
         const base = rows.find(x => q.includes(x[1])) || rows[i % rows.length];
-        f.funny.push([base[0], base[1] + ' ' + tasks[i % 20][it ? 1 : 0] + ' (' + contexts[Math.floor(i / 20)][it ? 1 : 0] + ')']);
+        f.funny.push([base[0], base[1] + ' ' + tasks[i % 20][it ? 1 : 0] + ' (' + contexts[Math.floor(i / 20)][it ? 1 : 0] + ')', base[1]]);
       });
     }
     const facts = (f.facts || []).slice();
@@ -120,7 +122,7 @@
     for (const w of writing) { if (!types.has(w.ty)) types.set(w.ty, []); types.get(w.ty).push(w); }
     for (const [ty, rows] of types) {
       const texts = prompts(rows.map(x => x.p), lang, 'writing:' + ty);
-      texts.forEach((p, i) => writing.push(Object.assign({}, rows.find(x=>p.includes(x.p)) || rows[i % rows.length], {p})));
+      texts.forEach((p, i) => { const base = rows.find(x=>p.includes(x.p)); writing.push(Object.assign({}, base || rows[i % rows.length], base ? {p, b: base.p} : {p})); });
     }
   }
 

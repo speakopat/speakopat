@@ -16,7 +16,7 @@ Yerel önizleme için Node.js kurulu bir ortamda proje kökünde `npm run serve`
 - **Practice** bölümünde her dilbilgisi konusu için 400 yeni soru havuzu bulunur. Ünite testleri ilgili konuların havuzlarından hazırlanır. Sorular 10'arlı sunulur ve aynı cihazda yakın tekrarlar önlenir.
 - **Speaking wheel** sorusunun altında **Generate similar questions** ile aynı konuya bağlı ek sorular gösterilir.
 - **Trivia talk** içinde film, dizi, video oyunları, spor, futbol, edebiyat ve gençlere yönelik trivia ayrı seçilebilir.
-- **Play → Speaking games** üzerinden konuşma düellosu, eleme turnuvası, takım yarışı ve Taboo başlatılabilir. Öğretmen süreyi ve konuşma puanlarını yönetir. Taboo'da yasak kelime ve doğru tahmin puanları öğretmen tarafından işaretlenir.
+- **Play → Speaking games** üzerinden konuşma düellosu, eleme turnuvası, takım yarışı ve Yasak Kelimeler başlatılabilir. Öğretmen süreyi ve konuşma puanlarını yönetir. Yasak Kelimeler'de yasak kelime ve doğru tahmin puanları öğretmen tarafından işaretlenir.
 - Eleme turnuvası bay geçen oyuncuları sonraki turlara taşır. Konuşma turnuvasında eşitlikte öğretmen son yanıtın galibini seçer.
 
 Yeni soruların bir bölümü mevcut soruların bağlam, sözcük ve görev değişimleriyle, trivia sorularının bir bölümü ise birden fazla bilgiyi eşleştirme yoluyla üretilir. Havuzdaki 400 soru, 400 bağımsız ve elle yazılmış bilgi anlamına gelmez. Sınıf oyunları aynı ekranda çalışır ve yerel tarayıcı belleğine kaydedilir. Cihazlar arası eşleştirme içermez.

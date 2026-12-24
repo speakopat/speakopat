@@ -104,7 +104,7 @@ function refreshSession(sections,lang,s,random=Math.random,progress=null){
  const rest=shuffle(pool.filter(x=>!chosen.has(x.ref)),random).slice(0,QUESTION_COUNT-recent.length);
  return {refresh:true,s,i:0,score:0,answered:false,tiles:[],questions:shuffle([...recent,...rest],random).map(({p,ref},i)=>makeQuestion(p,lang,['words','listen','build','speak','words'][i%5],all,ref,random))};
 }
-function create({app,store,esc,lang,speak,addXP,sections,startSound,questionSound,answerSound,doneSound}){
+function create({app,store,esc,lang,speak,addXP,track,sections,startSound,questionSound,answerSound,doneSound}){
  const storageKey='journey-v2-'+lang;
  function migrate(old){
   if(!old)return initial();
@@ -239,6 +239,7 @@ function create({app,store,esc,lang,speak,addXP,sections,startSound,questionSoun
   active.attempted=(active.attempted||0)+1;
   const q=active.questions[active.i];active.answered=true;active.ok=ok;if(ok)active.score++;
   if(!active.placement){p.mistakes=p.mistakes.filter(k=>k!==q.ref);if(!ok)p.mistakes.push(q.ref);p.mistakes=p.mistakes.slice(-100);save();}
+  const [rs,ru]=String(q.ref||'').split('/').map(Number),unit=sections[rs]?.units[ru];if(unit)track?.('Journey: '+unitTitle(unit),ok,q.translation||q.target,q.target);
   stopMic();answerSound?.(ok);paint();
  }
  function click(e){

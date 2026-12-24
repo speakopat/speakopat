@@ -4,20 +4,26 @@ import { createSchool } from './school.js';
 import { createSchoolLive } from './school-live.js';
 import { createJourneyLive } from './journey-live.js';
 import { createTeacherResources } from './teacher-resources.js';
+import { createTeacherPanel, addAnswer, cleanProgress } from './teacher-panel.js';
+import { createChatSafety, ACCEPT_TEXT } from './chat-safety.js';
+import { createAccountDelete } from './account-delete.js';
 import { FIREBASE_CONFIG } from './firebase-config.js';
 
 const A = window.SPKAPP;
 const { esc, notify, store, shuffle, U, PK, CLASSES } = A;
 const CLS = CLASSES.map(n => ({ id: n.replace('/', ''), name: n })); // 9A, 10A, 11A, 11B
 const clsName = id => (CLS.find(c => c.id === id) || { name: id || '' }).name;
-const ROUTES = ['tresources','jlive','slive','account','school', 'login', 'class', 'rank', 'chat', 'dm', 'live', 'teacher', 'media', 'profile', 'classstory'];
+const ROUTES = ['hesapsil','tresources','jlive','slive','account','school', 'login', 'class', 'rank', 'chat', 'dm', 'live', 'teacher', 'media', 'profile', 'classstory'];
 const ready = !!(FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey);
 
 let authReady = false, fb = null, me = null, profile = null, schoolProfile = null, schoolOff = null, family = null, isAdmin = false, unsub = [];
 const school = createSchool(() => ({fb, me}));
 const schoolLive=createSchoolLive({context:()=>({fb,me}),esc,units:U});
 const journeyLive=createJourneyLive({context:()=>({fb,me}),esc,store});
+const teacherPanel=createTeacherPanel({esc,store});
 const teacherResources=createTeacherResources({context:()=>({fb,me,isAdmin}),esc});
+const safety=createChatSafety({context:()=>({fb,me}),store,esc});
+const accountDelete=createAccountDelete({context:()=>({fb,me,isAdmin,schoolProfile,classes:CLS.map(c=>c.id)}),esc,clearDevice:()=>{for(const k of Object.keys(localStorage))if(/^(spk[._-]|d105_|doga_|kafa_)/.test(k))localStorage.removeItem(k)}});
 const S = { tclass: store.get('tclass', '9A'), chatCls: null, dmWith: null, game: null, pin: null };
 
 function weekId(d = new Date()) {
@@ -64,7 +70,9 @@ async function boot() {
       if (profile) unsub.push(fb.onSnapshot(fb.doc(fb.db, 'users', u.uid), s => { profile = s.data() || profile }));
     }
     window.SPKCLASSOPATCLOUD = isAdmin ? schoolClassApi() : null;
-    badge(); loadExtra(); loadSounds(); loadWatch(); A.route();
+    badge(); loadExtra(); loadSounds(); loadWatch();
+    // Writing, yazma dersleri ve Speaking çarkı hesaba bağlı değil: geç gelen giriş bilgisi dönen çarkı ya da açık örneği silmesin
+    if (!/^#(write$|writing-|speak$|speak-|lgs|exam|drama-maker|activities)/.test(location.hash)) A.route();
   });
 }
 
@@ -118,6 +126,23 @@ function addXP(n, info) {
     try { await fb.updateDoc(ref, data) } catch (e) { console.warn(e) }
   }, 1200);
 }
+/* Konu ve yanlış kaydı: yalnızca onaylı sınıf öğrencisi için, öğretmen panelinde görünür (progress/{uid}) */
+let prg = null, prgUid = '', prgWait = [], prgT = null, prgBusy = false;
+async function saveProgress() {
+  clearTimeout(prgT); prgT = null; if (prgBusy || !prgWait.length || !me || !profile?.approved) return;
+  const uid = me.uid, cls = profile.cls, ref = fb.doc(fb.db, 'progress', uid); prgBusy = true; const job = prgWait; prgWait = [];
+  try {
+    if (!prg || prgUid !== uid) { const s = await fb.getDoc(ref); prg = cleanProgress(s.exists() ? s.data() : null); prgUid = uid; }
+    const next = job.filter(x => x.uid === uid).reduce(addAnswer, prg); prg = next;
+    await fb.setDoc(ref, { cls, topics: next.topics, miss: next.miss, updatedAt: fb.serverTimestamp() });
+  } catch (e) { if (e?.code === 'unavailable' && prgWait.length < 200) prgWait = job.concat(prgWait); else console.warn('progress', e?.code || e); }
+  prgBusy = false; if (prgWait.length && !prgT) prgT = setTimeout(saveProgress, 15000);
+}
+function track(t, ok, q, r) {
+  if (!fb || !me || !profile || profile.role !== 'student' || !profile.approved) return;
+  prgWait.push({ uid: me.uid, t, ok: !!ok, q, r, at: Date.now() }); if (!prgT) prgT = setTimeout(saveProgress, 8000);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveProgress(); });
 function badge() {
   const t = document.querySelector('#tabs a[data-t="class"]');
   if (t) t.lastChild.textContent = me ? (isAdmin ? 'Teacher' : 'Class') : 'Sign in';
@@ -125,13 +150,15 @@ function badge() {
 
 /* ---------- views ---------- */
 function has(h) { return ROUTES.includes(h.split('-')[0]) }
-function tab(h) { return h === 'jlive' ? 'journey' : h === 'school' || h === 'account' ? h : 'class' }
+function tab(h) { return h === 'jlive' ? 'journey' : h === 'hesapsil' ? 'account' : h === 'school' || h === 'account' ? h : 'class' }
+const accountLinks = h => ['account', 'school', 'class', 'login', 'profile'].includes(h) ? `<p class="muted" style="margin-top:28px"><a href="gizlilik.html">Gizlilik politikası</a> · <a href="kullanim-kosullari.html">Kullanım koşulları</a> · <a href="#hesapsil">Hesabımı sil</a></p>` : '';
 function view(h) {
   if(h==='slive')return schoolLive.view();
   if(h==='tresources')return teacherResources.view();
   if(h==='jlive')return journeyLive.view();
   if (h === 'school' || h === 'account') return school.view();
   clear();
+  if (h === 'hesapsil') return accountDelete.view();
   if (!ready) return `<h1>Class features</h1><p>Sınıf özellikleri henüz bağlanmadı. Öğretmen Firebase ayarlarını ekleyince giriş, sıralama ve sohbet açılacak.</p>`;
   if (!fb) return `<p class="muted">Connecting…</p>`;
   const r = h.split('-')[0];
@@ -168,6 +195,7 @@ function loginView() {
    <label>Class code<br><input class="namein" id="jcode" maxlength="12" required autocomplete="off"></label>
    <label>Username<br><input class="namein" id="juser" maxlength="20" required autocomplete="username" placeholder="ozank9a"></label>
    <label>PIN (6 digits)<br><input class="namein" id="jpin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="new-password"></label>
+   <p><label><input type="checkbox" id="jterms" required> ${ACCEPT_TEXT}</label></p>
    <div class="row" style="margin-top:12px"><button class="btn">Join</button><span id="lmsg" class="muted"></span></div></form>`;
   else if (mode === 'in') form = `<form id="inf" class="qcard" style="max-width:520px">
    <label>Username<br><input class="namein" id="iuser" required autocomplete="username"></label>
@@ -176,7 +204,7 @@ function loginView() {
   else form = `<form id="tf" class="qcard" style="max-width:520px">
    <label>Account email<br><input class="namein" id="temail" type="email" required autocomplete="email"></label>
    <label>Password<br><input class="namein" id="tpass" type="password" minlength="8" required autocomplete="current-password"></label>
-   <div class="row" style="margin-top:12px"><button class="btn" data-tm="in">Sign in</button>${mode === 'family' ? '' : '<button class="btn alt" data-tm="up">Create teacher account</button>'}<span id="lmsg" class="muted"></span></div></form>`;
+   <div class="row" style="margin-top:12px"><button class="btn" data-tm="in">Sign in</button>${mode === 'family' ? '' : '<button class="btn alt" data-tm="up">Create teacher account</button>'}<span id="lmsg" class="muted"></span></div>${mode === 'family' ? '' : '<p class="muted">Öğretmen hesabı açarak <a href="kullanim-kosullari.html">kullanım koşullarını</a> kabul edersin.</p>'}</form>`;
   return `<h1>${me ? 'Account' : 'Join Speakopat'}</h1>${me ? `<p>Signed in. <button class="btn sm alt" id="signout">Sign out</button></p>` : tabs + form}`;
 }
 
@@ -268,13 +296,14 @@ function bindProfile() {
   el('avatar-clear').onclick = () => { avatarDraft = ''; preview(); msg('Save to remove.'); };
   el('avatar-file').onchange = async e => { try { avatarDraft = await SPKAVATAR.resize(e.target.files[0]); preview(); msg('Save to apply.'); } catch (err) { msg(err.message); } };
   el('avatar-save').onclick = async () => { const b = el('avatar-save'); b.disabled = true; try {
+    if (/^data:/.test(avatarDraft || '')) { await safety.load(); if (!safety.accepted()) { el('avatar-msg').innerHTML = `Fotoğraf yüklemeden önce: <label><input type="checkbox" id="avatar-terms"> ${ACCEPT_TEXT}</label>`; el('avatar-terms').onchange = async e => { if (e.target.checked) { await safety.accept(); el('avatar-save')?.click() } }; return } }
     await fb.updateDoc(fb.doc(fb.db, 'users', me.uid), { avatar: avatarDraft || '', updatedAt: fb.serverTimestamp() });
     msg('Profile picture saved.');
   } catch (err) { msg('Kaydedilemedi: ' + (err.code || err.message)); } finally { b.disabled = false; } };
 }
 function classView() {
   const c = profile.cls;
-  return `<h1>${esc(clsName(c))}</h1><p class="muted">Merhaba ${esc(profile.name)}! Bu haftaki XP'n: <b>${profile.weekId === weekId() ? profile.weekXP || 0 : 0}</b> · Toplam: <b>${profile.xpTotal || 0}</b></p>
+  return `<h1>${esc(clsName(c))}</h1><p class="muted">Merhaba ${esc(profile.name)}! Bu haftaki XP'n: <b>${profile.weekId === weekId() ? profile.weekXP || 0 : 0}</b> · Toplam: <b>${profile.xpTotal || 0}</b></p><p class="muted">Öğretmenin, sana yardım edebilmek için konu başarını ve son yanlışlarını görebilir.</p>
   <div class="grid">
    <a class="card" href="#classstory"><b>Class story</b><div class="muted">Sınıf duyuruları</div></a>
      <a class="card" href="#profile"><b>My profile</b><div class="muted">Profil fotoğrafını seç</div></a>
@@ -300,7 +329,7 @@ function chatView(cid) {
   ${isAdmin ? `<div class="row" style="margin-bottom:10px">${CLS.map(x => `<a class="btn sm ${x.id === c ? '' : 'alt'}" href="#chat-${x.id}">${x.name}</a>`).join('')}</div>` : ''}
   <p class="muted">Kurallar: İngilizce yazmaya çalış, kibar ol, kişisel bilgi (telefon, adres, şifre) paylaşma. Öğretmenin tüm mesajları görebilir.</p>
   <div id="msgs" class="qcard" style="max-height:60vh;overflow:auto;display:grid;gap:8px"><span class="muted">Loading…</span></div>
-  <form id="chatf" class="row" style="margin-top:10px"><input class="namein" id="chatin" maxlength="300" autocomplete="off" placeholder="Write in English…" style="flex:1"><button class="btn">Send</button></form><div id="chatmsg" class="muted"></div>`;
+  <form id="chatf" class="row" style="margin-top:10px"><input class="namein" id="chatin" maxlength="300" autocomplete="off" placeholder="Write in English…" style="flex:1"><button class="btn">Send</button></form><div id="chatmsg" class="muted" role="status"></div><div id="blockbox"></div>`;
 }
 function dmView(sid) {
   if (isAdmin && !sid) return `<a class="crumb" href="#teacher">‹ Teacher</a><h1>Messages</h1><div id="dmlist" class="muted">Loading…</div>`;
@@ -325,9 +354,9 @@ function teacherView() {
    <a class="card" href="#rank"><b>Rankings</b><div class="muted">Sınıf ve okul</div></a>
    <a class="card" href="#media"><b>Videos & songs</b><div class="muted">Klip ve şarkı etkinlikleri ekle</div></a>
   </div>
+  ${teacherPanel.view()}
   <div class="sec qcard"><h2>${clsName(c)} settings</h2><div id="tset" class="muted">Loading…</div></div>
   <div class="sec"><h2>Waiting for approval</h2><div id="tpend" class="muted">Loading…</div></div>
-  <div class="sec"><h2>Students in ${clsName(c)}</h2><div id="tstud" class="muted">Loading…</div></div>
   <div class="sec"><h2>Reports</h2><div id="trep" class="muted">Loading…</div></div>
   <div class="sec qcard"><h2>Speaking question bank</h2><p class="muted">500 soruluk kitaptaki soruları sadece onaylı öğrencilerin görmesi için buradan bir kez yükle (speaking-questions-500.json).</p><div class="row"><label class="btn sm" for="qimp">Import question file</label><input id="qimp" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"><span id="qimpmsg" class="muted">${extraLoaded ? 'Question bank is loaded.' : ''}</span></div></div>
   <div class="sec qcard"><h2>Class sounds</h2><p class="muted">Buraya bir kez yüklediğin sesler tüm öğrencilerin cihazında otomatik çalar (sadece giriş yapan onaylı öğrenciler). Öğrenci kendi Me sayfasında başka bir ses seçerse onunki çalar.</p>
@@ -348,7 +377,7 @@ function hostView() {
     const grp = (title, inner, open) => `<details class="lgrp" ${open ? 'open' : ''}><summary><b>${title}</b> <button type="button" class="btn sm alt" data-all>all</button></summary><div class="lgrid">${inner}</div></details>`;
     const unitBlock = u => `<div class="lunit"><b>${esc((u.ling ? '' : 'Unit ') + u.n + ': ' + u.title)}</b>${cb('u:' + u.id, 'Whole unit')}${u.topics.map(t => cb('t:' + t.id, esc(t.title), t.lv || '')).join('')}</div>`;
     const lit = LU.filter(u => u.lit), exam = LU.filter(u => u.exam), other = LU.filter(u => !u.lit && !u.exam);
-    return `<a class="crumb" href="#teacher">‹ Teacher</a><h1>Live game</h1><p class="muted">Kahoot gibi: konuları, becerileri ve soru tiplerini seç, oyunu kur. Öğrenciler kendi telefonlarından <b>Class → Live game</b> sayfasına PIN girerek katılır. Birden fazla sınıf seçersen sınıflar birbirine karşı yarışır.</p>
+    return `<a class="crumb" href="#teacher">‹ Teacher</a><h1>Live game</h1><p class="muted">Canlı bilgi yarışması: konuları, becerileri ve soru tiplerini seç, oyunu kur. Öğrenciler kendi telefonlarından <b>Class → Live game</b> sayfasına PIN girerek katılır. Birden fazla sınıf seçersen sınıflar birbirine karşı yarışır.</p>
     <form id="hostf" onsubmit="return false" class="qcard" style="max-width:980px">
      <h2 style="margin-top:0">1. Topics & skills</h2><p class="muted">İstediğin kadar seç; sorular hepsinden karışık gelir.</p>
      ${grp('🎮 Game packs', PK.map(p => cb('p:' + p.id, esc(p.title), p.cefr || p.lv || '')).join(''), true)}
@@ -535,6 +564,7 @@ setInterval(() => { document.querySelectorAll('[data-ends]').forEach(t => { cons
 
 /* ---------- live data per view ---------- */
 function bind(h) {
+  if(h==='hesapsil')return accountDelete.bind();
   if(h==='slive'||(h==='live'&&schoolProfile&&!isAdmin))return schoolLive.bind();
   if(h==='tresources')return teacherResources.bind();
   if(h==='jlive')return journeyLive.bind();
@@ -571,6 +601,7 @@ function bindLogin() {
       try {
         await fb.setDoc(fb.doc(fb.db, 'users', cred.user.uid), { name, username: user.toLowerCase(), cls, joinCode: code, role: 'student', approved: false, muted: false, xpTotal: 0, weekXP: 0, weekId: weekId(), streak: 0, todayXP: 0, createdAt: fb.serverTimestamp(), updatedAt: fb.serverTimestamp() });
       } catch (err) { await cred.user.delete().catch(() => { }); return msg(err.code === 'permission-denied' ? 'Sınıf kodu yanlış. Öğretmenine sor.' : 'Firestore hazır değil (' + (err.code || err.message) + '). Firebase Console → Firestore Database → Create database ve kuralları yayınla.') }
+      await safety.accept(cred.user.uid);
       profile = (await fb.getDoc(fb.doc(fb.db, 'users', cred.user.uid))).data(); notify('Welcome to ' + clsName(cls) + '!'); location.hash = 'class'; A.route();
     } catch (err) { msg(err.code === 'auth/email-already-in-use' ? 'Bu kullanıcı adı alınmış.' : authErr(err)) }
   };
@@ -611,23 +642,37 @@ function msgHtml(m, id, mod) {
   const mine = m.uid === me.uid;
   return `<div style="justify-self:${mine ? 'end' : 'start'};max-width:85%;background:${mine ? 'color-mix(in srgb,var(--sun) 40%,var(--bg))' : 'var(--bg)'};border:2px solid var(--line);border-radius:14px;padding:6px 10px">
    <div style="font-size:13px" class="muted"><b>${esc(m.name || 'Teacher')}</b> · ${fmtT(m.t)}</div><div>${m.hidden ? '<i class="muted">Removed by teacher</i>' : esc(m.text)}</div>
-   ${mod ? `<div class="row" style="gap:6px;margin-top:4px">${isAdmin ? `<button class="btn sm alt" data-hide="${id}">${m.hidden ? 'Show' : 'Hide'}</button><button class="btn sm alt" data-mute="${esc(m.uid)}">Mute writer</button>` : !mine && !m.hidden ? `<button class="btn sm alt" data-report="${id}">Report</button>` : ''}</div>` : ''}</div>`;
+   ${mod ? `<div class="row" style="gap:6px;margin-top:4px">${isAdmin ? `<button class="btn sm alt" data-hide="${id}">${m.hidden ? 'Show' : 'Hide'}</button><button class="btn sm alt" data-mute="${esc(m.uid)}">Mute writer</button>` : !mine && !m.hidden ? `<button class="btn sm alt" data-report="${id}">Report</button><button class="btn sm alt" data-block="${esc(m.uid)}">Block</button>` : ''}</div>` : ''}</div>`;
 }
-function bindChat() {
+// Öğrenci yazışma ekranlarını kullanım koşullarını kabul edince görür.
+async function termsOk(form) {
+  if (isAdmin) return true; const box = el('msgs'); await safety.load(); if (!box || el('msgs') !== box) return false; if (safety.accepted()) return true;
+  el(form).style.display = 'none'; box.style.maxHeight = 'none'; box.innerHTML = safety.gateHtml(); el('termsf').onsubmit = async e => { e.preventDefault(); e.target.querySelector('button').disabled = true; await safety.accept(); A.route() }; return false;
+}
+async function bindChat() {
+  if (!await termsOk('chatf')) return;
   const c = S.chatCls, col = fb.collection(fb.db, 'classes', c, 'messages'), box = el('msgs');
+  let last = []; const seen = d => isAdmin || !safety.isBlocked(d.data().uid);
+  const draw = () => { box.innerHTML = last.filter(seen).map(d => msgHtml(d.data(), d.id, true)).join('') || '<span class="muted">No messages yet. Say hello in English!</span>' };
+  const drawBlocked = async () => { const b = el('blockbox'); if (!b || isAdmin) return; const h = await safety.listHtml(); if (el('blockbox') === b) b.innerHTML = h };
+  drawBlocked(); if (el('blockbox')) el('blockbox').onclick = async e => { const b = e.target.closest('[data-unblock]'); if (!b) return; b.disabled = true; await safety.unblock(b.dataset.unblock); draw(); drawBlocked() };
   unsub.push(fb.onSnapshot(fb.doc(fb.db, 'classes', c), s => { const open = (s.data() || {}).chatOpen !== false; const f = el('chatf'); if (f) f.style.display = open || isAdmin ? '' : 'none'; const m = el('chatmsg'); if (m) m.textContent = open ? '' : 'Chat is closed right now. Öğretmenin sohbeti şu an kapattı.' }));
   let first = true;
   unsub.push(fb.onSnapshot(fb.query(col, fb.orderBy('t', 'desc'), fb.limit(100)), snap => {
-    const docs = snap.docs.slice().reverse(); box.innerHTML = docs.map(d => msgHtml(d.data(), d.id, true)).join('') || '<span class="muted">No messages yet. Say hello in English!</span>'; box.scrollTop = box.scrollHeight;
-    if (!first && snap.docChanges().some(ch => ch.type === 'added' && ch.doc.data().uid !== me.uid)) A.playNotif(); first = false;
+    last = snap.docs.slice().reverse(); draw(); box.scrollTop = box.scrollHeight;
+    if (!first && snap.docChanges().some(ch => ch.type === 'added' && ch.doc.data().uid !== me.uid && seen(ch.doc))) A.playNotif(); first = false;
   }));
   el('chatf').onsubmit = async e => { e.preventDefault(); const inp = el('chatin'), t = clean(inp.value); if (!t) return; if (BAD.test(t)) { el('chatmsg').textContent = 'Bu mesaj uygun değil. Lütfen kibar ol.'; return } if (profile?.muted) { el('chatmsg').textContent = 'Öğretmenin seni şimdilik susturdu.'; return } inp.value = ''; try { await fb.addDoc(col, { uid: me.uid, name: isAdmin ? 'Teacher' : profile.name, text: t, hidden: false, t: fb.serverTimestamp() }) } catch (err) { el('chatmsg').textContent = 'Gönderilemedi.' } };
   box.onclick = async e => { const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.hide) { const ref = fb.doc(col, b.dataset.hide); const s = await fb.getDoc(ref); await fb.updateDoc(ref, { hidden: !s.data().hidden }) }
     if (b.dataset.mute) { await fb.updateDoc(fb.doc(fb.db, 'users', b.dataset.mute), { muted: true }).catch(() => { }); notify('Student muted. Unmute in the teacher panel.') }
-    if (b.dataset.report) { await fb.addDoc(fb.collection(fb.db, 'reports'), { cls: c, msgId: b.dataset.report, by: me.uid, t: fb.serverTimestamp() }); b.textContent = 'Reported'; b.disabled = true } };
+    if (b.dataset.report) { await fb.addDoc(fb.collection(fb.db, 'reports'), { cls: c, msgId: b.dataset.report, by: me.uid, t: fb.serverTimestamp() }); b.textContent = 'Reported'; b.disabled = true }
+    if (b.dataset.block) { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Engellensin mi? Yeniden dokun'; return }
+      b.disabled = true; let why; try { why = await safety.block(b.dataset.block) } catch (err) { why = 'Engellenemedi. Bağlantını kontrol edip yeniden dene.' } if (why) { el('chatmsg').textContent = why; b.textContent = 'Block'; b.dataset.sure = ''; b.disabled = false; return }
+      el('chatmsg').textContent = 'Engellendi. Bu kişinin mesajlarını artık görmeyeceksin; ona haber verilmez.'; draw(); drawBlocked() } };
 }
-function bindDm(sid) {
+async function bindDm(sid) {
+  if (!(isAdmin && !sid) && !await termsOk('dmf')) return;
   if (isAdmin && !sid) { const box = el('dmlist'); unsub.push(fb.onSnapshot(fb.query(fb.collection(fb.db, 'dms'), fb.orderBy('lastT', 'desc'), fb.limit(100)), snap => { box.classList.remove('muted'); box.innerHTML = snap.docs.map(d => { const x = d.data(); return `<a class="card" style="margin-bottom:8px" href="#dm-${esc(d.id)}"><b>${esc(x.name)}</b> <span class="muted">${esc(clsName(x.cls))} · ${fmtT(x.lastT)}</span>${x.unreadTeacher ? ' <span class="chip" style="background:var(--coral);color:#fff">new</span>' : ''}</a>` }).join('') || '<p class="muted">No messages yet.</p>' })); return }
   const who = S.dmWith, col = fb.collection(fb.db, 'dms', who, 'messages'), box = el('msgs');
   fb.setDoc(fb.doc(fb.db, 'dms', who), isAdmin ? { unreadTeacher: false } : { name: profile.name, cls: profile.cls, unreadStudent: false }, { merge: true }).catch(() => { });
@@ -640,6 +685,7 @@ function bindDm(sid) {
 function bindTeacher() {
   document.querySelectorAll('[data-tc]').forEach(b => b.onclick = () => { S.tclass = b.dataset.tc; store.set('tclass', S.tclass); A.route() });
   const c = S.tclass, cref = fb.doc(fb.db, 'classes', c);
+  teacherPanel.bind({ classId: c, className: clsName(c), weekId: weekId(), load: async () => Object.fromEntries((await fb.getDocs(fb.query(fb.collection(fb.db, 'progress'), fb.where('cls', '==', c)))).docs.map(d => [d.id, d.data()])) });
   unsub.push(fb.onSnapshot(cref, s => { const d = s.data(); const box = el('tset'); if (!box) return; box.classList.remove('muted');
     box.innerHTML = d ? `<div class="row"><span>Class code: <b style="font-size:22px;letter-spacing:.1em">${esc(d.code)}</b></span><button class="btn sm alt" data-cset="newcode">New code</button></div>
      <div class="row" style="margin-top:8px"><label>Weekly class goal <input class="namein" id="cgoalin" type="number" min="100" step="100" value="${d.weeklyGoal || 3000}" style="width:8em"></label><button class="btn sm" data-cset="goal">Save</button></div>
@@ -664,9 +710,9 @@ function bindTeacher() {
   };
   unsub.push(fb.onSnapshot(fb.query(fb.collection(fb.db, 'users'), fb.where('cls', '==', c)), snap => {
     const all = snap.docs.map(d => ({ id: d.id, ...d.data() })), pend = all.filter(u => !u.approved), ok = all.filter(u => u.approved).sort((a, b) => (b.weekXP || 0) - (a.weekXP || 0));
-    const p = el('tpend'), s = el('tstud'); if (!p) return; p.classList.remove('muted'); s.classList.remove('muted');
+    const p = el('tpend'); if (!p) return; p.classList.remove('muted');
     p.innerHTML = pend.length ? pend.map(u => `<div class="team"><span class="nm">${esc(u.name)} <span class="muted">@${esc(u.username)}</span></span><button class="btn sm" data-ap="${u.id}">Approve</button><button class="btn sm alt" data-rej="${u.id}">Reject</button></div>`).join('') : '<p class="muted">Nobody is waiting.</p>';
-    s.innerHTML = ok.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>This week</th><th>Total</th><th>Streak</th><th></th></tr></thead><tbody>${ok.map(u => `<tr><td><b>${esc(u.name)}</b> <span class="muted">@${esc(u.username)}</span></td><td>${u.weekId === weekId() ? u.weekXP || 0 : 0}</td><td>${u.xpTotal || 0}</td><td>${u.streak || 0}</td><td><button class="btn sm alt" data-mt="${u.id}:${u.muted ? 0 : 1}">${u.muted ? 'Unmute' : 'Mute'}</button> <a class="btn sm alt" href="#dm-${u.id}">Message</a></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No students yet. Share the class code.</p>';
+    teacherPanel.users(ok);
   }));
   const main = document.getElementById('app');
   main.onclick = async e => { const b = e.target.closest('button'); if (!b) return;
@@ -798,7 +844,7 @@ function renderActivity(m) {
 }
 
 window.DOGA_CTX = () => ({ fb, me, authReady, name: profile?.name || schoolProfile?.name || me?.displayName || '' });
-window.CLOUD = { has, tab, view, bind, addXP, userId:()=>me?.uid||"", getIdToken:()=>me?.getIdToken?.()||null, guestReady:()=>authReady&&!me };
+window.CLOUD = { has, tab, view: h => view(h) + accountLinks(h), bind, addXP, track, userId:()=>me?.uid||"", getIdToken:()=>me?.getIdToken?.()||null, guestReady:()=>authReady&&!me };
 badge();
 boot().catch(e => console.error('Class features could not start', e));
 if (location.hash.slice(1).split('-')[0] && has(location.hash.slice(1))) A.route();

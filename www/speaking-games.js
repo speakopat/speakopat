@@ -212,7 +212,7 @@
     const matches=(v,x)=>(multi?multi.unpack(v):[v]).some(t=>t==='all'||t===x.u||t==='s:'+x.u+'~'+x.t);
     const it = lang === 'it', tr = (a,b) => it ? b : a;
     const labels = {duel:tr('Speaking duel','Duello orale'), tournament:tr('Speaking tournament','Torneo orale'),
-      team:tr('Speaking team battle','Sfida a squadre'), taboo:'Taboo'};
+      team:tr('Speaking team battle','Sfida a squadre'), taboo:tr('Forbidden words','Parole vietate')};
     let state = store.get('speakingGames', null), mode = null, timer = null;
     const save = () => store.set('speakingGames', state);
     const stop = () => { if(timer) clearInterval(timer); timer=null; };

@@ -40,6 +40,10 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
   await ok('PATCH','users/new',{...student,name:'New',cls:'C123456789ABC',joinCode:'NEW123'},'new');
   await ok('PATCH','classDirectory/C123456789ABC',{name:'12/A'},'teacher');await ok('GET','classDirectory/C123456789ABC',null,null);
   await no('PATCH','classBoards/9A',{board:{}},'ada');
+  const prg=(cls,n=1,x={})=>({cls,topics:Array.from({length:n},(_,i)=>'t'+i),miss:[],updatedAt:'__TIME__',...x});
+  await commit('ada',[['progress/ada',prg('9A')]]);await commit('ada',[['progress/ada',prg('9A',61)]],false);await commit('ada',[['progress/ada',prg('10A')]],false);
+  await commit('ada',[['progress/ada',prg('9A',1,{extra:1})]],false);await commit('ada',[['progress/other',prg('9A')]],false);
+  await ok('GET','progress/ada',null,'ada');await ok('GET','progress/ada',null,'teacher');await no('GET','progress/ada',null,'new');await no('GET','progress/ada',null,null);
   await ok('PATCH','families/parent',{cls:'9A',studentId:'ada',studentName:'Ada'},'teacher');
   await ok('PATCH','familyReports/parent',{points:2},'teacher');await ok('GET','familyReports/parent',null,'parent');
   await no('GET','familyReports/parent',null,'ada');await no('PATCH','familyReports/parent',{points:900},'parent');
@@ -61,6 +65,28 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
    const res=await fetch(base.replace('/documents/','/documents:commit'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token(who)},body:JSON.stringify({writes})});
    const body=await res.text();assert.equal(res.ok,expect,'commit '+who+' '+res.status+' '+body);
   }
+  // Hesap silme: öğrenci sınıftayken mesajını gizleyemez, çıkınca yalnızca kendi kayıtlarını siler
+  {const st={...student,name:'Sil',approved:true},del=(p,u)=>ok('DELETE',p,null,u),noDel=(p,u)=>no('DELETE',p,null,u);
+   await ok('PATCH','users/sil',st);await ok('PATCH','users/baska',st);
+   await ok('PATCH','classes/9A/messages/a',{uid:'sil',text:'x',hidden:false});await ok('PATCH','classes/9A/messages/b',{uid:'baska',text:'y',hidden:false});
+   await ok('PATCH','dms/sil',{name:'Sil'});await ok('PATCH','dms/sil/messages/a',{uid:'teacher',text:'x'});await ok('PATCH','reports/r1',{by:'sil'});await ok('PATCH','reports/r2',{by:'baska'});
+   await commit('teacher',[['games/200001',{classes:['9A'],phase:'q',qi:0,createdAt:true}]]);await ok('PATCH','games/200002',{classes:['9A'],phase:'end',qi:0});
+   for(const g of ['200001','200002'])for(const u of ['sil','baska']){await ok('PATCH','games/'+g+'/players/'+u,{name:u});await ok('PATCH','games/'+g+'/answers/'+u+'_0',{uid:u,qi:0});}
+   await noDel('games/200001/players/sil','sil');await noDel('games/200001/answers/sil_0','sil');await noDel('games/200002/players/baska','sil');await noDel('games/200002/answers/baska_0','sil');
+   await del('games/200002/players/sil','sil');await del('games/200002/answers/sil_0','sil');
+   await noDel('classes/9A/messages/a','sil');await noDel('dms/sil/messages/a','sil');await noDel('reports/r1','sil');
+   const ap='users/sil?updateMask.fieldPaths=approved';await no('PATCH',ap,{approved:false},'baska');await ok('PATCH',ap,{approved:false},'sil');await no('PATCH',ap,{approved:true},'sil');
+   await noDel('classes/9A/messages/b','sil');await noDel('reports/r2','sil');await noDel('dms/sil/messages/a','baska');await noDel('users/baska','sil');
+   const pr={blocked:['baska'],terms:'2026-12-24'};await ok('PATCH','accountPrefs/sil',pr,'sil');await ok('GET','accountPrefs/sil',null,'sil');await no('GET','accountPrefs/sil',null,'baska');await no('GET','accountPrefs/sil',null,'teacher');await no('GET','accountPrefs',null,'sil');
+   await no('PATCH','accountPrefs/sil',pr,'baska');await no('PATCH','accountPrefs/sil',{...pr,x:1},'sil');await no('PATCH','accountPrefs/sil',{...pr,blocked:Array(201).fill('u')},'sil');await noDel('accountPrefs/sil','baska');await del('accountPrefs/sil','sil');
+   for(const p of ['classes/9A/messages/a','dms/sil/messages/a','dms/sil','reports/r1','progress/sil','schoolEnrollments/sil','users/sil'])await del(p,'sil');
+   await ok('PATCH','families/evli',{cls:'9A'});await ok('PATCH','familyThreads/evli/messages/a',{text:'x',teacher:true});await ok('PATCH','familyReports/evli',{points:1});
+   await noDel('familyThreads/evli/messages/a','evli');await noDel('families/evli','sil');await noDel('familyReports/evli','sil');
+   await del('familyReports/evli','evli');await del('families/evli','evli');await noDel('familyThreads/evli/messages/a','sil');await del('familyThreads/evli/messages/a','evli');
+   await ok('PATCH','schoolProfiles/og',{name:'Og',role:'teacher',schoolId:'og',teacherId:'og',classId:'',childUid:'',approved:true,points:0});
+   await ok('PATCH','schools/og/videos/og_1',{teacherId:'og'});await ok('PATCH','schools/og/videos/o2_1',{teacherId:'o2'});await ok('PATCH','schoolInvites/AAAAAAAAAAA1',{teacherId:'og'});
+   await noDel('schools/og/videos/o2_1','og');await noDel('schools/og/videos/og_1','sil');await noDel('schoolInvites/AAAAAAAAAAA1','sil');await no('GET','schoolInvites',null,'og');await noDel('schoolProfiles/og','sil');
+   await del('schools/og/videos/og_1','og');await del('schoolInvites/AAAAAAAAAAA1','og');await del('schoolProfiles/og','og');}
   // Boğa 10.5 Run canlı yarış odaları
   const rm={host:'racer1',seed:7,limit:120,phase:'lobby',t:0,board:[]},pl={name:'Ali',char:9,score:0,d:0,lane:0,over:false};
   await commit('racer1',[['raceRooms/654321',{...rm,createdAt:true}]]);

@@ -1,3 +1,4 @@
+import {ACCEPT_TEXT} from './chat-safety.js';
 import {normalizeInvite,inviteError,inviteLink} from './school-invite.js';
 import {videoId,transcribe} from './school-transcript.js';
 import {QUESTIONS,ROUNDS,chooseQuestions,standings,classStandings,displayOrder} from './school-battle.js';
@@ -29,7 +30,7 @@ export function createSchool(getContext) {
    (mode==='login'?'':field('name','Görünen ad','text','required maxlength="24" placeholder="Adın" autocomplete="nickname" value="'+esc(ctx().me?.displayName||'')+'"'))+
    (mode==='teacher'?field('school','Yeni okul adı','text','maxlength="60" placeholder="Okul açacaksan yaz"')+field('invite','Mevcut okula öğretmen davet kodu','text','maxlength="12" placeholder="Yeni okul açıyorsan boş bırak"'):mode==='student'||mode==='parent'?field('invite','Öğretmeninden aldığın davet kodu','text','required maxlength="32" autocomplete="off" value="'+esc(sharedInvite)+'"'):'')+
    (ctx().me&&useCurrent?'<p class="muted">Mevcut oturum: '+esc(ctx().me.email||'')+'. Bu hesabı bağlıyorsun.</p>'+button('new-account','Yeni hesap aç'):field('email','E-posta','email','required autocomplete="email"')+field('password','Parola','password','required minlength="8" autocomplete="'+(mode==='login'?'current-password':'new-password')+'"')+(ctx().me?'<p>'+button('use-current','Mevcut hesabı bağla')+'</p>':''))+
-   (mode==='student'?'<p class="muted">6–8 haneli eski sınıf kodları ve 12 haneli School Tournament kodları desteklenir. Yeni hesap için e-posta ve parola gerekir.</p>':'')+'<div style="margin-top:12px"><button class="btn">'+(mode==='login'?'Giriş yap':ctx().me&&useCurrent?'Hesabı bağla':'Hesap oluştur')+'</button></div></form>'+(enrolling?button('cancel-enroll','Vazgeç'):'');
+   (mode==='student'?'<p class="muted">6–8 haneli eski sınıf kodları ve 12 haneli School Tournament kodları desteklenir. Yeni hesap için e-posta ve parola gerekir.</p>':'')+(mode==='login'?'':'<p><label><input type="checkbox" name="terms" required> '+ACCEPT_TEXT+'</label></p>')+'<div style="margin-top:12px"><button class="btn">'+(mode==='login'?'Giriş yap':ctx().me&&useCurrent?'Hesabı bağla':'Hesap oluştur')+'</button></div></form>'+(enrolling?button('cancel-enroll','Vazgeç'):'');
  }
  async function draw(){
   const el=root();if(!el)return;const {fb:f,me:u}=ctx();if(!f){el.innerHTML='<p>Firebase bağlantısı gerekli.</p>';return;}

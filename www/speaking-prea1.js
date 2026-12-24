@@ -1,25 +1,6 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.SPKPREA1=api;})(typeof window!=='undefined'?window:null,function(){
 'use strict';
 const banks={
-en:
-`Interview|What is your name?~How old are you?~Where are you from?~What is your favourite colour?~Have you got a pet?~What is your favourite food?~What is your favourite game?~How are you today?
-Describe|What colour is your bag?~Is your pencil big or small?~What can you see?~Is the door open or closed?~What colour is the board?~Is your book new or old?~How many chairs can you see?~What is this? Point to it.
-Me|What is your name?~How old are you?~Where are you from?~Are you happy today?~What is your favourite colour?~Have you got a brother?~What is your favourite food?~Can you swim?
-Things|What is this?~Is this a pen or a pencil?~What colour is this book?~Where is the bag: on or under the chair?~Have you got a ruler?~How many pens can you see?~Is the box big or small?~What is on the table?
-Animals|Do you like cats?~Have you got a pet?~Is a dog big or small?~What colour is the bird?~Do you like cats or dogs?~Can a bird fly?~What animal is this?~Can a fish swim?
-Food|Do you like apples?~What is your favourite food?~Do you like milk?~Is this bread or rice?~What fruit is this?~Do you like pizza?~What do you drink: water or milk?~What colour is the banana?
-Home|How many rooms have you got?~Is your room big or small?~What colour is your door?~Is there a bed in your room?~Where is the sofa?~Have you got a kitchen?~What is on your table?~Is your book in your room?
-Body|How many eyes have you got?~What colour are your eyes?~How many hands have you got?~Point to your nose. What is it?~Is your hair long or short?~Have you got two ears?~Where is your hand?~What colour is your hair?
-Clothes|What colour is your shirt?~Have you got a hat?~Are your shoes black?~Is this a coat or a shirt?~What colour are your socks?~Is your bag red?~Have you got a blue coat?~What colour is your hat?
-Weather|Is it sunny today?~Is it hot or cold?~Is it rainy today?~What is the weather like today?~Is the sky blue?~Is it snowy today?~Do you like sunny days?~Have you got an umbrella?
-Days|What day is it today?~Is today Monday?~What day is tomorrow?~Is Sunday a school day for you?~What day comes after Monday?~What day comes before Friday?~Is it morning or evening?~Is today a school day?
-Toys|Have you got a ball?~What colour is your ball?~Do you like dolls?~Is this a toy car?~Is your teddy big or small?~How many toys can you see?~What is your favourite toy?~Have you got a kite?
-Sports|Do you like football?~Can you swim?~Do you like tennis?~Can you run?~Do you like basketball?~Have you got a ball?~Can you ride a bike?~Do you play football?
-Family|Have you got a sister?~Have you got a brother?~Who is this? Point to the family picture.~How many people are in your family?~What is your mum's name?~What is your dad's name?~Is this your grandma?~Have you got a baby brother?
-Colours|What colour is this?~Is the pencil red or blue?~What colour is grass?~What is your favourite colour?~Is milk white?~What colour is your bag?~Is the sun yellow in the picture?~Can you point to something green?
-Numbers|Can you count to ten?~How many fingers have you got?~What number is this?~Is this number five or six?~How many books can you see?~What is your favourite number?~How many eyes have you got?~Can you count to twenty?
-School|What is in your bag?~Have you got a pencil?~What colour is your book?~Is this a ruler?~How many desks can you see?~Where is your chair?~Do you like school?~Have you got a pen?
-Abilities|Can you swim?~Can you run?~Can you sing?~Can you dance?~Can you draw a cat?~Can you count to ten?~Can you ride a bike?~Can you play football?`,
 it:
 `Presentarsi|Come ti chiami?~Quanti anni hai?~Di dove sei?~Come stai?~Qual è il tuo nome?~Sei a scuola?~Hai un amico?~Come si chiama il tuo amico?
 Colori|Di che colore è questo?~È rosso o blu?~Qual è il tuo colore preferito?~Di che colore è il tuo zaino?~La neve è bianca?~Di che colore è il cielo?~Vedi qualcosa di verde?~Di che colore sono le tue scarpe?
@@ -36,7 +17,7 @@ Vestiti|Di che colore è la maglia?~Hai un cappello?~Le scarpe sono nere?~È una
 Sport|Ti piace il calcio?~Sai nuotare?~Sai correre?~Ti piace il tennis?~Hai una palla?~Sai andare in bici?~Ti piace il basket?~Giochi a calcio?
 Musica|Ti piace cantare?~Sai cantare?~Ti piace la musica?~È un piano?~Sai suonare il piano?~Ti piace ballare?~È una chitarra?~Sai ballare?
 Giorni|Che giorno è oggi?~Oggi è lunedì?~Che giorno è domani?~Dopo lunedì viene martedì?~Oggi vai a scuola?~Che giorno viene dopo venerdì?~È mattina o sera?~È domenica oggi?`};
-function rows(lang){return banks[lang==='it'?'it':'en'].split('\n').map(line=>{const [t,qs]=line.split('|');return {t,qs:qs.split('~')};});}
+function rows(lang){return banks.it.split('\n').map(line=>{const [t,qs]=line.split('|');return {t,qs:qs.split('~')};});}
 function apply(items,lang){
  const clean=items.filter(x=>x.lv!=='Pre-A1'),topics=rows(lang);
  items.splice(0,items.length,...clean,...topics.flatMap(({t,qs})=>qs.map(q=>({u:'gen',t,q,lv:'Pre-A1',src:'sp'}))));
