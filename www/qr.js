@@ -1,9 +1,10 @@
-// Küçük QR kod üreteci: bayt kipi, M düzeyi, 1-10. sürümler. Dış servis kullanmaz.
+// Küçük QR kod üreteci: bayt kipi, M düzeyi, 1-20. sürümler. Dış servis kullanmaz.
 (function (G) {
   'use strict';
   // sürüm: [blok başına düzeltme baytı, 1. grup blok sayısı, veri baytı, 2. grup blok sayısı]
-  const T = [, [10, 1, 16, 0], [16, 1, 28, 0], [26, 1, 44, 0], [18, 2, 32, 0], [24, 2, 43, 0], [16, 4, 27, 0], [18, 4, 31, 0], [22, 2, 38, 2], [22, 3, 36, 2], [26, 4, 43, 1]];
-  const HIZA = [, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+  const T = [, [10, 1, 16, 0], [16, 1, 28, 0], [26, 1, 44, 0], [18, 2, 32, 0], [24, 2, 43, 0], [16, 4, 27, 0], [18, 4, 31, 0], [22, 2, 38, 2], [22, 3, 36, 2], [26, 4, 43, 1],
+    [30, 1, 50, 4], [22, 6, 36, 2], [22, 8, 37, 1], [24, 4, 40, 5], [24, 5, 41, 5], [28, 7, 45, 3], [28, 10, 46, 1], [26, 9, 43, 4], [26, 3, 44, 11], [26, 3, 41, 13]];
+  const HIZA = [, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50], [6, 30, 54], [6, 32, 58], [6, 34, 62], [6, 26, 46, 66], [6, 26, 48, 70], [6, 26, 50, 74], [6, 30, 54, 78], [6, 30, 56, 82], [6, 30, 58, 86], [6, 34, 62, 90]];
   const EXP = [], LOG = []; for (let i = 0, x = 1; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 285; } const carp = (a, b) => (a && b ? EXP[(LOG[a] + LOG[b]) % 255] : 0);
   function duzelt(veri, n) { // Reed-Solomon
     let g = [1]; for (let i = 0; i < n; i++) { const y = Array(g.length + 1).fill(0); g.forEach((v, j) => { y[j] ^= v; y[j + 1] ^= carp(v, EXP[i]); }); g = y; }
@@ -34,7 +35,7 @@
     satir((r, c) => M[r][c]); satir((r, c) => M[c][r]); for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { dolu += M[r][c]; if (r && c && M[r][c] === M[r - 1][c] && M[r][c] === M[r][c - 1] && M[r][c] === M[r - 1][c - 1]) p += 3; } return p + Math.floor(Math.abs(dolu * 20 / (n * n) - 10)) * 10;
   }
   function matris(metin, mk) {
-    const u = new TextEncoder().encode(metin).length; let v = 1; while (v <= 10 && u > kapasite(v) - (v < 10 ? 2 : 3)) v++; if (v > 10) throw Error('QR için metin çok uzun.');
+    const u = new TextEncoder().encode(metin).length; let v = 1; while (v <= 20 && u > kapasite(v) - (v < 10 ? 2 : 3)) v++; if (v > 20) throw Error('QR için metin çok uzun.');
     const B = baytlar(metin, v); if (mk !== undefined) return kur(v, B, mk); let iyi = null, en = Infinity; for (let i = 0; i < 8; i++) { const M = kur(v, B, i), c = ceza(M); if (c < en) { en = c; iyi = M; } } return iyi;
   }
   function svg(metin, etiket) { // beyaz kenar payı standarttaki gibi 4 kare

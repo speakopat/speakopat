@@ -59,3 +59,9 @@ test('game pages keep valid shader code and the current school name',()=>{
   assert.doesNotMatch(s,/#eli(?!f)/,d.name+'/'+f);assert.doesNotMatch(s,/Bo(?:ğ|\\u011F)a (?:Koleji|College|Coin|Stars|10\.5)|BO(?:Ğ|\\u011E)A(?: KOLEJ|"|<)/i,d.name+'/'+f);
  }
 });
+test('paylaşılan okul bağlantısı Okulunu Kur sayfasını kodla açar',()=>{
+ const w={};vm.runInNewContext(read('doga-run.js'),{window:w,document:{getElementById:()=>null},location:{},Object,Error});const D=w.SPKDOGA;
+ assert.equal(D.has('okulunu-kur/ABdZ9cLPF_-x'),true);assert.match(D.view('okulunu-kur/ABdZ9cLPF_-x'),/src="okulunu-kur\/index\.html#okul=ABdZ9cLPF_-x"/);
+ const kotu=D.view('okulunu-kur/A"><img src=x onerror=1>');assert.ok(!/<img src=x/.test(kotu));assert.match(kotu,/#okul=Aimgsrcxonerror1"/);
+ assert.match(D.view('okulunu-kur/%%%'),/#okul=x"/);assert.equal(D.has('doga-run/ABCDEFGH'),false);
+});

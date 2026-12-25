@@ -9,8 +9,9 @@
  // Sinematik açılış: her ziyarette bir kez, istenirse 🎬 düğmesiyle yeniden
  const introVar=()=>{try{return !!window.sessionStorage&&!sessionStorage.getItem('doga_intro');}catch{return false;}};
  // #oyun ya da QR ile gelen #oyun/123456
- const coz=h=>{const m=/^([\w-]+)(?:\/(\d{6}))?$/.exec(h||'');return m&&Object.hasOwn(GAMES,m[1])?{id:m[1],oda:m[2]||''}:null;};
- const cerceve=(id,oda)=>GAMES[id][1]+(oda?'#oda='+oda:'');
+ const coz=h=>{const o=/^okulunu-kur\/(.+)$/.exec(h||'');if(o)return {id:'okulunu-kur',oda:o[1].replace(/[^\w-]/g,'').slice(0,4000)||'x'}; // paylaşılan okul: kodu sayfa çözer
+  const m=/^([\w-]+)(?:\/(\d{6}))?$/.exec(h||'');return m&&Object.hasOwn(GAMES,m[1])?{id:m[1],oda:m[2]||''}:null;};
+ const cerceve=(id,oda)=>GAMES[id][1]+(oda?(id==='okulunu-kur'?'#okul=':'#oda=')+oda:'');
  const view=(h='doga-run')=>{const {id,oda}=coz(h)||{id:'doga-run',oda:''};return '<div class="dogawrap"><div class="dogabar"><h1><img class="okul-brand-mark" src="orman-koleji.png" alt="Orman Koleji" width="129" height="37"> 10.5 Games</h1><nav class="dogaseg" aria-label="Oyun seç">'+Object.keys(GAMES).map(k=>'<a href="#'+k+'"'+(k===id?' aria-current="page"':'')+'>'+GAMES[k][0]+'</a>').join('')+'</nav><div class="dogabtns">'+(native()?'':'<a class="btn alt" id="dogaApk" href="doga-run/Orman-10.5-Run.apk" download="Orman-10.5-Run.apk" title="Android uygulamasını indir">APK indir</a>')+'<button type="button" class="btn alt" id="dogaIntroBtn" aria-label="Açılışı izle" title="Açılışı izle">🎬</button><button type="button" class="btn alt" id="dogaFull">Tam ekran</button></div></div>'
   +'<iframe id="dogaFrame" data-game="'+id+(oda?'/'+oda:'')+'" '+(introVar()&&!oda?'data-src':'src')+'="'+cerceve(id,oda)+'" title="'+GAMES[id][2]+'" allow="fullscreen; autoplay; vibrate" allowfullscreen></iframe><button type="button" id="dogaExit" aria-label="Tam ekrandan çık">✕</button></div>';};
  function intro(son){
