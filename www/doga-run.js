@@ -3,6 +3,7 @@
 (function(){
  'use strict';
  const ctx=()=>window.DOGA_CTX?.()||{};
+ let mis=null;const oda=()=>{const c=ctx();return c.me||!mis?c:{...c,...mis,name:''};}; // hesapsız oyuncu yalnızca oyun odalarını kullanır
  const native=()=>!!window.Capacitor?.isNativePlatform?.();
  const GAMES={'doga-run':['Koşu','doga-run/index.html','Boğa 10.5 Run oyunu'],'doga-kafa':['Kafa Topu','doga-kafa/index.html','Boğa 10.5 Kafa Topu oyunu'],'doga-fighter':['Fighter','doga-fighter/index.html','10.5 Fighter oyunu'],'doga-stars':['Stars','doga-stars/index.html','Boğa Stars 10.5 oyunu'],'doga-rpg':['Destan','doga-rpg/index.html','10.5 Destanı oyunu'],'doga-kart':['Grammars','doga-kart/index.html','King of Grammars kart oyunu'],'doga-tabu':['Word Buzz','doga-tabu/index.html','Word Buzz yasak kelime oyunu'],'doga-renk':['Clash','doga-renk/index.html','Colour Clash kart oyunu'],'doga-krallik':['Kingdoms','doga-krallik/index.html','Grammar Kingdoms harita oyunu'],'harbour-masters':['Harbour','harbour-masters/index.html','Harbour Masters kutu oyunu'],'speako-guys':['Speako Guys','speako-guys/index.html','Speako Guys engelli yarış oyunu'],'speakoblox':['Speakoblox','speakoblox/index.html','Speakoblox mini oyun dünyası'],'bandirma-futbol':['⚽ Futbol','bandirma-futbol/index.html','Bandırma Futbol oyunu'],'minute-90':['⏱️ Dakika 90','minute-90/index.html','Dakika 90 futbolcu kariyeri oyunu'],'grammar-striker':['🥅 Gramer Golcüsü','grammar-striker/index.html','Gramer Golcüsü sorulu futbolcu kariyeri'],'bandirma-basketbol':['🏀 Basketbol','bandirma-basketbol/index.html','Bandırma Basketbol oyunu'],'bandirma-voleybol':['🏐 Voleybol','bandirma-voleybol/index.html','Bandırma Voleybol oyunu'],'bandirma-tenis':['🎾 Tenis','bandirma-tenis/index.html','Bandırma Tenis oyunu'],'bandirma-masa-tenisi':['🏓 Masa Tenisi','bandirma-masa-tenisi/index.html','Bandırma Masa Tenisi oyunu'],'boya-baskini':['🎨 Boya Baskını','boya-baskini/index.html','Boya Baskını paintball oyunu'],'uc-koridor':['🏰 Üç Koridor','uc-koridor/index.html','Üç Koridor takım oyunu'],'doga-lore':['📖 BCU','doga-lore/index.html','Bandırma Cinematic Universe karakter hikâyeleri']};
  // Sinematik açılış: her ziyarette bir kez, istenirse 🎬 düğmesiyle yeniden
@@ -32,7 +33,7 @@
   window.addEventListener('hashchange',()=>document.documentElement.classList.remove('pdf-full'),{once:true});
  }
  function transport(){
-  const {fb:f,me}=ctx();if(!f||!me)throw Error('Önce giriş yap.');
+  const {fb:f,me}=oda();if(!f||!me)throw Error('Önce giriş yap.');
   const own=x=>JSON.parse(JSON.stringify(x)); // iframe'in nesnelerini Firestore kabul etmez, burada kopyalanır
   const room=p=>f.doc(f.db,'raceRooms',p),player=(p,u)=>f.doc(f.db,'raceRooms',p,'players',u);
   return {
@@ -64,7 +65,7 @@
  }
  // Kafa Topu: iki cihaz birbirini buradan bulur, maç doğrudan aralarında oynanır.
  function signal(){
-  const {fb:f,me}=ctx();if(!f||!me)throw Error('Önce giriş yap.');
+  const {fb:f,me}=oda();if(!f||!me)throw Error('Önce giriş yap.');
   const own=x=>JSON.parse(JSON.stringify(x)),room=p=>f.doc(f.db,'kafaRooms',p),peer=(p,u)=>f.doc(f.db,'kafaRooms',p,'peers',u),taken=()=>Object.assign(Error('taken'),{code:'taken'});
   return {
    uid:me.uid,
@@ -84,7 +85,9 @@
   };
  }
  window.DOGA_NET={
-  state:()=>{const c=ctx();return c.me&&c.fb?'ok':c.authReady?'login':'wait';},
+  state:()=>{const c=oda();return c.me&&c.fb?'ok':c.authReady?'login':'wait';},
+  uye:()=>!!ctx().me, // skor tablosu ve meydan okuma hesap ister
+  misafir:async()=>{const c=ctx();if(!c.me&&!mis)mis=await c.misafir();},
   name:()=>ctx().name||'',login:()=>{try{const h=location.hash.slice(1);if(coz(h)?.oda)sessionStorage.setItem('spk_oda',h);}catch{}location.hash='account';don();},transport,board,signal
  };
  // QR ile gelip giriş yapan oyuncu odasına geri döner

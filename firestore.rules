@@ -7,6 +7,8 @@ service cloud.firestore {
         || (a.size() <= 50000 && a.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}')));
     }
     function signedIn() { return request.auth != null; }
+    // Oyun odalarına takma adla giren misafirler (anonim giriş) sınıfa, okula ya da skor tablosuna yazamaz.
+    function hesapli() { return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
     function isTeacher() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
     function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function isStudent() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
@@ -22,7 +24,7 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if isTeacher() || approved() || (signedIn() && request.auth.uid == uid);
-      allow create: if signedIn() && request.auth.uid == uid
+      allow create: if hesapli() && request.auth.uid == uid
         && request.resource.data.role == 'student' && request.resource.data.approved == false && request.resource.data.muted == false
         && request.resource.data.xpTotal == 0 && request.resource.data.cls is string && exists(/databases/$(database)/documents/classes/$(request.resource.data.cls))
         && request.resource.data.name is string && request.resource.data.name.size() <= 24
@@ -211,7 +213,7 @@ service cloud.firestore {
       }
       allow get: if signedIn();
       allow list: if signedIn() && request.query.limit <= 100;
-      allow create: if signedIn() && request.auth.uid == uid && scoreRow(request.resource.data);
+      allow create: if hesapli() && request.auth.uid == uid && scoreRow(request.resource.data);
       allow update: if signedIn() && request.auth.uid == uid && scoreRow(request.resource.data) && request.resource.data.best >= resource.data.best;
       allow delete: if signedIn() && request.auth.uid == uid;
     }
@@ -478,7 +480,7 @@ service cloud.firestore {
     match /schoolEnrollments/{uid} {
       allow delete: if own(uid);
       allow read: if signedIn() && request.auth.uid == uid;
-      allow create: if signedIn() && request.auth.uid == uid
+      allow create: if hesapli() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['code'])
         && request.resource.data.code is string && request.resource.data.code.matches('[A-F0-9]{12}')
         && getAfter(spPath(uid)).data.role in ['teacher','student','parent'];
@@ -500,7 +502,7 @@ service cloud.firestore {
       allow list: if signedIn() && sameSchool(resource.data.schoolId) && resource.data.role == 'student'
         && ((sp().approved == true && resource.data.approved == true)
           || (sp().role == 'teacher' && sp().approved == true && resource.data.teacherId == request.auth.uid));
-      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.points == 0
+      allow create: if hesapli() && request.auth.uid == uid && request.resource.data.points == 0
         && validSp(request.resource.data) && (
           (request.resource.data.role == 'teacher' && request.resource.data.schoolId == uid
             && request.resource.data.teacherId == uid && request.resource.data.classId == ''

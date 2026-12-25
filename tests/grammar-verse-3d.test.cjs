@@ -8,7 +8,7 @@ test('the seven Arcade options ship actual compiled 3D engines and distinct stor
   const html=content(id+'.html');
   assert.ok(html.includes('createElementNS'),id+' creates its canvas at runtime');
   assert.ok(/WebGLRenderer|WebGL/.test(html),id+' includes renderer code');
-  for(const name of ['Osman Efe Teacher','Voleybolcu Elif','Ece','Mina'])assert.ok(html.includes(name),id+' includes '+name);
+  for(const name of ['Osman Efe Teacher','Voleybolcu Elis','Ecem','Mira'])assert.ok(html.includes(name),id+' includes '+name);
   assert.ok(html.includes(game.title+' · Grammar Verse'));
   assert.ok(html.includes('window.V3_MODE='+JSON.stringify(id)));
   assert.ok(!html.includes('window.parent.DOGA_NET'));

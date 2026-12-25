@@ -854,7 +854,13 @@ function renderActivity(m) {
   };
 }
 
-window.DOGA_CTX = () => ({ fb, me, authReady, name: profile?.name || schoolProfile?.name || me?.displayName || '' });
+// Oyun odalarına hesapsız katılma: sitenin oturumuna karışmasın diye ayrı bir Firebase uygulamasında anonim giriş
+async function misafir() {
+  const mod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+  const a = mod.getApps().find(x => x.name === 'misafir') || mod.initializeApp(FIREBASE_CONFIG, 'misafir'), auth = fb.getAuth(a); await auth.authStateReady();
+  const u = auth.currentUser || (await fb.signInAnonymously(auth)).user; return { fb: { ...fb, auth, db: fb.getFirestore(a) }, me: u };
+}
+window.DOGA_CTX = () => ({ fb, me, misafir, authReady, name: profile?.name || schoolProfile?.name || me?.displayName || '' });
 window.CLOUD = { has, tab, view: h => view(h) + accountLinks(h), bind, addXP, track, userId:()=>me?.uid||"", getIdToken:()=>me?.getIdToken?.()||null, guestReady:()=>authReady&&!me };
 badge();
 boot().catch(e => console.error('Class features could not start', e));

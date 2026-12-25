@@ -17,6 +17,7 @@ test('Boğa Run bridge reports sign-in state and writes only to the race room',a
  let c={};const w={DOGA_CTX:()=>c};vm.runInNewContext(read('doga-run.js'),{window:w,document:{getElementById:()=>null},location:{},Object,Error});
  assert.equal(w.DOGA_NET.state(),'wait');c={authReady:true};assert.equal(w.DOGA_NET.state(),'login');assert.throws(()=>w.DOGA_NET.transport(),/giriş/);
  c={fb,me:{uid:'u1'},authReady:true,name:'Ali'};assert.equal(w.DOGA_NET.state(),'ok');
+ {const eski=c;let n=0;c={fb:{db:'site'},authReady:true,misafir:async()=>{n++;return {fb:{...fb,db:'misafir'},me:{uid:'g1'}};}};assert.equal(w.DOGA_NET.state(),'login');await w.DOGA_NET.misafir();await w.DOGA_NET.misafir();assert.equal(n,1);assert.equal(w.DOGA_NET.state(),'ok');assert.equal(w.DOGA_NET.uye(),false);assert.equal(w.DOGA_NET.name(),'');assert.equal(w.DOGA_NET.signal().uid,'g1');assert.throws(()=>w.DOGA_NET.board(),/giriş/,'guests have no leaderboard row');c=eski;assert.equal(w.DOGA_NET.uye(),true);assert.equal(w.DOGA_NET.signal().uid,'u1');}
  const t=w.DOGA_NET.transport();const board=[];await t.create('123456',{host:'u1',board});assert.notEqual(calls[0][1].board,board,'iframe objects must be copied');assert.notEqual(Object.getPrototypeOf(calls[0][1].board),Array.prototype);await t.close('123456',['u1','u2']);
  assert.deepEqual(calls.map(x=>x[0]),['raceRooms/123456','raceRooms/123456/players/u1','raceRooms/123456/players/u2','raceRooms/123456']);assert.equal(calls[0][1].createdAt,'now');
 });

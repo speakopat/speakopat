@@ -1,8 +1,8 @@
 (function (root) {
   'use strict';
   const roster = [
-    ['Emirhan','#f8ce76','◆'],['Samet Hoca','#bed5fa','✦'],['Ozan Teacher','#ffd36d','★'],['Utku','#89e9cc','▲'],
-    ['Elif','#ffa8cc','✿'],['Feride Elif','#bc9df7','✧'],['Defne','#81d3f4','✦'],['Escobar Teacher','#f59280','⚡'],
+    ['Emircan','#f8ce76','◆'],['Samet Hoca','#bed5fa','✦'],['Ozan Teacher','#ffd36d','★'],['Utkan','#89e9cc','▲'],
+    ['Elis','#ffa8cc','✿'],['Ferda Elis','#bc9df7','✧'],['Dafne','#81d3f4','✦'],['Escobar Teacher','#f59280','⚡'],
     ['Duran Mizah','#eccb7c','☀'],['Angus','#f3ab76','⬢'],['Koca Boran','#a9cf6e','▣'],['Pati','#f2acd3','✿'],
     ['DJ Ritim','#7fe1f3','♫'],['Astro Ada','#c7b5fb','✶']
   ];
