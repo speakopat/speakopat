@@ -7,6 +7,7 @@ const guest=()=>window.CLOUD?.guestReady?.()===true;
 const eligible=()=>adult==='adult'&&opt&&guest()&&allowedPage();
 const footer=document.querySelector('.social-footer');
 if(!footer)return;
+if(native()&&!window.Capacitor?.isPluginAvailable?.('Monetization'))return; // mağaza paketinde reklam bileşeni yok, düğmesi de görünmez
 const button=document.createElement('button');button.type='button';button.className='install-guide-button';button.textContent='Reklam ayarları';footer.querySelector('.social-links').appendChild(button);
 const dialog=document.createElement('dialog');dialog.className='install-guide';dialog.setAttribute('aria-label','Reklam ayarları');document.body.appendChild(dialog);
 function settings(){
