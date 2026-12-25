@@ -44,7 +44,7 @@ export const errorText = e => ({
 
 export function createAccountDelete({ context, esc, clearDevice, forgetTodo }) {
   let done = false, busy = false;
-  const what = `<ul class="rules"><li>Adın, kullanıcı adın ya da e-postan ve giriş bilgin</li><li>Profil resmin, XP’n, konu başarın ve son yanlışların</li><li>Sınıf sohbetindeki mesajların ve öğretmeninle yazışman</li><li>Engellediklerinin listesi ve koşul onayın</li><li>To-do list’in ve hatırlatıcıların</li><li>Boğa 10.5 Run rekorun ve meydan okumaların</li><li>Sınıf canlı oyunlarındaki oyuncu kaydın ve cevapların</li><li>Aile hesabıysa rapor ve mesajlar</li></ul>
+  const what = `<ul class="rules"><li>Adın, kullanıcı adın ya da e-postan ve giriş bilgin</li><li>Profil resmin, XP’n, konu başarın ve son yanlışların</li><li>Sınıf sohbetindeki mesajların ve öğretmeninle yazışman</li><li>Engellediklerinin listesi ve koşul onayın</li><li>To-do list’in ve hatırlatıcıların</li><li>Orman 10.5 Run rekorun ve meydan okumaların</li><li>Sınıf canlı oyunlarındaki oyuncu kaydın ve cevapların</li><li>Aile hesabıysa rapor ve mesajlar</li></ul>
    <p class="muted">Bitmiş oyunların sonuç tablosunda görünen adın kalabilir. Neyin neden kaldığını <a href="gizlilik.html#silme">gizlilik politikasında</a> okuyabilirsin.</p>`;
   function view() {
     const { fb: f, me, isAdmin, schoolProfile } = context();

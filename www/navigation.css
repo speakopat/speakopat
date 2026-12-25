@@ -57,7 +57,7 @@ body{padding-bottom:48px!important}body:has(#mz) .word-tools{display:none}body:h
 .bsd .bex,.bsd .bnote{padding:10px 14px;border-radius:14px;background:var(--soft)}.bsd .bex>b{color:var(--blue);margin-right:6px}.bsd .bnote{border:2px solid var(--sun)}
 #dogaIntro{position:fixed;inset:0;width:100%;height:100dvh;border:0;z-index:100000;background:#0b0a1a}
 
-.dogabar .boga-brand-mark{display:inline-block;width:auto;height:37px;max-width:130px;object-fit:contain;vertical-align:middle;margin-right:.4rem;}
+.dogabar .okul-brand-mark{display:inline-block;width:auto;height:37px;max-width:130px;object-fit:contain;vertical-align:middle;margin-right:.4rem;}
 /* Yazma eğitimi ve örnek yazılar */
 .wmodel{display:grid;gap:10px;margin:.8em 0}.wmodel>div{display:grid;grid-template-columns:minmax(90px,150px) minmax(0,1fr);gap:6px 14px;background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px 14px}.wmodel b{color:var(--mut);font-size:14px;line-height:1.35;padding-top:4px}.wmodel p{margin:0;overflow-wrap:anywhere}.wmodel mark,.wsm mark{background:light-dark(#ffe98a,#5b4a08);color:inherit;border-radius:4px;padding:0 2px}
 .wwrong{display:grid;gap:10px}.wwrong>div{background:var(--soft);border-radius:14px;padding:10px 14px}.wwrong p{margin:.2em 0}.wwrong .b span{color:var(--bad);font-weight:800}.wwrong .g span{color:var(--ok);font-weight:800}.wwrong .g{font-weight:700}

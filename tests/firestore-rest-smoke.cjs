@@ -89,7 +89,7 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
    await ok('PATCH','schools/og/videos/og_1',{teacherId:'og'});await ok('PATCH','schools/og/videos/o2_1',{teacherId:'o2'});await ok('PATCH','schoolInvites/AAAAAAAAAAA1',{teacherId:'og'});
    await noDel('schools/og/videos/o2_1','og');await noDel('schools/og/videos/og_1','sil');await noDel('schoolInvites/AAAAAAAAAAA1','sil');await no('GET','schoolInvites',null,'og');await noDel('schoolProfiles/og','sil');
    await del('schools/og/videos/og_1','og');await del('schoolInvites/AAAAAAAAAAA1','og');await del('schoolProfiles/og','og');}
-  // Boğa 10.5 Run canlı yarış odaları
+  // Orman 10.5 Run canlı yarış odaları
   const rm={host:'racer1',seed:7,limit:120,phase:'lobby',t:0,board:[]},pl={name:'Ali',char:9,score:0,d:0,lane:0,over:false};
   await commit('racer1',[['raceRooms/654321',{...rm,createdAt:true}]]);
   await commit('racer2',[['raceRooms/654322',{...rm,createdAt:true}]],false);

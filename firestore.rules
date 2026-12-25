@@ -171,7 +171,7 @@ service cloud.firestore {
       }
     }
 
-    // Doğa 10.5 Run canlı yarış odaları. Kod bilen, giriş yapmış herkes katılabilir. Oyuncu yalnızca kendi
+    // Orman 10.5 Run canlı yarış odaları. Kod bilen, giriş yapmış herkes katılabilir. Oyuncu yalnızca kendi
     // satırını yazar; sıralamayı ve oyunun akışını yalnızca odayı kuran değiştirir.
     match /raceRooms/{pin} {
       function raceHost() { return get(/databases/$(database)/documents/raceRooms/$(pin)).data.host == request.auth.uid; }
@@ -203,7 +203,7 @@ service cloud.firestore {
       }
     }
 
-    // Doğa 10.5 Run skor tablosu: giriş yapan herkes görür, herkes yalnızca kendi satırını yazar.
+    // Orman 10.5 Run skor tablosu: giriş yapan herkes görür, herkes yalnızca kendi satırını yazar.
     // Boşluksuz ad şartı soyadının yazılmasını engeller; rekor düşürülemez.
     match /raceScores/{uid} {
       function scoreRow(d) {
@@ -236,7 +236,7 @@ service cloud.firestore {
             && request.resource.data.score > resource.data.target && request.resource.data.score <= 20000000));
       allow delete: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
     }
-    // Doğa 10.5 Kafa Topu: iki cihazın el sıkışması. Maç verisi buradan geçmez, belge bağlanınca silinir.
+    // Orman 10.5 Kafa Topu: iki cihazın el sıkışması. Maç verisi buradan geçmez, belge bağlanınca silinir.
     match /kafaRooms/{pin} {
       function kafaName(n) { return n is string && n.size() >= 1 && n.size() <= 16; }
       allow get: if signedIn() && (resource == null || resource.data.host == request.auth.uid || request.time < resource.data.createdAt + duration.value(resource.data.offer == 'team' ? 180 : 15, 'm'));
@@ -357,7 +357,7 @@ service cloud.firestore {
         }
       }
 
-      // Doğa 10.5 Run skor tablosu: giriş yapan herkes görür, herkes yalnızca kendi satırını yazar.
+      // Orman 10.5 Run skor tablosu: giriş yapan herkes görür, herkes yalnızca kendi satırını yazar.
       // Boşluksuz ad şartı soyadının yazılmasını engeller; rekor düşürülemez.
       match /raceScores/{uid} {
         function scoreRow(d) {
@@ -390,7 +390,7 @@ service cloud.firestore {
               && request.resource.data.score > resource.data.target && request.resource.data.score <= 20000000));
         allow delete: if verse3dPlayer(sid) && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
       }
-      // Doğa 10.5 Kafa Topu: iki cihazın el sıkışması. Maç verisi buradan geçmez, belge bağlanınca silinir.
+      // Orman 10.5 Kafa Topu: iki cihazın el sıkışması. Maç verisi buradan geçmez, belge bağlanınca silinir.
       match /kafaRooms/{pin} {
         function kafaName(n) { return n is string && n.size() >= 1 && n.size() <= 16; }
         allow get: if verse3dPlayer(sid) && (resource == null || resource.data.host == request.auth.uid || request.time < resource.data.createdAt + duration.value(resource.data.offer == 'team' ? 180 : 15, 'm'));
