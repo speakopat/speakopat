@@ -1,0 +1,11 @@
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14122e);--ink:light-dark(#1d1b4b,#f3f1ff);--soft:light-dark(#f4f3fb,#1f1c44);--line:light-dark(#e3e1f0,#342f66);--sun:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Nunito,system-ui,sans-serif}
+header{background:var(--sun);color:#1d1b4b;border-bottom:2px solid #1d1b4b}header a{display:inline-flex;align-items:center;min-height:48px;padding:0 max(18px,calc((100vw - 980px)/2));color:inherit;font-weight:800;text-decoration:none}header a:hover{text-decoration:underline}
+main{max-width:980px;margin:0 auto;padding:28px 18px 64px}h1,h2{font-family:"Baloo 2",Nunito,sans-serif;font-weight:800;line-height:1.15;margin:0 0 8px;text-wrap:balance}h1{font-size:clamp(32px,6vw,48px)}h2{font-size:28px}p{margin:0 0 14px;max-width:64ch}
+.proje{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);margin-top:24px;background:var(--soft);border:2px solid var(--line);border-radius:18px;overflow:hidden;color:inherit;text-decoration:none}.proje:hover{border-color:var(--ink)}.proje img{width:100%;height:100%;object-fit:cover;display:block;aspect-ratio:16/9}.proje div{padding:22px}
+.yas{display:inline-block;background:#1d1b4b;color:#fff;border:2px solid #fff;border-radius:8px;padding:1px 9px;font-weight:800;font-size:15px}
+.kapak{width:100%;height:auto;display:block;border-radius:18px;margin:0 0 22px}.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:10px 24px;border-radius:14px;border:2px solid #1d1b4b;background:var(--sun);color:#1d1b4b;font:800 18px/1.2 Nunito,system-ui,sans-serif;cursor:pointer;text-decoration:none}.btn[disabled]{opacity:.45;cursor:not-allowed}
+.onay{display:flex;gap:12px;align-items:flex-start;margin:0 0 16px;font-weight:600;cursor:pointer}.onay input{width:24px;height:24px;flex:none;margin:2px 0 0;accent-color:#2348d1}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:0 0 20px}dt{font-weight:800}dd{margin:0}.not{font-size:15px;opacity:.85}.not a{color:inherit}
+:focus-visible{outline:3px solid light-dark(#2348d1,#8aa2ff);outline-offset:3px}@media(max-width:720px){.proje{grid-template-columns:1fr}dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:8px}}

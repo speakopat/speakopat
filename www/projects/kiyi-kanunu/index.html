@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kıyı Kanunu</title><meta name="robots" content="noindex"><link rel="icon" href="../../icon-192.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="../projects.css"></head><body>
+<header><a href="../index.html">← Other Projects</a></header>
+<main>
+<img class="kapak" src="kapak.jpg" width="1120" height="630" alt="Oyundan bir kare: gece Erdek meydanında yürüyen bir adam">
+<h1>Kıyı Kanunu <span class="yas">18+</span></h1>
+<p>Güney Marmara kıyısında geçen açık dünya suç oyunu: 120 görev, arabalar, tekneler ve gezilecek beş ilçe. Türkçe ve İngilizce oynanır.</p>
+<p>Oyunda silah, kan ve suç var; yalnızca yetişkinler içindir. Kişiler ve olaylar kurgudur.</p>
+<label class="onay"><input type="checkbox" id="onay"><span>18 yaşından büyüğüm. <span lang="en">I am over 18.</span></span></label>
+<p><button class="btn" id="oyna" disabled>Oyunu aç</button></p>
+<dl><dt>Gerekenler</dt><dd>Klavyesi ve faresi olan bir bilgisayar, güncel Chrome ya da Edge. Telefonda oynanmaz.</dd><dt>İndirme</dt><dd>Açılışta yaklaşık 15 MB iner, sonra birkaç saniye hazırlanır.</dd><dt>Kayıt</dt><dd>İlerlemen bu tarayıcıda saklanır.</dd><dt>Tuşlar</dt><dd>Oyunun menüsünde, Kontroller bölümünde.</dd></dl>
+<p class="not">Harita verisi: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap katkıcıları</a> (ODbL). Yükseklik: Mapzen Terrain Tiles.</p>
+<script>const o=document.getElementById('onay'),b=document.getElementById('oyna');o.checked=false;o.onchange=()=>b.disabled=!o.checked;b.onclick=()=>{if(!o.checked)return;try{sessionStorage.kiyi18='1'}catch(e){}location.href='oyun.html'};</script>
+</main></body></html>
