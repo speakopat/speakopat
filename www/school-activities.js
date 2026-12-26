@@ -121,7 +121,7 @@ ${sol.slice(0,4).map((s,i,a)=>'1. *'+s.replace(/ .*/,'')+'*'+s.replace(/^\w+(?= 
 ${tbl(['Süre','Bölüm'],...plan)}
 # Useful words
 ${words(t.w+'; draft resolution=karar tasarısı; to vote in favour=lehte oy vermek; to abstain=çekimser kalmak')}`};}},
-{id:'debate',i:'⚖️',en:'Debate',tr:'Münazara',sum:'Önergeyi, tarafları, iddiaları ve cevapları hazırla.',time:'1-2 ders saati',n:'4-10 konuşmacı',
+{id:'debate',i:'⚖️',en:'Debate',tr:'Münazara',sum:'Önergeyi, tarafları, iddiaları ve cevapları hazırla.',time:'1-2 ders saati',n:'4-10 konuşmacı',oyun:['orman-munazara','🗣️ Münazara oyununu aç'],
  guide:`# Münazara nasıl yapılır?
 İki takım bir önergeyi (motion) tartışır. *Proposition* önergeyi savunur, *Opposition* karşı çıkar. Tarafı kura belirler; amaç kendi fikrini söylemek değil, verilen tarafı iyi savunmaktır.
 # Hazırlık

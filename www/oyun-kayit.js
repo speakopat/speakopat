@@ -2,10 +2,10 @@
 // Oyunlar cihazda (localStorage) kayıt tutmaya devam eder; burası o kaydı gameSaves/{uid} belgesiyle birleştirir, üstüne yazmaz.
 (function(root){
  'use strict';
- const ON=/^(d105|dkafa|dfight|dstars|drpg|kart|dtabu|drenk|dkral|dliman|sguys|sblox|bfut|boya|moba|bbas|bvol|bten|bmas|dk90|ggol|kule|bordo|dmun)_/,OKUL='okul_v1',Z='spk_oyun_kayit',YEDEK='spk_oyun_yedek_';
+ const ON=/^(d105|dkafa|dfight|dstars|drpg|kart|dtabu|drenk|dkral|dliman|sguys|sblox|bfut|boya|moba|bbas|bvol|bten|bmas|dk90|ggol|kule|bordo|dmun|dmnz)_/,OKUL='okul_v1',Z='spk_oyun_kayit',YEDEK='spk_oyun_yedek_';
  // cihaza özel ayarlar hesaba gitmez
  const CIHAZ=/_(muted|grf|grk|grs|rname)$/,bizim=k=>k===OKUL||(ON.test(k)&&!CIHAZ.test(k));
- const EK={'doga-run':'d105','doga-kafa':'dkafa','doga-fighter':'dfight','doga-stars':'dstars','doga-rpg':'drpg','doga-kart':'kart','doga-tabu':'dtabu','doga-renk':'drenk','doga-krallik':'dkral','harbour-masters':'dliman','speako-guys':'sguys','speakoblox':'sblox','bandirma-futbol':'bfut','boya-baskini':'boya','uc-koridor':'moba','bandirma-basketbol':'bbas','bandirma-voleybol':'bvol','bandirma-tenis':'bten','bandirma-masa-tenisi':'bmas','minute-90':'dk90','grammar-striker':'ggol','tower-tussle':'kule','kapidag-2':'bordo','orman-mun':'dmun','okulunu-kur':'okul_v1'};
+ const EK={'doga-run':'d105','doga-kafa':'dkafa','doga-fighter':'dfight','doga-stars':'dstars','doga-rpg':'drpg','doga-kart':'kart','doga-tabu':'dtabu','doga-renk':'drenk','doga-krallik':'dkral','harbour-masters':'dliman','speako-guys':'sguys','speakoblox':'sblox','bandirma-futbol':'bfut','boya-baskini':'boya','uc-koridor':'moba','bandirma-basketbol':'bbas','bandirma-voleybol':'bvol','bandirma-tenis':'bten','bandirma-masa-tenisi':'bmas','minute-90':'dk90','grammar-striker':'ggol','tower-tussle':'kule','kapidag-2':'bordo','orman-mun':'dmun','orman-munazara':'dmnz','okulunu-kur':'okul_v1'};
  const coz=s=>{try{return JSON.parse(s);}catch{return undefined;}},ayni=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b),nesne=x=>!!x&&typeof x==='object'&&!Array.isArray(x),sayi=x=>typeof x==='number'&&Number.isFinite(x);
  // ---- birleştirme. b: iki tarafın en son aynı olduğu hâl (ilk seferde yok), l: bu cihaz, r: hesap
  const topla=(b,l,r)=>sayi(b)?Math.max(0,l+r-b):Math.max(l,r);

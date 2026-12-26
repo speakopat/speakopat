@@ -1563,7 +1563,7 @@ const _tpX=topic;topic=function(id){let h=_tpX.apply(this,arguments);const [u,t]
 /* GRAMX END */
 /* ROLEX START */
 /* ROLEX: Speak → Role-play (real-life dialogues), Drama scenes, Learn → Reading. Data: SPK.roles, SPK.drama, SPK.reading. */
-(function(){const RL=SPK.roles||[],DR=[...(SPK.drama||[]),...SPKDRAMASTUDIO.create()],RD=[...(SPK.reading||[]),...SPKREADMORE.build(window.SPKLANG||'en'),...SPKREADPAIRED.build(window.SPKLANG||'en'),...SPKREADINTEREST.build(window.SPKLANG||'en'),...((window.SPKLANG||'en')==='en'?SPKATATURK.lessons.map(l=>({id:'ataturk-read-'+l.id,lv:l.id<7?'B1':'B2',title:l.title,topic:'Turkish history · Atatürk',text:l.paragraphs.join('\n\n'),source:l.source,gl:[],talk:[],q:SPKATATURK.questions(l).map(q=>['mc',q.q,q.options,q.correct,q.explanation])})):[])];if(!RL.length&&!DR.length&&!RD.length)return;
+(function(){const RL=SPK.roles||[],DR=[...(SPK.drama||[]),...SPKDRAMASTUDIO.create()],RD=[...(SPK.reading||[]),...((window.SPKLANG||'en')==='en'&&window.SPKMYTH?SPKMYTH.readings(SPKMYTH.parse(SPKMYTHTEXT)):[]),...SPKREADMORE.build(window.SPKLANG||'en'),...SPKREADPAIRED.build(window.SPKLANG||'en'),...SPKREADINTEREST.build(window.SPKLANG||'en'),...((window.SPKLANG||'en')==='en'?SPKATATURK.lessons.map(l=>({id:'ataturk-read-'+l.id,lv:l.id<7?'B1':'B2',title:l.title,topic:'Turkish history · Atatürk',text:l.paragraphs.join('\n\n'),source:l.source,gl:[],talk:[],q:SPKATATURK.questions(l).map(q=>['mc',q.q,q.options,q.correct,q.explanation])})):[])];if(!RL.length&&!DR.length&&!RD.length)return;
 const rp=a=>a[Math.floor(Math.random()*a.length)];
 const LVO=l=>LVS.indexOf(l);
 const RS=store.get('rolest',{cat:'all',lv:'all',dcat:'all',rlv:'all'});const rsave=()=>store.set('rolest',RS);
@@ -1939,6 +1939,8 @@ const bastanSona=SPKBASTAN.create({app,esc,units:U,store,refresh:()=>route(),sta
 const writing=GIT?null:SPKWRITE.create({app,esc,store,sayBtn,addXP,notify,refresh:()=>route(),startSound:playStartQ,answerSound,doneSound:playDone,texts:SPKWCTEXT,fixed:SPKWSTEXT,packs:SPKWSDATA,prompts:W});
 if(writing){const cardBefore=wCard,viewBefore=writeView;wCard=function(w){return cardBefore(w)+writing.cardButton(w);};writeView=function(){return viewBefore.apply(this,arguments).replace('</h1>','</h1><div class="row learn-extra" style="margin-bottom:8px">'+writing.button+'</div>').replace('<div class="sec"><h2>Your writing</h2>','<div id="wsample"></div>$&');};}
 const shadowing=GIT?null:window.SPKSHADOW?.create({app,esc,store,addXP,notify,doneSound:playDone,answerSound,text:SPKSHADOWTEXT,today});
+const myth=GIT?null:window.SPKMYTH?.create({app,esc,sayBtn,lvB,scores,text:SPKMYTHTEXT});if(myth){const sqMyth=startQuiz;startQuiz=function(key){const m=myth.pool(key);if(m){Q={key,title:m.title,pool:applyMode(m.pool),i:0,res:[],answered:false};return quizView();}return sqMyth.apply(this,arguments);};
+ const rtMyth=route;route=function(){const html=myth.view((location.hash||'').slice(1));if(html===null)return rtMyth.apply(this,arguments);stopTimer();try{speechSynthesis.cancel();}catch{}app.innerHTML=html;document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t==='learn'));window.scrollTo(0,0);bind();pill();};}
 const lgs=GIT?null:SPKLGS.create({app,esc,store,sayBtn,addXP,track,notify,startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone,texts:SPKLGSTEXT});
 const examBuilder=GIT?null:SPKEXAM.create({app,esc,store,notify,refresh:()=>route(),lgs,bankText:SPKEXAMBANK});
 const dramaMaker=GIT?null:SPKDRAMAMAKER.create({app,esc,store,refresh:()=>route(),plotsText:SPKDRAMAPLOTS});window.SPKMYDRAMA=dramaMaker;
@@ -1948,7 +1950,7 @@ const advisor=GIT?null:window.SPKADVISOR?.mount({app,esc,store,lib:()=>({units:U
 const matchPages=GIT?null:window.SPKMATCH?.create({app,esc,store,addXP,ok:playOk,no:playFail,done:playDone,start:playStartQ,vocab:()=>V,gen:()=>GB});
 const todo=window.SPKTODO?.create({store,esc,notify});if(todo)SPKTODO.link=todo.link;const pomo=window.SPKPOMO?.create({store,esc,notify,todo,app,amb:window.SPKAMB});
 const oldLearnGuide=learn;
-learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec learn-extra">'+(!GIT?'<a class="btn" href="#bastan-sona">Baştan Sona İngilizce</a>'+lgs.button+examBuilder.button+writing.button+(sheets?.button||'')+(advisor?.button||''):'')+'<a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a><a class="btn alt" href="#literature">📚 Literature</a><a class="btn alt" href="#dictionary">📖 Dictionary</a></div>');};
+learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec learn-extra">'+(!GIT?'<a class="btn" href="#bastan-sona">Baştan Sona İngilizce</a>'+lgs.button+examBuilder.button+writing.button+(sheets?.button||'')+(advisor?.button||''):'')+'<a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a><a class="btn alt" href="#literature">📚 Literature</a>'+(myth?myth.button:'')+'<a class="btn alt" href="#dictionary">📖 Dictionary</a></div>');};
 const oldVocabGuide=vocabHome;
 vocabHome=function(){return oldVocabGuide.apply(this,arguments).replace('</h1>','</h1>'+(!GIT?'<div class="row sec"><a class="btn" href="#phrasal">Phrasal verbs</a>'+(matchPages?.vocabButton||'')+'</div>':''));};
 const deepLibrary=SPKDEEP.create({app,esc,sayBtn});

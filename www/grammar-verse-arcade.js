@@ -29,10 +29,10 @@
       '<div class="verse-room-links"><a href="'+online+mode+'/host">Oda Aç</a><a href="'+online+mode+'/join">Kodla Katıl</a><button type="button" data-verse-full>Tam ekran</button></div></header>'+
       '<iframe class="verse-three-frame" src="'+source+'" title="'+e(name)+' 3D" allow="fullscreen; autoplay; vibrate" allowfullscreen></iframe>'+
       '<p class="verse-three-note"><strong>'+e(type)+'</strong> · '+e(desc)+'</p>');
-    const iframe=root.querySelector('.verse-three-frame');
+    const iframe=root.querySelector('.verse-three-frame');window.SPKKILIT?.cerceve(iframe);
     root.querySelector('[data-verse-full]').addEventListener('click',()=>{
       // iPad ve iPhone'da oyun sayfanın tamamını kaplar, ✕ ile çıkılır
-      const fill=()=>{const x=document.createElement('button');x.type='button';x.className='fullexit';x.setAttribute('aria-label','Tam ekrandan çık');x.textContent='✕';const son=()=>{iframe.classList.remove('fillpage');document.documentElement.classList.remove('pdf-full');x.remove();window.removeEventListener('hashchange',son);};x.onclick=son;window.addEventListener('hashchange',son);iframe.classList.add('fillpage');document.documentElement.classList.add('pdf-full');document.body.append(x);};
+      const fill=()=>{const x=document.createElement('button');x.type='button';x.className='fullexit';x.setAttribute('aria-label','Tam ekrandan çık');x.textContent='✕';const son=()=>{iframe.classList.remove('fillpage');document.documentElement.classList.remove('pdf-full');window.SPKKILIT?.tam(false);x.remove();window.removeEventListener('hashchange',son);};x.onclick=son;window.addEventListener('hashchange',son);iframe.classList.add('fillpage');document.documentElement.classList.add('pdf-full');window.SPKKILIT?.tam(true);document.body.append(x);};
       if(window.SPKOWNFULL||!iframe.requestFullscreen)fill();else iframe.requestFullscreen().catch(fill);iframe.contentWindow?.focus();});
   }
   window.SPKVERSEARCADE={mount,handles,cards};
