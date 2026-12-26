@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="../../icon-192.png"><title>Bandırma 10.5 • Kayıp Çanın Yankısı</title><link rel="stylesheet" href="oyun.css"><link rel="stylesheet" href="yeni.css"></head>
+<body>
+<canvas id="world"></canvas><div id="labels"></div>
+<section id="start">
+ <div class="mast"><small>◆ &nbsp; M A R M A R A &nbsp; E F S A N E L E R İ &nbsp; ◆</small><h1>Bandırma <em>10.5</em></h1><div class="sub">Kayıp Çanın Yankısı</div></div>
+ <button id="winter">✧　Erdek Kış Meydanı</button><button id="enterAcad">✦　Akademi ve oyunlar</button><div id="connection"></div><div id="heroes"></div>
+ <div class="foot"><div id="desc"></div><form id="enter"><input id="name" placeholder="Kahramanının adı" maxlength="16" required minlength="2" autocomplete="off"><button class="gold" id="play">Dünyaya gir</button></form><div id="saved"></div></div>
+</section>
+<section id="hud" hidden>
+ <div id="player" class="frame"></div>
+ <div id="mapbox" class="frame"><canvas width="176" height="144" id="radar"></canvas><div id="region"></div></div>
+ <div id="track" class="frame"></div>
+ <div id="messages"><div id="feed"></div><form id="talk"><input id="msg" maxlength="125" autocomplete="off" placeholder="Sohbet  ·  Enter"></form></div>
+ <div id="hot" class="frame"></div><div id="tools"></div>
+ <div id="target"></div><div id="hint"></div><div id="invite"></div>
+</section>
+<div id="preview" hidden><div><small>BANDIRMA　 /　 10.5</small><h2>Erdek Kış Meydanı</h2><span>WASD ile gez　•　Sağ tuşla döndür　•　Tekerlekle yaklaş</span></div><button id="light">Gün / gece</button><button id="back">Geri dön ×</button></div><div id="battle"></div><dialog id="panel"><header><h2 id="heading"></h2><button onclick="panel.close()">Kapat ×</button></header><div id="content"></div></dialog>
+<div id="error"></div>
+<script src="vendor/three.min.js"></script><script src="assets/zemin.js"></script><script src="assets/koru.js"></script><script src="assets/ipek.js"></script>
+<script src="sorular.js"></script><script src="meydan.js"></script><script src="akademi.js"></script><script src="dunya.js"></script><script src="assets/usta.js"></script><script src="sahne.js"></script><script src="oyun.js"></script>
+</body></html>
