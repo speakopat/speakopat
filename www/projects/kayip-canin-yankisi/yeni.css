@@ -21,3 +21,6 @@ dialog::backdrop{backdrop-filter:blur(3px);background:#03081187}dialog header{ba
 #preview{position:fixed;top:24px;left:24px;right:24px;pointer-events:none;text-shadow:0 2px 6px black}#preview:not([hidden]){display:flex;gap:10px;align-items:flex-start}#preview>div{margin-right:auto;border-left:2px solid #ffcf70;padding:13px 48px 14px 17px;background:linear-gradient(90deg,#061427db,transparent)}#preview h2{font:28px Georgia;color:#fff0c8;margin:4px 0}#preview span{font-size:12px;color:#ffffef}#preview button{pointer-events:auto;background:#0a1526d9}
 @media(max-width:800px){#winter{top:36px;left:4px;font-size:11px;padding:5px 9px}#preview{left:8px;right:8px;top:10px}#preview span{display:none}#preview h2{font:18px Georgia}#preview>div{padding:6px}}
 
+/* ortak dünya */
+.ortak{border:1px solid #c1995566;border-radius:7px;padding:14px 16px;margin-bottom:14px;background:#0a1826}.ortak .kod{display:block;font:bold 40px Georgia;letter-spacing:.14em;color:#ffe0a3;user-select:text;margin:4px 0 10px}#kodForm{display:inline-flex;gap:6px;margin-left:6px}#content #kodYaz{width:150px;max-width:150px;font-size:16px}
+.ortakta #messages{display:block}

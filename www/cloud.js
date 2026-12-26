@@ -368,7 +368,7 @@ function teacherView() {
   ${teacherPanel.view()}
   <div class="sec qcard"><h2>${clsName(c)} settings</h2><div id="tset" class="muted">Loading…</div></div>
   <div class="sec"><h2>Waiting for approval</h2><div id="tpend" class="muted">Loading…</div></div>
-  <div class="sec"><h2>Reports</h2><div id="trep" class="muted">Loading…</div></div>
+  <div class="sec"><h2>Reports</h2><div id="trep" class="muted">Loading…</div><h3 style="margin:18px 0 8px">Game chat · Oyun sohbeti</h3><div id="tgrep" class="muted">Loading…</div></div>
   <div class="sec qcard"><h2>Speaking question bank</h2><p class="muted">500 soruluk kitaptaki soruları sadece onaylı öğrencilerin görmesi için buradan bir kez yükle (speaking-questions-500.json).</p><div class="row"><label class="btn sm" for="qimp">Import question file</label><input id="qimp" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"><span id="qimpmsg" class="muted">${extraLoaded ? 'Question bank is loaded.' : ''}</span></div></div>
   <div class="sec qcard"><h2>Class sounds</h2><p class="muted">Buraya bir kez yüklediğin sesler tüm öğrencilerin cihazında otomatik çalar (sadece giriş yapan onaylı öğrenciler). Öğrenci kendi Me sayfasında başka bir ses seçerse onunki çalar.</p>
    ${[['song', 'Daily goal song (Mission Passed)'], ['notif', 'Correct answer & notification sound'], ['fail', 'Wrong answer sound']].map(([k, l]) => `<div class="row" style="margin:6px 0"><b style="min-width:260px">${l}</b><label class="btn sm" for="csnd-${k}">Upload file</label><input id="csnd-${k}" data-csnd="${k}" type="file" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn sm alt" data-csdel="${k}">Remove</button><span id="csmsg-${k}" class="muted">${classSnd[k] ? 'Set: ' + esc(classSnd[k]) : 'Not set (built-in sound)'}</span></div>`).join('')}</div>
@@ -730,7 +730,8 @@ function bindTeacher() {
     if (b.dataset.ap) await fb.updateDoc(fb.doc(fb.db, 'users', b.dataset.ap), { approved: true, joinCode: fb.deleteField() });
     if (b.dataset.rej) await fb.deleteDoc(fb.doc(fb.db, 'users', b.dataset.rej));
     if (b.dataset.mt) { const [id, v] = b.dataset.mt.split(':'); await fb.updateDoc(fb.doc(fb.db, 'users', id), { muted: v === '1' }) }
-    if (b.dataset.rdel) await fb.deleteDoc(fb.doc(fb.db, 'reports', b.dataset.rdel)) };
+    if (b.dataset.rdel) await fb.deleteDoc(fb.doc(fb.db, 'reports', b.dataset.rdel));
+    if (b.dataset.grdel) await fb.deleteDoc(fb.doc(fb.db, 'gameReports', b.dataset.grdel)) };
   unsub.push(() => { main.onclick = null });
   const qi = el('qimp'); if (qi) qi.onchange = async () => { const f = qi.files[0]; if (!f) return; const m = el('qimpmsg');
     try { const j = JSON.parse(await f.text()); const items = (j.items || []).filter(x => x && x.q && x.u).map(x => ({ u: String(x.u), t: String(x.t || ''), q: String(x.q).slice(0, 300), lv: /^[ABC][12]$/.test(x.lv) ? x.lv : '' })).slice(0, 2000);
@@ -740,6 +741,10 @@ function bindTeacher() {
     try { const data = await new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.onerror = j; fr.readAsDataURL(f) });
       await fb.setDoc(fb.doc(fb.db, 'content', 'sound_' + k), { name: f.name.slice(0, 120), type: f.type || 'audio/mpeg', data, v: Date.now() }); soundsLoaded = false; await loadSounds(); m.textContent = 'Set: ' + f.name } catch (err) { m.textContent = 'Upload failed: ' + (err.code || err.message) } });
   main.querySelectorAll('[data-csdel]').forEach(b => b.onclick = async ev => { ev.stopPropagation(); const k = b.dataset.csdel; try { await fb.deleteDoc(fb.doc(fb.db, 'content', 'sound_' + k)); soundsLoaded = false; await loadSounds(); el('csmsg-' + k).textContent = 'Not set (built-in sound)' } catch (err) { el('csmsg-' + k).textContent = 'Failed: ' + (err.code || err.message) } });
+  // Oyun sohbeti şikâyetleri: 90 günü geçenler panel açılınca silinir
+  const NEDEN = { hakaret: 'Hakaret ya da küfür', zorbalik: 'Zorbalık ya da tehdit', kisisel: 'Kişisel bilgi istiyor ya da paylaşıyor', diger: 'Başka bir sorun' }, OYUNAD = { 'kapidag-2': 'Kapıdağ 2', 'kayip-can': 'Kayıp Çanın Yankısı' };
+  unsub.push(fb.onSnapshot(fb.query(fb.collection(fb.db, 'gameReports'), fb.orderBy('t', 'desc'), fb.limit(60)), snap => { const r = el('tgrep'); if (!r) return; r.classList.remove('muted'); const eski = Date.now() - 90 * 864e5, l = snap.docs.filter(d => { const at = d.data().t?.toMillis?.(); if (at && at < eski) { fb.deleteDoc(d.ref).catch(() => {}); return false; } return true; });
+    r.innerHTML = l.map(d => { const x = d.data(), m = Array.isArray(x.mesaj) ? x.mesaj : []; return `<div class="qcard" style="margin-bottom:10px"><div class="team"><span class="nm">${esc(OYUNAD[x.oyun] || x.oyun)} · ${fmtT(x.t)}</span><button class="btn sm alt" data-grdel="${esc(d.id)}">Done</button></div><p><b>${esc(x.kim)}</b>: ${esc(NEDEN[x.neden] || x.neden)}. Bildiren: ${esc(x.ben)}</p>${m.length ? `<ul>${m.map(y => `<li>${esc(y)}</li>`).join('')}</ul>` : '<p class="muted">Kayıtlı mesaj yok.</p>'}</div>` }).join('') || '<p class="muted">No reports.</p>' }, () => { const r = el('tgrep'); if (r) r.textContent = 'Firestore kuralları yayınlanınca burada görünecek.' }));
   unsub.push(fb.onSnapshot(fb.query(fb.collection(fb.db, 'reports'), fb.orderBy('t', 'desc'), fb.limit(30)), snap => { const r = el('trep'); if (!r) return; r.classList.remove('muted'); r.innerHTML = snap.docs.map(d => { const x = d.data(); return `<div class="team"><span class="nm">${esc(clsName(x.cls))} chat · ${fmtT(x.t)}</span><a class="btn sm alt" href="#chat-${esc(x.cls)}">Open chat</a><button class="btn sm alt" data-rdel="${d.id}">Done</button></div>` }).join('') || '<p class="muted">No reports.</p>' }));
 }
 function bindLive() {

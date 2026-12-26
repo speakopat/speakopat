@@ -150,6 +150,18 @@ service cloud.firestore {
       allow read, delete: if isTeacher() || (own(resource.data.by) && leaving());
     }
 
+    // Oyun sohbeti şikâyetleri: misafir de gönderebilir, yalnızca öğretmen okur. Belge adı uid_0..uid_19: kişi başına en çok 20 açık kayıt.
+    match /gameReports/{id} {
+      allow create: if signedIn() && id.matches(request.auth.uid + '_([0-9]|1[0-9])')
+        && request.resource.data.keys().hasOnly(['oyun','neden','kim','ben','mesaj','by','t']) && request.resource.data.keys().hasAll(['oyun','neden','kim','ben','mesaj','by','t'])
+        && request.resource.data.by == request.auth.uid && request.resource.data.t == request.time
+        && request.resource.data.oyun in ['kapidag-2','kayip-can'] && request.resource.data.neden in ['hakaret','zorbalik','kisisel','diger']
+        && request.resource.data.kim is string && request.resource.data.kim.size() >= 1 && request.resource.data.kim.size() <= 16
+        && request.resource.data.ben is string && request.resource.data.ben.size() >= 1 && request.resource.data.ben.size() <= 16
+        && request.resource.data.mesaj is list && request.resource.data.mesaj.size() <= 5 && request.resource.data.mesaj.join('').size() <= 800;
+      allow read, delete: if isTeacher() || (own(resource.data.by) && leaving());
+    }
+
     // Live games: the teacher hosts, approved students join and answer once per question.
     match /games/{pin} {
       allow read: if isTeacher() || approved();

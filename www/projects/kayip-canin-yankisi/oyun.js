@@ -2,7 +2,7 @@
 (()=>{
 const $=id=>document.getElementById(id),{roles,lands,stats,min,xp,unlocks,people,dist}=Marmara;
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const online=false, /* sitede sunucu yok: tek oyunculu */ G=online?null:Marmara.world(), key='marmara105v2',profile=localStorage.getItem(key+'key')||Array.from(crypto.getRandomValues(new Uint32Array(8)),x=>x.toString(16).padStart(8,'0')).join('');
+const OD=Ortak.O,on=()=>OD.mod!=='tek',konuk=()=>OD.mod==='katil', /* sunucu yok: ortak dünya ortak.js ile kodla kurulur */ G=Marmara.world(), key='marmara105v2',profile=localStorage.getItem(key+'key')||Array.from(crypto.getRandomValues(new Uint32Array(8)),x=>x.toString(16).padStart(8,'0')).join('');
 localStorage.setItem(key+'key',profile);
 let saves=JSON.parse(localStorage.getItem(key)||'[]'),choice=0,scene,p,view,last=0,commands=[],busy=false,mode='',keys={},move='0,0',started=false,audio,notice='',timer=0,msgs=[],chatCount=0;
 const names={r:'Arena',l:'Akademi',v:'Seferler',c:'Kahraman',i:'Çanta',k:'Beceriler',j:'Görevler',m:'Harita',g:'Topluluk',u:'Demirci',t:'Tüccar',o:'Ayarlar'};
@@ -51,7 +51,7 @@ function arenas(){
  h+='<section><small>'+(gr?'SV. 1　 /　 '+A.tier(p):'SV. 15　 /　 PVP')+'</small><h2>'+(gr?'Gramer Arenası':'Savaş Arenası')+'</h2><p>'+(gr?'Aynı 5 soru, tur başına 20 saniye. Doğru cevap 100 puan ve kalan saniye başına 2 puan getirir.':'90 saniye, eşit başlangıç canı. WASD ile hareket et, hedefe tıkla ve 1–4 ile beceri kullan. Canı yüksek taraf kazanır.')+'</p>'+[1,3].map(n=>btn(n+' × '+n+' · Bot',()=>send('arena',mode,n),!gr&&p.lv<15)).join('')+'</section>'
  }
  h+='</div><h3>Oyuncu daveti</h3><p>Takım maçlarında iki oyuncu karşı karşıya gelir. Diğer dört yeri botlar doldurur.</p>';
- if(!online)h+='<p>Site sürümü tek oyunculu. Botlarla karşılaşabilirsin.</p>';
+ if(!on())h+='<p>Arkadaşını davet etmek için ortak dünya aç ya da kodla katıl.</p>'+btn('Ortak dünya',()=>open('g'));
  else if(!view.others.length)h+='<p>Ortak dünyada şu an başka oyuncu yok.</p>';
  for(const u of view.others)h+=row(esc(u.name)+' · '+u.lv,['quiz','quiz3','fight','fight3'].map(k=>btn(asks[k],()=>{send('ask',u.id,k);close()},k.startsWith('fight')&&Math.min(p.lv,u.lv)<15)).join(''));
  h+='<h3>Defne sıralaması • Çevrimiçi kahramanlar</h3>'+view.ranking.map(([n,w,d],i)=>row((i+1)+'. '+esc(n),w+' defne · '+d+' doğru')).join('');
@@ -131,28 +131,25 @@ $('light').onclick=()=>scene.night();
 function explore(t){
  if(!tour)return;
  const dt=Math.min(.12,(t-prev)/1000);prev=t;
- const a=Number(!!(keys.d||keys.arrowright))-Number(!!(keys.a||keys.arrowleft)),b=Number(!!(keys.s||keys.arrowdown))-Number(!!(keys.w||keys.arrowup)),co=Math.cos(scene.yaw),si=Math.sin(scene.yaw);
+ const a=Number(!!(keys.d||keys.arrowright))-Number(!!(keys.a||keys.arrowleft))||Dokun.x,b=Number(!!(keys.s||keys.arrowdown))-Number(!!(keys.w||keys.arrowup))||Dokun.z,co=Math.cos(scene.yaw),si=Math.sin(scene.yaw);
  const x=(a*co+b*si),z=(b*co-a*si);
  if(move!==x+','+z){move=x+','+z;tourG.act(tour,['walk',x,z])}
  tourG.tick(dt);const d=tourG.view(tour);d.zone={m:[],drops:[]};scene.sync(d);scene.draw(dt);requestAnimationFrame(explore)
 }
 function fail(m){$('error').style.display='block';$('error').textContent=m;setTimeout(()=>$('error').style.display='none',5400)}
-async function post(path,body={}){
- const r=await fetch('/'+path,{method:'POST',body:JSON.stringify({...body,profile}),headers:{'Content-Type':'application/json'}});if(!r.ok)throw Error(await r.text());return r.json()
-}
 function choose(i){
  choice=i;$('heroes').innerHTML=roles.map((r,j)=>'<button class="'+(j===i?'selected':'')+'" style="--accent:'+r[2]+'" data-hero="'+j+'"><span>'+r[0]+'</span></button>').join('');
  $('desc').innerHTML='<h2>'+roles[i][0]+'</h2><p>'+roles[i][1]+'</p><small>'+roles[i][3]+'  ·  '+roles[i].slice(4,6).join('  ·  ')+'</small>'
 }
 choose(0);$('heroes').onclick=e=>{let b=e.target.closest('button');if(b)choose(+b.dataset.hero)};
-$('connection').textContent=online?'●  Ortak dünya':'◆  Tek oyuncu';
+const davet=/[#&]kod=(\d{6})\b/.exec(location.hash)?.[1]||'';let katilinca=davet;
+$('connection').textContent=davet?'●  '+davet+' kodlu dünyaya katılacaksın':'✦  Arkadaşlarınla oyna: oyuna gir, Topluluk’u aç';
 async function list(){
- if(online)saves=await post('liste');
  $('saved').innerHTML='<small>KAYITLI KAHRAMANLAR</small>'+(saves.length?saves.map((a,j)=>'<button data-load="'+j+'">'+esc(a.name)+' · '+roles[a.c][0]+' · Sv. '+a.lv+'</button>').join(''):'<p>Bir kahraman seç, adını yaz ve Edincik’te yola çık.</p>')
 }list().catch(e=>fail(e.message));
 $('saved').onclick=e=>{if(e.target.dataset.load!=null)begin(saves[+e.target.dataset.load])};
 $('enter').onsubmit=e=>{e.preventDefault();begin()};
-const save=()=>{if(online||!p)return;saves=[p,...saves.filter(a=>a.id!==p.id)];localStorage.setItem(key,JSON.stringify(saves))};
+const save=()=>{if(!p)return;if(p.id!==kimlik)return;try{saves=JSON.parse(localStorage.getItem(key)||'[]')}catch{} /* başka sekmenin kahramanı silinmesin */saves=[Ortak.sade(p),...saves.filter(a=>a.id!==p.id)];localStorage.setItem(key,JSON.stringify(saves))};
 // Both scores are local recordings. Start on the player's first click, including file:// play.
 const mix={music:Number(localStorage.getItem('b105music')??38),fx:Number(localStorage.getItem('b105fx')??65)};
 let tracks=[],bus,wind,metal,combatUntil=0,blend=0,nextStep=0,lastLv,done,previousDeath=false;
@@ -263,16 +260,17 @@ async function begin(old){
  try{
  initAudio();
  scene??=await sahne($('world'),$('labels'),pick);
- if(online){const data=await post('katil',{id:old?.id,name:$('name').value,c:choice});sessionStorage.setItem('seans',data.session);apply(data.state)}
- else{p=old||Marmara.character('p'+Date.now(),$('name').value,choice);p.walk=[0,0];p.target='';p.to=null;G.connect(p);apply(G.view(p));save()}
+ p=old?Ortak.sade(old):Marmara.character('p'+Date.now(),$('name').value,choice);kimlik=p.id;G.connect(p);apply(G.view(p));save();
  $('start').hidden=true;$('hud').hidden=false;
  $('tools').innerHTML=Object.entries(names).map(([k,n])=>'<button data-menu="'+k+'">'+n+' <small>'+k.toUpperCase()+'</small></button>').join('');
- $('tools').onclick=e=>{let b=e.target.closest('button');if(b)shortcut(b.dataset.menu)};
+ $('tools').onclick=e=>{document.body.classList.remove('menude');let b=e.target.closest('button');if(b)shortcut(b.dataset.menu)};
+ $('menuAc').onclick=e=>{e.stopPropagation();document.body.classList.toggle('menude')};$('sohAc').onclick=()=>document.body.classList.toggle('sohbette');
+ $('world').addEventListener('pointerdown',()=>document.body.classList.remove('menude','sohbette'));
  $('hot').innerHTML=['⚔','✦','✧','❈','✺','✚','◈','♞','✥'].map((s,j)=>'<button title="'+(['Saldırı',...roles[p.c].slice(4),'Can','Ruh','At','Etkileşim'][j])+'" style="--shade:'+(['#875526','#954229','#327494','#485ca2','#945ab0','#ba2c22','#2169c5','#835622','#476145'][j])+'" data-k="'+([' ',1,2,3,4,5,6,'b','f'][j])+'"><sup>'+(['␣',1,2,3,4,5,6,'B','F'][j])+'</sup>'+s+'<sub></sub></button>').join('');
- $('hot').onclick=e=>{let b=e.target.closest('button');if(b)shortcut(b.dataset.k)};
- if(!online)$('talk') .hidden=true;
- hud();notify(lands[p.zone][0]+' • J ile hikâyeyi oku, O ile tuşları gör.');
- setInterval(online?poll:save,online?90:2400);
+ Dokun.bas($('hot'),b=>shortcut(b.dataset.k));
+ $('talk').hidden=true;
+ hud();notify(lands[p.zone][0]+(Dokun.ac?' • Menüden Görevler’i aç, hikâyeyi oku.':' • J ile hikâyeyi oku, O ile tuşları gör.'));
+ setInterval(save,2400);if(katilinca){Ortak.katil(katilinca);katilinca='';history.replaceState(null,'',location.pathname+location.search)}
  requestAnimationFrame(frame)
  }catch(e){fail(e.message);console.error(e);started=false;$('play').textContent='Dünyaya gir'}
 }
@@ -286,15 +284,35 @@ function apply(d){
  let m=p.logs.at(-1);if(notice!==m){notice=m;notify(m)}
 }
 function notify(m){$('hint').textContent=m;timer=performance.now()+4200}
-async function poll(){
- if(busy)return;busy=true;let sent=commands.splice(0);
- try{apply(await post('adim',{id:p.id,session:sessionStorage.getItem('seans'),sent,last}));if($('panel').open&&(sent.some(c=>c[0]!=='walk')||(mode==='g'||mode==='r')&&$('panel').dataset.roster!==JSON.stringify([view.others.map(a=>[a.id,a.dress,a.party,a.duel]),view.market,p.spouse])))refresh()}
- catch(e){notify('Bağlantı sorunu • '+e.message)}finally{busy=false}
-}
 function send(...cmd){
- if(online){commands.push(cmd);return}
+ if(on()){cmd=Ortak.suz(cmd);if(!cmd)return}
+ if(konuk()){const n=Ortak.yolla(cmd);if(cmd[0]!=='walk')onay=n;return}
  G.act(p,cmd);apply(G.view(p,last));if($('panel').open)refresh()
 }
+// Ortak dünya: panel, yalnızca gösterdiği şey değişince tazelenir; yazı yazarken dokunulmaz
+let kimlik='',onay=0;
+// Susturma ve şikâyet
+let sus=new Set(JSON.parse(localStorage.getItem('b105sus')||'[]')),sikayet=null;
+const sesli=m=>!sus.has(m.split(' › ')[0]),sustur=ad=>{if(sus.has(ad))sus.delete(ad);else sus.add(ad);localStorage.setItem('b105sus',JSON.stringify([...sus].slice(-80)))};
+const nedenler=[['hakaret','Hakaret ya da küfür'],['zorbalik','Zorbalık ya da tehdit'],['kisisel','Kişisel bilgi istiyor ya da paylaşıyor'],['diger','Başka bir sorun']];
+function sikayetBolum(){
+ const q=sikayet;if(q.son)return '<div class="ortak"><h3>'+(q.son===1?'Şikâyetin iletildi':'Şikâyet gönderilemedi')+'</h3><p>'+esc(q.ad)+' susturuldu.'+(q.son===1?'':' Bize yazabilirsin: speakopat@gmail.com')+'</p>'+btn('Tamam',()=>{sikayet=null;refresh()})+'</div>';
+ return '<div class="ortak"><h3>'+esc(q.ad)+' · Sorun ne?</h3>'+(q.git?'<p>Gönderiliyor…</p>':nedenler.map(([k,t])=>btn(t,async()=>{q.git=1;if(!sus.has(q.ad))sustur(q.ad);refresh();try{await Ortak.sikayet({neden:k,kim:q.ad,ben:p.name,mesaj:q.m});q.son=1}catch(e){console.warn(e);q.son=2}if(mode==='g'&&$('panel').open)refresh()})).join('')+btn('Vazgeç',()=>{sikayet=null;refresh()}))+'<p>Takma adlar ve bu kişinin son mesajları (en çok 5) Speakopat’a gönderilir. Kişiye haber verilmez, mesajları sana artık görünmez.</p></div>'
+}
+const kadro=()=>JSON.stringify([view.others.map(a=>[a.id,a.lv,a.dress,a.party,a.guild,a.duel]),view.market,p.spouse,p.party,p.guild,p.mail,OD.kisi]);
+function tazele(){if($('panel').open&&(mode==='g'||mode==='r')&&document.activeElement?.tagName!=='INPUT'&&$('panel').dataset.roster!==kadro())refresh()}
+Ortak.bagla({G,ben:()=>p,haber:notify,
+ al(d,a){apply(d);if(onay&&a>=onay){onay=0;if($('panel').open)refresh()}else tazele()},
+ kopar(q){commands=[];onay=0;p=Ortak.sade(q);G.connect(p);G.market.length=0;last=0;apply(G.view(p));save()},
+ degis(){$('talk').hidden=!on();document.body.classList.toggle('ortakta',on());if(OD.mod==='katil'&&G.active.has(p.id))G.leave(p);if($('panel').open&&(mode==='g'||mode==='r')&&document.activeElement?.id!=='kodYaz')refresh()}});
+const adres=()=>location.origin+location.pathname+'#kod='+OD.pin;
+function ortakBolum(){
+ if(OD.mesgul)return '<div class="ortak"><h3>Ortak dünya</h3><p>Bağlanılıyor…</p></div>';
+ if(OD.mod==='kur')return '<div class="ortak"><h3>Dünyan açık · '+OD.kisi+' kişi</h3><p>Arkadaşların Topluluk’ta bu kodu yazsın. Oyunu kapatırsan dünya da kapanır.</p><strong class="kod">'+OD.pin+'</strong>'+btn('Bağlantıyı kopyala',()=>navigator.clipboard.writeText(adres()).then(()=>notify('Bağlantı kopyalandı.'),()=>notify(adres())))+btn('Dünyayı kapat',()=>Ortak.ayril())+'</div>';
+ if(OD.mod==='katil')return '<div class="ortak"><h3>'+OD.pin+' kodlu dünyadasın</h3><p>Kahramanın ve kazandıkların bu tarayıcıya kaydediliyor.</p>'+btn('Kendi dünyama dön',()=>Ortak.ayril())+'</div>';
+ return '<div class="ortak"><h3>Arkadaşlarınla oyna</h3><p>Biriniz dünyayı açsın, diğerleri 6 haneli kodla katılsın. En çok 8 kişi. Herkes kendi kahramanıyla gelir.</p>'+btn('Dünyamı aç',()=>Ortak.kur())+'<form id="kodForm"><input id="kodYaz" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="Dünya kodu" aria-label="Dünya kodu"><button>Katıl</button></form></div>'
+}
+$('content').addEventListener('submit',e=>{if(e.target.id!=='kodForm')return;e.preventDefault();const k=$('kodYaz').value;$('kodYaz').blur();Ortak.katil(k)});
 function pick(id,x,z){
  if(tour){if(!id)tourG.act(tour,['go',x,z]);return}
  if(inMatch)return send('attack',id);
@@ -317,21 +335,21 @@ onkeydown=e=>{
  if(tour){if(e.key==='Escape')$('back').click();else keys[e.key.toLowerCase()]=1;return}
  if(!p||$('panel').open||Akademi.active)return;
  if(e.target.tagName==='INPUT'){if(e.key==='Escape')e.target.blur();return}
- const k=e.code==='KeyI'?'i':e.key.toLowerCase();if(e.key==='Enter'&&online){e.preventDefault();$('msg').focus();return}
+ const k=e.code==='KeyI'?'i':e.key.toLowerCase();if(e.key==='Enter'&&on()){e.preventDefault();$('msg').focus();return}
  if(k===' ')e.preventDefault();if(k==='escape')send('walk',0,0);
  if(!e.repeat)shortcut(k);keys[k]=1
 };
 onkeyup=e=>{delete keys[e.key.toLowerCase()]};
-onblur=()=>{keys={};if(p)send('walk',0,0)};addEventListener('pagehide',save);
+onblur=()=>{keys={};if(p)send('walk',0,0)};addEventListener('pagehide',()=>{save();if(on())Ortak.ayril()});
 $('talk').onsubmit=e=>{e.preventDefault();send('say',$('msg').value);$('msg').value='';$('msg').blur()};
 let prev=0,uiTime=0;
 function frame(t){
  if(Akademi.active){prev=t;requestAnimationFrame(frame);return}
  let dt=Math.min(.16,(t-prev)/1000);prev=t;let x=0,z=0;
  if(!$('panel').open&&document.activeElement.tagName!=='INPUT'){
- let a=(keys.d||keys.arrowright||0)-(keys.a||keys.arrowleft||0),b=(keys.s||keys.arrowdown||0)-(keys.w||keys.arrowup||0),s=Math.sin(scene.yaw),c=Math.cos(scene.yaw);x=Math.round((a*c+b*s)*100)/100;z=Math.round((b*c-a*s)*100)/100}
+ let a=(keys.d||keys.arrowright||0)-(keys.a||keys.arrowleft||0)||Dokun.x,b=(keys.s||keys.arrowdown||0)-(keys.w||keys.arrowup||0)||Dokun.z,s=Math.sin(scene.yaw),c=Math.cos(scene.yaw);x=Math.round((a*c+b*s)*100)/100;z=Math.round((b*c-a*s)*100)/100}
  if(move!==x+','+z){move=x+','+z;send('walk',x,z)}
- if(!online){G.tick(dt); apply(G.view(p,last))}
+ if(!konuk()){if(!on())G.tick(dt);apply(G.view(p,last));if(on())tazele()}
  mixFrame(dt);scene.draw(dt);if(t-uiTime>110){hud();uiTime=t}
  requestAnimationFrame(frame)
 }
@@ -345,7 +363,7 @@ function hud(){
  const s=stats(p),l=lands[p.zone];
  put('player','<b>'+esc(p.name)+' · '+p.lv+'</b> <small style="float:right">'+p.gold+' altın</small>'+meter(p.hp,s.hp,'#b82e24')+meter(p.mp,s.mp,'#2374bb')+meter(p.lv===99?xp(99):p.xp,xp(p.lv),'#9d7520'));
  put('region',l[0]+'  ·  M');put('track','<small>◆  '+l[1]+'</small><p>'+progress()+'</p><small>Görevleri aç  [J]</small>');
- put('feed',[...p.logs.slice(-2),...view.chat.slice(-3)].map(esc).join('<br>'));
+ put('feed',[...p.logs.slice(-2),...view.chat.filter(sesli).slice(-3)].map(esc).join('<br>'));
  const e=view.zone.m.find(m=>m.id===p.target&&m.hp>0);
  put('target',p.respawn?'Köye dönüyorsun…':e?(e.t==='stone'?'Yankı Taşı':e.t==='guard'?'Muhafız':l[e.t==='boss'?3:2])+meter(e.hp,e.max,'#bd402a'):p.duel?'Düello başladı • Rakibine tıkla':p.buff?'Koruma • '+Math.ceil(p.buff)+' sn':'');
  let inv=p.invite;if(inv){let who=view.others.find(a=>a.id===inv.from);put('invite',esc(who?.name||'Oyuncu')+' • '+asks[inv.kind]+(inv.item?' '+item(inv.item)+' · '+inv.price+' altın':'')+' <button id="yes">Kabul</button> <button id="no">Reddet</button>');$('yes').onclick=()=>send('answer',true);$('no').onclick=()=>send('answer',false)}else put('invite','');
@@ -418,11 +436,12 @@ function refresh(){
  h='<div class="closet"><div><canvas id="model" width="660" height="660"></canvas><small>Sürükle · Döndür &nbsp; / &nbsp; Tekerlek · Yakınlaş</small></div><div><h3>Görünüm</h3><p>'+(p.dress==='smokin'?'Smokin':p.dress==='gelinlik'?'Gelinlik':'Savaş teçhizatı')+(p.spouse?' • Evlilik yüzüğü':'')+'</p>'+attire+btn('Tüccar',()=>open('t'))+'<p><small>Düğün kıyafeti silah ve zırhı örter. Ekipman bonusların korunur.</small></p></div></div>'+h;
  h+='<p>'+['Miğfer','Çizme','Bileklik','Kolye'].map((n,j)=>n+' '+(p.charms?.[j]||0)+'/9').join('　')+'</p>'+btn('Kuyumcu',()=>open('t'));
  if(!p.bag.length)h+='<p>Taşları kır, ganimete yaklaş ve F ile topla.</p>';
- p.bag.forEach((a,j)=>{h+=row(item(a),btn('Kuşan',()=>send('equip',j),p.lv<min(a.tier))+btn('Sat · '+65*(a.tier+1)*(a.plus+1),()=>send('sell',j))+(online?btn('Pazara koy',()=>{let n=Number(prompt('Fiyat (altın)'));if(n>0)send('list',j,n)}):''))})
+ p.bag.forEach((a,j)=>{h+=row(item(a),btn('Kuşan',()=>send('equip',j),p.lv<min(a.tier))+btn('Sat · '+65*(a.tier+1)*(a.plus+1),()=>send('sell',j))+(on()?btn('Pazara koy',()=>{let n=Number(prompt('Fiyat (altın)'));if(n>0)send('list',j,n)}):''))})
  }
  if(k==='g'){
  h='<p>Sv. 15 • İki tarafın onayıyla düello<br>Sv. 25 • B ile at çağırma<br>Sv. 30 • Evlilik ve eşe ışınlanma</p><p>Teklif edenin çantasında alyans bulunmalı. Biriniz smokin, diğeriniz gelinlik giyin. Tüccardan alıp çantadan kuşanabilirsiniz. İki tarafın da onayı gerekir.</p>';
- if(!online)h+='<p>Site sürümü tek oyunculu. Grup, takas, lonca ve evlilik için ortak dünya gerekir, burada kapalıdır.</p>';
+ h=(sikayet?sikayetBolum():'')+ortakBolum()+h;
+ if(!on())h+='<p>Grup, takas, lonca, düello, pazar ve evlilik ortak dünyada açılır.</p>';
  else{
  h+=p.party?btn('Gruptan ayrıl',()=>send('un','party')):'';
  h+=p.guild?btn(esc(p.guild)+' • Loncadan ayrıl',()=>send('un','guild')):btn('Lonca kur',()=>{let n=prompt('Lonca adı');if(n)send('guild',n)},p.lv<10);
@@ -432,18 +451,19 @@ function refresh(){
  for(let t of ['party','guild','duel','marry','trade',...p.friends.includes(a.id)?[]:['friend']]){
  buttons+=btn(asks[t],()=>{if(t==='trade'){if(!p.bag.length){alert('Önce çantana ekipman ekle.');return}
  const n=Number(prompt(p.bag.map((a,j)=>j+1+' • '+item(a)).join('\n')+'\nGöndereceğin eşya numarası'))-1;if(!p.bag[n])return;const cost=prompt('Karşılığında kaç altın istiyorsun?','0');if(cost!==null)send('ask',a.id,t,n,Number(cost))}else send('ask',a.id,t);close()},t==='duel'&&(p.lv<15||a.lv<15)||t==='marry'&&(p.lv<30||a.lv<30||!p.ring))}
+ buttons+=btn(sus.has(a.name)?'Sesini aç':'Sustur',()=>{sustur(a.name);refresh()})+btn('Şikâyet et',()=>{sikayet={ad:a.name,m:[...view.chat,...p.mail.map(x=>x.replace(' → '+p.name+' · ',' › ').replace('[Grup] ',''))].filter(x=>x.startsWith(a.name+' › ')).slice(-5).map(x=>x.slice(a.name.length+3))};refresh();$('panel').scrollTop=0});
  h+=row(esc(a.name)+' • Sv. '+a.lv+' • '+lands[a.zone][0]+(a.dress?' • '+a.dress:'')+(p.party&&p.party===a.party?' • Grubunda':'')+(a.guild?' • '+esc(a.guild):''),buttons)});
  if(p.party)h+=btn('Grup mesajı',()=>{const m=prompt('Gruba yaz');if(m)send('split',m,'party')});
- h+='<h3>Posta</h3>'+p.mail.map(x=>'<p>'+esc(x)+'</p>').join('');
+ h+='<h3>Posta</h3>'+p.mail.filter(x=>![...sus].some(s=>x.startsWith(s+' → ')||x.startsWith('[Grup] '+s+' › '))).map(x=>'<p>'+esc(x)+'</p>').join('');
  h+='<h3>Pazar • '+p.gold+' altın</h3><p>Çantandaki ekipmanı pazara koyabilirsin.</p>';
  for(let a of view.market)h+=row(item(a.it)+' • '+esc(a.name),btn(p.id===a.owner?'Geri al':'Al • '+a.price,()=>send('take',a.id)))
  }
  }
  if(k==='o'){
  h='<h3>Bandırma 10.5</h3><p>WASD veya yere tıklama ile yürü. Sağ fare ile kamerayı çevir, tekerlekle yakınlaş. Boşluk en yakın hedefi seçer. Düşmana tıkla ve otomatik saldır. Esc takibi keser.</p><p>1–4 beceriler, 5 can, 6 ruh, B at, F ganimet ve kaynaklar. J görevler, M seyahat, K beceriler, C özellikler, I çanta, G sosyal, T tüccar, U demirci.</p><p>Mini haritada sarı noktalar köylüler ve kaynaklar, kırmızılar düşmanlar, mavi kristaller ve pembe bölge lideridir.</p>';
- h+='<p>R arena, L Akademi, V seferler. Haritadaki açık renkli üç işaret taşına J ile rota oluşturabilirsin.</p><h3>Görüntü</h3>'+['Ekonomik','Dengeli','Yüksek'].map((n,i)=>btn((scene.quality===i?'◆ ':'')+n,()=>{scene.setQuality(i);refresh()})).join('')+btn('Gün / gece',()=>scene.night());
- h+=sliders()+btn(localStorage.getItem('b105sessiz')?'Sesi aç':'Sesi kapat',()=>{if(localStorage.getItem('b105sessiz'))localStorage.removeItem('b105sessiz');else localStorage.setItem('b105sessiz','1');levels();refresh()})+btn('Kamerayı sıfırla',()=>{scene.reset();close()})+btn('Kaydet ve çık',async()=>{save();if(online)await post('ayril',{id:p.id,session:sessionStorage.getItem('seans')});location.reload()})
+ h+='<h3>Dokunmatik</h3><p>Solda yürüme çubuğu, sağda saldırı ve beceriler. Parmağını sürükleyince kamera döner, iki parmakla yakınlaşırsın. Yere ya da düşmana dokunman da yeter.</p>'+[['oto','Otomatik'],['acik','Açık'],['kapali','Kapalı']].map(([k,t])=>btn((Dokun.ayar===k?'◆ ':'')+t,()=>{Dokun.sec(k);refresh()})).join('')+(document.fullscreenEnabled?btn('Tam ekran',()=>Dokun.tam()):'')+'<p>R arena, L Akademi, V seferler. Haritadaki açık renkli üç işaret taşına J ile rota oluşturabilirsin.</p><h3>Görüntü</h3>'+['Ekonomik','Dengeli','Yüksek'].map((n,i)=>btn((scene.quality===i?'◆ ':'')+n,()=>{scene.setQuality(i);refresh()})).join('')+btn('Gün / gece',()=>scene.night());
+ h+=sliders()+btn(localStorage.getItem('b105sessiz')?'Sesi aç':'Sesi kapat',()=>{if(localStorage.getItem('b105sessiz'))localStorage.removeItem('b105sessiz');else localStorage.setItem('b105sessiz','1');levels();refresh()})+btn('Kamerayı sıfırla',()=>{scene.reset();close()})+btn('Kaydet ve çık',async()=>{save();if(on())Ortak.ayril();setTimeout(()=>location.reload(),350)})
  }
- const el=$('content');el.innerHTML=h+'<p id="recent"></p>';document.getElementById('recent').textContent=p.logs.at(-1)||'';if(mode==='g'||mode==='r')$('panel').dataset.roster=JSON.stringify([view.others.map(a=>[a.id,a.dress,a.party,a.duel]),view.market,p.spouse]);
+ const el=$('content');el.innerHTML=h+'<p id="recent"></p>';document.getElementById('recent').textContent=p.logs.at(-1)||'';if(mode==='g'||mode==='r')$('panel').dataset.roster=kadro();
 }
 })();

@@ -23,6 +23,7 @@ export async function eraseAccount(f, uid, classes = [], step = () => {}) {
   step('Mesajlar');
   await wipe((await Promise.all(classes.map(c => own(col('classes', c, 'messages'), 'uid')))).flat());
   await wipe([...await own(col('dms', uid, 'messages')), ref('dms', uid), ...await own(col('reports'), 'by')]);
+  await own(col('gameReports'), 'by').then(wipe).catch(e => { if (e.code !== 'permission-denied') throw e; });
   step('İlerleme ve skorlar');
   await wipe([ref('progress', uid), ref('raceScores', uid), ...await own(col('raceDuels'), 'from'), ...await own(col('raceDuels'), 'to')]);
   // Bu kaydın kuralı henüz yayınlanmadıysa kayıt da oluşamamıştır; silme bu yüzden durmasın.

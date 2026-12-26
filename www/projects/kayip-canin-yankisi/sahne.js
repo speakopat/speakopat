@@ -42,7 +42,7 @@ function dispose(a){a.traverse(n=>{if(n.geometry?.userData.own)n.geometry.dispos
 let Z=-1,env,ground,sea,grove=[],houses=[],actors=new Map(),yaw=.19,pitch=.52,range=11.5,clock=0,particles=[],state,targets=[],seed;
 const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
 const coast=()=>Z<5;
-let quality=Number(localStorage.getItem('marmaraQuality')??1),darkness=localStorage.getItem('marmaraNight')==='1',isArena=false,sky,windDust,beacons=[],moon,well,firefly;
+let quality=Number(localStorage.getItem('marmaraQuality')??(matchMedia('(pointer:coarse)').matches&&Math.min(window.screen.width,window.screen.height)<900?0:1)),darkness=localStorage.getItem('marmaraNight')==='1',isArena=false,sky,windDust,beacons=[],moon,well,firefly;
 function setQuality(q){
  quality=q;localStorage.setItem('marmaraQuality',String(q));render.setPixelRatio(Math.min([.84,1.4,2][q],devicePixelRatio*(q===2?1.27:1)));render.shadowMap.enabled=q>0;
  sun.shadow.mapSize.setScalar(q===2?3072:1536);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
@@ -1073,7 +1073,7 @@ function showGear(p){
  if(dummy)dispose(dummy.root);
  dummy=avatar(p.c,p.gear[0].plus,false,{...p,horse:false});dummy.look=appearance(p);dummy.a=p;fitting.add(dummy.root)
  }
- dest.onpointermove=e=>{if((e.buttons&1)!==0)angle+=e.movementX*.016};
+ let sonX=0;dest.addEventListener('pointerdown',e=>{sonX=e.clientX});dest.onpointermove=e=>{if((e.buttons&1)!==0){angle+=(e.clientX-sonX)*.016;sonX=e.clientX}};
  dummy.root.rotation.y=angle;gait(dummy,clock,false,0,false);
  dest.onwheel=e=>{e.preventDefault();zoom=clamp(zoom-Math.sign(e.deltaY)*.25,0,1)};
  portrait.position.set(0,1.37+zoom*.44,3.88-zoom*2.49);portrait.lookAt(0,1.035+zoom*.638,0);
@@ -1126,14 +1126,28 @@ function draw(dt){
  showGear(p);render.render(scene,cam)
 }
 let drag=false;
+// Dokunmatik: tek parmak sürükle kamera, iki parmak yakınlaştırma, kısa dokunuş yürü ya da hedef seç
+const parmak=new Map();let ara=0,surdu=false;
+function parmakIn(e){canvas.setPointerCapture(e.pointerId);if(!parmak.size)surdu=false;parmak.set(e.pointerId,[e.clientX,e.clientY,e.clientX,e.clientY]);if(parmak.size>1){surdu=true;const [a,b]=[...parmak.values()];ara=Math.hypot(a[0]-b[0],a[1]-b[1])}}
+function parmakGit(e){
+ const a=parmak.get(e.pointerId);if(!a)return;const dx=e.clientX-a[0],dy=e.clientY-a[1];a[0]=e.clientX;a[1]=e.clientY;
+ if(parmak.size>1){const [u,v]=[...parmak.values()],d=Math.hypot(u[0]-v[0],u[1]-v[1]);if(ara>20&&d>20)range=clamp(range*ara/d,2.84,23);ara=d;return}
+ if(!surdu&&Math.hypot(a[0]-a[2],a[1]-a[3])<9)return;surdu=true;yaw-=dx*.0075;pitch=clamp(pitch+dy*.0055,.045,1.24)
+}
+function parmakKalk(e,sec){if(parmak.delete(e.pointerId)&&sec&&!surdu&&!parmak.size)dokunSec(e)}
+canvas.onpointercancel=e=>parmakKalk(e,false);
 canvas.oncontextmenu=e=>e.preventDefault();canvas.onpointerdown=e=>{
+ if(e.pointerType==='touch')return parmakIn(e);
  if(e.button===2){drag=true;canvas.setPointerCapture(e.pointerId);return}
+ dokunSec(e)
+};
+function dokunSec(e){
  ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);
  let hit=ray.intersectObjects(targets,true)[0];if(hit){let a=hit.object;while(a&&!a.userData.id)a=a.parent;if(a)return click(a.userData.id)}
  hit=ray.intersectObject(ground)[0];if(hit)click('',hit.point.x,hit.point.z)
-};
-canvas.onpointermove=e=>{if(drag){yaw-=e.movementX*.007;pitch=clamp(pitch+e.movementY*.005,.045,1.24)}};
-canvas.onlostpointercapture=canvas.onpointerup=()=>drag=false;canvas.onwheel=e=>range=clamp(range+Math.sign(e.deltaY)*.84,2.84,23);
+}
+canvas.onpointermove=e=>{if(e.pointerType==='touch')return parmakGit(e);if(drag){yaw-=e.movementX*.007;pitch=clamp(pitch+e.movementY*.005,.045,1.24)}};
+canvas.onpointerup=e=>{if(e.pointerType==='touch')return parmakKalk(e,true);drag=false};canvas.onlostpointercapture=e=>{if(e.pointerType==='touch')return parmakKalk(e,false);drag=false};canvas.onwheel=e=>range=clamp(range+Math.sign(e.deltaY)*.84,2.84,23);
 names.onpointerdown=e=>{if(e.target.dataset.id)click(e.target.dataset.id)};
 return {sync,draw,celebrate,night,setQuality,get quality(){return quality},get yaw(){return yaw},reset(){yaw=.32;pitch=.48;range=9.3}}
 }

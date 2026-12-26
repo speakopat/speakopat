@@ -85,11 +85,16 @@
    }
   };
  }
+ // Oyun sohbetinden şikâyet: öğretmen paneline düşer. Belge adı kişi başına 20 yuvadan biri; dolu yuva reddedilirse sıradaki denenir.
+ async function sikayet(d){
+  const {fb:f,me}=oda();if(!f||!me)throw Error('giris');const k=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,n),r={oyun:k(d.oyun,24),neden:k(d.neden,12),kim:k(d.kim,16)||'?',ben:k(d.ben,16)||'?',mesaj:(Array.isArray(d.mesaj)?d.mesaj:[]).slice(-5).map(x=>k(x,160)).filter(Boolean),by:me.uid,t:f.serverTimestamp()};
+  for(let n=Math.floor(Math.random()*20),i=0;;i++)try{await f.setDoc(f.doc(f.db,'gameReports',me.uid+'_'+(n+i)%20),r);return;}catch(e){if(e.code!=='permission-denied'||i>5)throw e;}
+ }
  window.DOGA_NET={
   state:()=>{const c=oda();return c.me&&c.fb?'ok':c.authReady?'login':'wait';},
   uye:()=>!!ctx().me, // skor tablosu ve meydan okuma hesap ister
   misafir:async()=>{const c=ctx();if(!c.me&&!mis)mis=await c.misafir();},
-  name:()=>ctx().name||'',login:()=>{try{const h=location.hash.slice(1);if(coz(h)?.oda)sessionStorage.setItem('spk_oda',h);}catch{}location.hash='account';don();},transport,board,signal
+  name:()=>ctx().name||'',sikayet,login:()=>{try{const h=location.hash.slice(1);if(coz(h)?.oda)sessionStorage.setItem('spk_oda',h);}catch{}location.hash='account';don();},transport,board,signal
  };
  // QR ile gelip giriş yapan oyuncu odasına geri döner
  let bek=0;function don(){if(bek)clearInterval(bek);let h='';try{h=sessionStorage.getItem('spk_oda')||'';}catch{}if(!coz(h)?.oda)return;let n=0;bek=setInterval(()=>{if(++n>900)return clearInterval(bek);if(window.DOGA_NET.state()!=='ok')return;clearInterval(bek);try{sessionStorage.removeItem('spk_oda');}catch{}if(!coz(location.hash.slice(1)))location.hash=h;},1000);}

@@ -121,6 +121,10 @@ const project='demo-spk',sleep=n=>new Promise(r=>setTimeout(r,n));
   await no('PATCH','kafaRooms/111222'+am,{...an,guest:'k1'},'k1');await no('PATCH','kafaRooms/111222'+am,{...an,guest:'k3'},'k2');await no('PATCH','kafaRooms/111222'+mask('offer'),{offer:'x'},'k2');
   await ok('PATCH','kafaRooms/111222'+am,an,'k2');await no('PATCH','kafaRooms/111222'+am,{...an,guest:'k3'},'k3');await no('DELETE','kafaRooms/111222',null,'k3');await ok('DELETE','kafaRooms/111222',null,'k1');
   // Takım odası
+  // Oyun sohbeti şikâyetleri: sınırlı alanlar, kişi başına 20 yuva, yalnız öğretmen okur
+  const gr={oyun:'kapidag-2',neden:'hakaret',kim:'Can',ben:'Ece',mesaj:['a','b'],by:'k2',t:'__TIME__'},grd=async(u,id,x,iyi)=>commit(u,[['gameReports/'+id,{...gr,by:u,...x}]],iyi);
+  await grd('k2','k2_0',{});await grd('k2','k2_19',{oyun:'kayip-can',mesaj:[]});for(const [id,x] of [['k2_20',{}],['k3_1',{}],['k2_x',{}],['k2_1',{by:'k3'}],['k2_1',{neden:'x'}],['k2_1',{oyun:'x'}],['k2_1',{kim:''}],['k2_1',{kim:'x'.repeat(17)}],['k2_1',{mesaj:Array(6).fill('a')}],['k2_1',{mesaj:['x'.repeat(801)]}],['k2_1',{ek:1}],['k2_0',{}]])await grd('k2',id,x,false);
+  await no('GET','gameReports/k2_0',null,'k3');await no('GET','gameReports',null,'k2');await ok('GET','gameReports',null,'teacher');await no('DELETE','gameReports/k2_0',null,'k3');await ok('DELETE','gameReports/k2_0',null,'teacher');await grd('k2','k2_0',{});
   await commit('k1',[['kafaRooms/333444',{...kr,offer:'team'}]]);const pr={name:'Can',offer:'sdp'},pp='kafaRooms/333444/peers/';
   await no('PATCH','kafaRooms/333444'+am,an,'k2');await ok('PATCH',pp+'k2',pr,'k2');await no('PATCH',pp+'k3',pr,'k2');await no('PATCH',pp+'k1',pr,'k1');await no('PATCH',pp+'k3',{...pr,answer:'x'},'k3');await no('PATCH',pp+'k3',{...pr,name:'x'.repeat(17)},'k3');
   await ok('GET','kafaRooms/333444/peers',null,'k1');await no('GET','kafaRooms/333444/peers',null,'k2');await no('GET',pp+'k2',null,'k3');await ok('GET',pp+'k2',null,'k2');
