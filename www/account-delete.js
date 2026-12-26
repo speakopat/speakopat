@@ -28,6 +28,7 @@ export async function eraseAccount(f, uid, classes = [], step = () => {}) {
   // Bu kaydın kuralı henüz yayınlanmadıysa kayıt da oluşamamıştır; silme bu yüzden durmasın.
   await f.deleteDoc(ref('accountPrefs', uid)).catch(e => { if (e.code !== 'permission-denied') throw e; });
   await f.deleteDoc(ref('todoLists', uid)).catch(e => { if (e.code !== 'permission-denied') throw e; });
+  await f.deleteDoc(ref('gameSaves', uid)).catch(e => { if (e.code !== 'permission-denied') throw e; });
   step('Aile kayıtları');
   await wipe([ref('familyReports', uid), ref('families', uid)]);
   await wipe(await own(col('familyThreads', uid, 'messages')));

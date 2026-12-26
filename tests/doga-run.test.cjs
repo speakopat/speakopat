@@ -33,15 +33,15 @@ test('Leaderboard and head soccer bridges write only their own documents',async(
  assert.deepEqual(calls.map(c=>c[0]),['raceScores/u1','raceDuels/u2_u1','kafaRooms/123456','kafaRooms/654321','kafaRooms/123456','kafaRooms/123456/peers/u1','kafaRooms/123456/peers/u2','kafaRooms/123456/peers/u2']);assert.equal(calls[2][1].host,'u1');assert.equal(calls[3][1].guest,'u1');
 });
 test('Cinematic intro plays once per visit and then loads the game',()=>{
- const st={},on={},made=[],frame={dataset:{game:'doga-kart',src:'doga-kart/index.html'},addEventListener(){},removeAttribute(){delete this.dataset.src;},parentNode:{classList:{toggle(){}}}},btn=()=>({}),cls={add(){},remove(){},toggle(){}};
+ const st={},on={},made=[],frame={dataset:{game:'doga-kart',intro:'1',src:'doga-kart/index.html'},addEventListener(){},removeAttribute(){delete this.dataset.src;},parentNode:{classList:{toggle(){}}}},btn=()=>({}),cls={add(){},remove(){},toggle(){}};
  const els={dogaFrame:frame,dogaFull:btn(),dogaExit:btn(),dogaIntroBtn:btn()},doc={getElementById:i=>els[i]||null,createElement:()=>{const e={remove(){this.gone=true;},contentWindow:{focus(){}}};made.push(e);return e;},documentElement:{classList:cls},body:{append(){}}};
  const sessionStorage={getItem:k=>st[k]||null,setItem:(k,v)=>{st[k]=v;}},w={sessionStorage,addEventListener:(k,f)=>{(on[k]??=[]).push(f);},removeEventListener(){}};
  vm.runInNewContext(read('doga-run.js'),{window:w,document:doc,location:{},sessionStorage,setTimeout:()=>1,clearTimeout(){}});
- assert.match(w.SPKDOGA.view('doga-kart'),/data-src="doga-kart\/index\.html"/);w.SPKDOGA.mount();
+ assert.match(w.SPKDOGA.view('doga-kart'),/data-intro="1" data-src="doga-kart\/index\.html"/);w.SPKDOGA.mount();
  assert.equal(made[0].src,'doga-intro/index.html');assert.equal(frame.src,undefined);
  on.message.forEach(f=>f({source:{},data:{dogaIntro:'bitti'}}));assert.equal(frame.src,undefined,'only the intro frame may end it');
  on.message.forEach(f=>f({source:made[0].contentWindow,data:{dogaIntro:'bitti'}}));assert.equal(frame.src,'doga-kart/index.html');assert.ok(made[0].gone);
- assert.match(w.SPKDOGA.view('doga-run'),/ src="doga-run\/index\.html"/);
+ assert.match(w.SPKDOGA.view('doga-run'),/data-src="doga-run\/index\.html"/);assert.doesNotMatch(w.SPKDOGA.view('doga-run'),/data-intro/);
 });
 test('iPad and iPhone never use Safari full screen, the page-filling mode opens instead',async()=>{
  for(const own of [true,false]){

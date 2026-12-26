@@ -23,7 +23,7 @@ const journeyLive=createJourneyLive({context:()=>({fb,me}),esc,store});
 const teacherPanel=createTeacherPanel({esc,store});
 const teacherResources=createTeacherResources({context:()=>({fb,me,isAdmin}),esc});
 const safety=createChatSafety({context:()=>({fb,me}),store,esc});
-const accountDelete=createAccountDelete({context:()=>({fb,me,isAdmin,schoolProfile,classes:CLS.map(c=>c.id)}),esc,forgetTodo:id=>A.todo?.forget(id),clearDevice:()=>{for(const k of Object.keys(localStorage))if(/^(spk[._-]|d105_|doga_|kafa_)/.test(k))localStorage.removeItem(k);A.todo?.forget()}});
+const accountDelete=createAccountDelete({context:()=>({fb,me,isAdmin,schoolProfile,classes:CLS.map(c=>c.id)}),esc,forgetTodo:id=>A.todo?.forget(id),clearDevice:()=>{window.SPKOYUN?.sil?.();for(const k of Object.keys(localStorage))if(/^(spk[._-]|d105_|doga_|kafa_)/.test(k))localStorage.removeItem(k);A.todo?.forget()}});
 const S = { tclass: store.get('tclass', '9A'), chatCls: null, dmWith: null, game: null, pin: null };
 
 function weekId(d = new Date()) {

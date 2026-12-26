@@ -803,7 +803,7 @@ const lvOK=(l,max)=>max==='all'||LVS.indexOf(l)<=LVS.indexOf(max);
 const lvSel=(id,val,label)=>`<label for="${id}"><b>${label||'Level'}</b></label><select id="${id}"><option value="all">All levels</option>${LVS.map(l=>`<option value="${l}" ${val===l?'selected':''}>${l}</option>`).join('')}</select>`;
 const funCat=q=>SPKEXP.funType(q);
 const FCAT={all:'All',wyr:'Would you rather…',whatif:'What if…',chal:'Challenges & role-play',silly:'Silly questions'};
-const MODES=[['speak','🎡 Wheel'],['chaos','🌀 Chaos mode'],['funq','😂 Fun mode'],['trivia','🧠 Trivia talk']];window.SPKMODES=MODES;
+const MODES=[['speak','🎡 Wheel'],['chaos','🌀 Chaos mode'],['funq','😂 Fun mode'],['trivia','🧠 Trivia talk'],...(window.SPKLANG!=='it'&&window.SPKSHADOW?[['shadowing','🗣️ Shadowing']]:[])];window.SPKMODES=MODES;
 const modeBar=window.SPKMODEBAR=cur=>`<div class="row modebar" style="margin-bottom:12px">${MODES.map(([h,l])=>`<a class="btn sm ${cur===h?'':'alt'}" href="#${h}">${l}</a>`).join('')}</div>`;
 const timerRow=(secs,extra)=>`<div class="row"><span class="timer" id="tm">${secs}</span><button class="btn sm" data-fx="timer" data-s="${secs}">Start timer</button>${extra||''}</div>`;
 
@@ -1938,6 +1938,7 @@ const phrasal=SPKPHRASAL.create({app,esc,speak,startSound:playStartQ,questionSou
 const bastanSona=SPKBASTAN.create({app,esc,units:U,store,refresh:()=>route(),startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone});
 const writing=GIT?null:SPKWRITE.create({app,esc,store,sayBtn,addXP,notify,refresh:()=>route(),startSound:playStartQ,answerSound,doneSound:playDone,texts:SPKWCTEXT,fixed:SPKWSTEXT,packs:SPKWSDATA,prompts:W});
 if(writing){const cardBefore=wCard,viewBefore=writeView;wCard=function(w){return cardBefore(w)+writing.cardButton(w);};writeView=function(){return viewBefore.apply(this,arguments).replace('</h1>','</h1><div class="row learn-extra" style="margin-bottom:8px">'+writing.button+'</div>').replace('<div class="sec"><h2>Your writing</h2>','<div id="wsample"></div>$&');};}
+const shadowing=GIT?null:window.SPKSHADOW?.create({app,esc,store,addXP,notify,doneSound:playDone,answerSound,text:SPKSHADOWTEXT,today});
 const lgs=GIT?null:SPKLGS.create({app,esc,store,sayBtn,addXP,track,notify,startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone,texts:SPKLGSTEXT});
 const examBuilder=GIT?null:SPKEXAM.create({app,esc,store,notify,refresh:()=>route(),lgs,bankText:SPKEXAMBANK});
 const dramaMaker=GIT?null:SPKDRAMAMAKER.create({app,esc,store,refresh:()=>route(),plotsText:SPKDRAMAPLOTS});window.SPKMYDRAMA=dramaMaker;
@@ -1962,7 +1963,7 @@ const maze=window.SPKMAZE?.create({app,esc,store,startSound:playStartQ,answerSou
  }});
 const previousRoute=route;
 route=function(){if(window.SPKVERSE?.active())return;const pomoOpen=pomo?.route();if(pomoOpen||todo?.route(app)){stopTimer();bStop();stopSong();return;}if(window.SPKDOGA?.has(location.hash.slice(1))&&SPKDOGA.open(location.hash.slice(1)))return; // oturum yenilenince oyun baştan yüklenmesin
- if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||lgs?.route()||examBuilder?.route()||dramaMaker?.route()||activities?.route()||sheets?.route()||advisor?.route()||matchPages?.route()||writing?.route()||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
+ if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||lgs?.route()||examBuilder?.route()||dramaMaker?.route()||activities?.route()||sheets?.route()||advisor?.route()||matchPages?.route()||writing?.route()||shadowing?.route()||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;
 quizView=function(){if(Q&&Q.i<Q.pool.length&&(soundedQuiz!==Q||soundedIndex!==Q.i)){const opening=soundedQuiz!==Q&&Q.i===0;soundedQuiz=Q;soundedIndex=Q.i;opening?playStartQ():playNewQ();}return renderQuiz.apply(this,arguments);};
 SPKMULTISOURCES.install(app);
