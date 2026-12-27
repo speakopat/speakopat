@@ -40,6 +40,29 @@ const sideKinds=[
  ['Gece nöbeti','Night watch',0,'mahalleyi dolaş','patrol the district','MLZ'],
  ['Son durak','Last stop',0,'eve dön','return home','PH']
 ];
+const extraChapters=[
+['Savcılık dosyası','The prosecutor’s file',
+ 'Defter savcılığa ulaştı ama kopyalardan biri liman müdürünün kasasından çıktı.','The ledger reached the prosecutor, yet another copy turned up in the harbor master’s safe.',
+ ['Müdürün kasası','Harbor safe','HMW'],['İkinci tanık','Second witness','WPX'],['Liman kaydı','Port manifest','BXR'],['Kayıp dosya','Missing dossier','MPH'],['Duruşma öncesi','Before trial','YWH']],
+['Kapıdağ hattı','The Kapıdağ line',
+ 'Beşir’in eski ağı yarımada köylerinde yeniden hareketlendi.','Beşir’s old network is moving again across the peninsula villages.',
+ ['Ocaklar yolu','Ocaklar road','UXW'],['Narlı feneri','Narlı beacon','WYP'],['Turan deposu','Turan depot','BMR'],['Orman geçidi','Forest pass','XMH'],['Kıyı nöbeti','Coast watch','PWH']],
+['Karanlık rıhtım','Dark quay',
+ 'Gece yarısı Bandırma rıhtımına kayıtsız konteyner indirildi.','An unregistered container landed at Bandırma quay after midnight.',
+ ['Gece yükü','Night cargo','FXW'],['Gümrük mührü','Customs seal','WMP'],['Rıhtım pususu','Quay ambush','BDR'],['Kayıt defteri','Logbook','YHB'],['Sabah seferi','Morning run','MDP']],
+['Eski ortaklar','Old partners',
+ 'İstanbul’dan gelen iki eski ortak Ozan’ın atölyesinin peşinde.','Two old partners from Istanbul are hunting for Ozan’s workshop.',
+ ['İstanbullu misafir','Istanbul visitor','HMW'],['Eski borç','Old score','WXM'],['Arka sokak','Back alley','BYR'],['Kırık saat','Broken watch','MPH'],['İskele buluşması','Pier meeting','BWR']],
+['Kırmızı hat','Red line',
+ 'Gönen ile Manyas arasındaki sevkiyat hattını kesmemiz gerekiyor.','We have to cut the supply route between Gönen and Manyas.',
+ ['Gönen köprüsü','Gönen bridge','GMW'],['Manyas çıkışı','Manyas exit','NWP'],['Kör kavşak','Blind junction','BXR'],['Sıcak takip','Hot pursuit','YMH'],['Son sevkiyat','Last shipment','PWH']],
+['Büyük hesaplaşma','Final reckoning',
+ 'Beşir’in adamları tüm ilçelerde izimizi sürüyor. Sıra bizde.','Beşir’s crew is tracking us across every district. Now it’s our turn.',
+ ['Kuzey ablukası','North blockade','PMB'],['Ada sığınağı','Island hideout','JHP'],['Çift taraflı','Double agent','BDR'],['Son konvoy','Last convoy','MXW'],['Kordon gecesi','Promenade night','YRH']],
+['Yeni şafak','New dawn',
+ 'Körfezde defterler kapanıyor. Son imzayla her şey bitecek.','The books are closing over the gulf. One final signature ends it all.',
+ ['Son tanıklık','Final testimony','HMW'],['Adalet günü','Day of reckoning','WYP'],['Açık deniz','Open sea','BPR'],['Büyük yüzleşme','The confrontation','XBM'],['Yeni gün','New day','MWP']]
+];
 const missions=[];
 chapters.forEach((ch,ci)=>{
  for(let j=0;j<5;j++){
@@ -49,6 +72,12 @@ chapters.forEach((ch,ci)=>{
   const list='XYZKLTM',route=list[(ci*3+k)%7]+(ci>3?list[(ci+k+4)%7]:'')+base;
   missions.push({id:missions.length,ci,hero,tr:tr+' · '+ch[0],en:en+' · '+ch[1],route:route.replace(/(.)\1+/g,'$1'),limit:[3,7].includes(k)?110:0,desc:[a,b]})
  })
+});
+extraChapters.forEach((ch,idx)=>{
+ const ci=8+idx;
+ for(let j=0;j<5;j++){
+  let [tr,en,route]=ch[4+j];missions.push({id:missions.length,ci,hero:[0,1,2,0,0][j],tr,en,route,story:true,desc:[ch[2],ch[3]]})
+ }
 });
 const mainJobs=missions.filter(m=>m.story);
 function lockedReason(id,n,en){

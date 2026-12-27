@@ -54,6 +54,9 @@ function carPhysics(c,dt){
  }
  if(clear(p.x+dx,p.z+dz,a)){
   p.x+=dx;p.z+=dz;c.a=a
+ }else if(other&&hypot(p.x+dx-other.root.position.x,p.z+dz-other.root.position.z)>hypot(p.x-other.root.position.x,p.z-other.root.position.z)+.001&&!block(p.x+dx,p.z+dz,.94,true)){
+  // Allow backing out / pulling away when touching another car (e.g. police patrol)
+  p.x+=dx;p.z+=dz;c.a=a
  }else if(speed>.05){
   // Retain tangential motion during a glancing impact.
   const slideX=abs(dx)>abs(dz);
@@ -61,6 +64,11 @@ function carPhysics(c,dt){
   if(slide){if(slideX)p.x+=dx;else p.z+=dz;c.v*=.92}
   else c.v*=-.17;
   if(other?.auto)other.v=0;
+  if(other?.police){
+   let ox=other.root.position.x-p.x,oz=other.root.position.z-p.z,ol=hypot(ox,oz)||1;
+   let nx=other.root.position.x+(ox/ol)*.7,nz=other.root.position.z+(oz/ol)*.7;
+   if(!block(nx,nz,.9,true))other.root.position.set(nx,0,nz);
+  }
   c.travel=c.a;c.yawSpeed*=-.15;
   if(speed>3.7&&clock>(c.lastImpact||-1)+.31){
    damageCar(c,max(0,speed-5)*(slide?.28:1.24));c.lastImpact=clock;shake=min(.143,speed*.006);if(typeof playCrash==='function')playCrash(min(speed/17,1));else impact(.28+.52*min(speed/17,1));

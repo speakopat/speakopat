@@ -40,10 +40,46 @@ const dispatchLines=[
  [1,'Bu iskelede ikinize de aynı şeyi öğrettim. Borç unutulmaz.','I taught both of you the same lesson here. A debt is never forgotten.'],
  [2,'Denizde arayıp dursunlar. Ben çoktan karaya çıktım.','Let them search the water. I am already ashore.'],
  [0,'İmza Beşir’in. Kâğıt bizim, tarih sahte.','That is Beşir’s signature. Our paper, a false date.'],
- [1,'Son sayfa Gönen’de. Savcıya giderken kendi adını da silmeyeceksin.','The last page is in Gönen. Leave your own name on it for the prosecutor.']
+ [1,'Son sayfa Gönen’de. Savcıya giderken kendi adını da silmeyeceksin.','The last page is in Gönen. Leave your own name on it for the prosecutor.'],
+ [1,'Liman müdürünün kasasında ikinci nüsha var Seymen. Dikkatli ol.','There is a second copy in the harbor master’s safe, Seymen. Stay sharp.'],
+ [0,'Tanık iskelede bekliyor ama etrafı kalabalık. Önce yolu açacağım.','The witness is waiting at the pier, surrounded. I’ll clear the path first.'],
+ [2,'Kayıtları değiştirdilerse mühür hâlâ ofistedir. Kuzeyden çık.','If they altered the logs, the seal is still in the office. Exit north.'],
+ [0,'Bordo araba yine meydandan geçti. Bu sefer peşini bırakmam.','That red car just crossed the square again. Not losing it this time.'],
+ [1,'Duruşma sabahı yaklaşıyor. Atölyeyi boş bırakma.','Trial morning is close. Don’t leave the workshop unguarded.'],
+ [0,'Düzler yolunda eski ekip yeniden görünmüş. Yola çıkıyorum.','The old crew was spotted on the Düzler road. Heading out now.'],
+ [1,'Narlı fenerinden ışık veriyorlar. Güney hattını kontrol et.','They’re flashing signals from Narlı beacon. Check the south line.'],
+ [2,'Kyzikos deposunda kimse konuşmadan sandıkları görmem lazım.','I need to see those crates at the Kyzikos depot before anyone talks.'],
+ [0,'Orman geçidi kapalı gibi görünüyor. Silahını hazır tut.','The forest pass looks blocked. Keep your weapon ready.'],
+ [1,'İskeledeki nöbet bitmeden fotoğrafları çekip atölyeye dön.','Get the photos before the pier watch ends and head back to the workshop.'],
+ [0,'Bandırma rıhtımına gece konteyner indi. Plakaları not aldım.','A container landed at Bandırma quay overnight. I got the plate numbers.'],
+ [1,'Gümrükteki memur seni liman kapısında bekliyor.','The customs clerk is waiting for you by the port gate.'],
+ [2,'Rıhtımda bizi bekliyorlarmış. Aracı durdurup oradan hemen çık.','They were waiting for us at the quay. Stop the car and get clear.'],
+ [0,'Defterin kopuk sayfaları güneydeki garajda. Hemen gidiyorum.','The torn logbook pages are in the south garage. On my way.'],
+ [1,'Sabah vapuru kalkmadan kanıtları evde topla.','Gather the evidence at home before the morning ferry departs.'],
+ [0,'İstanbul’dan iki yabancı geldi, atölyeyi sorup duruyorlar.','Two strangers from Istanbul are asking around for the workshop.'],
+ [1,'Eski hesap kapanmadı. Çarşıdaki adamları fazla hafife alma.','That old score isn’t settled. Don’t underestimate the men in the market.'],
+ [2,'Arka sokakta buluşuyorlar. Ben önden gidiyorum, arkadan yetiş.','They’re meeting in the back alley. I’m going ahead, catch up fast.'],
+ [0,'Saatin içindeki not kuryeyi ele verdi. Bordo aracı yakalayacağım.','The note inside the watch gave up the courier. I’ll catch the red car.'],
+ [1,'İskelede kim bekliyor bilmiyorum ama yalnız gitme.','I don’t know who’s waiting at the pier, just don’t go alone.'],
+ [0,'Gönen köprüsünden geçmeden sevkiyatı kesmemiz şart.','We have to cut the shipment before it crosses Gönen bridge.'],
+ [1,'Manyas çıkışındaki gözcü seni fark etmeden depoyu bul.','Find their depot before the lookout outside Manyas spots you.'],
+ [2,'Kuzey kavşağındaki kutulara dokunan olursa hesabını sorarız.','If anyone touches the boxes at the north junction, they answer to us.'],
+ [0,'Kurye gaza bastı. Aracını durdurmadan bırakmayacağım.','The courier floored it. I’m not letting go until his car stops.'],
+ [1,'Bandırma hattı kapanırsa bir daha bu körfeze dönemezler.','Once the Bandırma line closes, they won’t come back to this gulf.'],
+ [0,'Meydanı tutmamız gerekiyor. Her yönden geliyorlar.','We have to hold the square. They’re coming from every side.'],
+ [1,'Vericiyi onardık mı tüm konuşmalar elimize geçecek.','Once the transmitter is fixed, we’ll have every word they said.'],
+ [2,'Muhbir kıyı yolundan kaçıyor. Önünü kes, kaçmasına izin verme.','The informant is fleeing down the coast road. Cut him off.'],
+ [0,'Son konvoy dağıldı. Lideri meydanda kıstırdım.','The last convoy broke up. I’ve got their leader cornered in the square.'],
+ [1,'Kordon bu gece sessiz ama dikkatli ol. Son hamle geliyor.','The promenade is quiet tonight, stay sharp. Their last move is coming.'],
+ [0,'Son tanığın ifadesi elimde. Adliyeye sağ salim götürüyorum.','I have the last witness statement. Taking it safely to the courthouse.'],
+ [1,'Kyzikos’taki son izleri de temizle, geriye hiçbir şey kalmasın.','Clear the final traces at Kyzikos so nothing is left behind.'],
+ [2,'Liman kapısındaki son araç hareket etti. Onu durdurursan biter.','The last car at the port gate just rolled out. Stop it and it’s over.'],
+ [0,'Meydanda herkes yerini aldı. Bu defteri burada kapatıyoruz.','Everyone is in place in the square. We’re closing this ledger right here.'],
+ [1,'Körfezde hava açıyor Seymen. Son sayfayı al, iskelede buluşalım.','The sky is clearing over the gulf, Seymen. Grab the last page and meet me at the pier.']
 ];
 function storyCall(){
  if(step!==1||!job?.story)return;
- let [id,tr,eng]=dispatchLines[mainJobs.indexOf(job)],line=say(tr,eng);
+ let entry=dispatchLines[mainJobs.indexOf(job)];if(!entry)return;
+ let [id,tr,eng]=entry,line=say(tr,eng);
  notify(names[id]+'   /   '+line,5.6);speak(id,line)
 }

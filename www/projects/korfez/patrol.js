@@ -1,18 +1,19 @@
 ﻿'use strict';
-const search={center:new V(),radius:44,seen:false,outside:0,path:[],next:0};
+const search={center:new V(),radius:44,seen:false,outside:0,path:[],next:0,stuck:0,lastPos:new V()};
 let immortal=false,unlimited=false,agile=false;
 function resetSearch(){
- heat=caught=search.outside=0;search.seen=false;patrol.root.visible=false
+ heat=caught=search.outside=search.stuck=0;search.seen=false;patrol.root.visible=false
 }
 function startSearch(){
  if(room>=0)return;
  let p=here(),first=!heat;
- heat=min(5,heat+1);caught=search.outside=0;search.center.copy(p);search.seen=true;
+ heat=min(5,heat+1);caught=search.outside=search.stuck=0;search.center.copy(p);search.seen=true;
  search.next=0;search.radius=32+heat*13;
  if(first){
   let spawn=projection({x:p.x,z:p.z+29});
   if(dist(spawn,p)<12)spawn=projection({x:p.x,z:p.z-29});
-  patrol.root.position.set(spawn.x,0,spawn.z)
+  patrol.root.position.set(spawn.x,0,spawn.z);
+  search.lastPos.copy(patrol.root.position)
  }
  patrol.root.visible=true;sfx('alarm')
 }
@@ -41,16 +42,46 @@ function patrolStep(dt){
   s.next=clock+.68;
   s.path=directions(q,s.center);
  }
- while(s.path.length&&dist(q,s.path[0])<3.4)s.path.shift();
- let to=visible||!s.path.length?s.center:s.path[0],a=Math.atan2(q.x-to.x,q.z-to.z);
- let velocity=dist(q,s.center)>(visible?3.6:2.1)?(visible?9+heat*1.85:8):0;
- for(let offset of [0,.73,-.73,1.4,-1.4]){
-  let dir=a+offset,x=q.x-sin(dir)*dt*velocity,z=q.z-cos(dir)*dt*velocity;
-  if(!block(x,z,.96,true)&&!carHit(x,z,.8,patrol)){
-   q.set(x,0,z);patrol.a=patrol.root.rotation.y=turn(patrol.a,dir,dt*6.5);
-   for(let tire of patrol.tires)tire.rotation.x-=velocity*dt*2.9;break
-  }
+ // Keep patrol from overlapping/pinning the player's car
+ if(ride&&!ride.kind&&d<4.4){
+  let ux=q.x-p.x,uz=q.z-p.z,ul=hypot(ux,uz)||1;
+  let nx=q.x+(ux/ul)*(4.6-d+.25),nz=q.z+(uz/ul)*(4.6-d+.25);
+  if(!block(nx,nz,.9,true))q.set(nx,0,nz);
  }
+ while(s.path.length&&dist(q,s.path[0])<3.6)s.path.shift();
+ let to=visible&&d<16||!s.path.length?s.center:s.path[0],a=Math.atan2(q.x-to.x,q.z-to.z);
+ let stopDist=ride&&!ride.kind?5.6:(visible?3.5:2.1);
+ let velocity=dist(q,s.center)>stopDist?(visible?9.5+heat*1.7:8.5):0;
+ let moved=false;
+ if(velocity>0){
+  for(let offset of [0,.42,-.42,.85,-.85,1.35,-1.35,1.9,-1.9,2.5,-2.5]){
+   let dir=a+offset,x=q.x-sin(dir)*dt*velocity,z=q.z-cos(dir)*dt*velocity;
+   if(ride&&!ride.kind&&hypot(x-p.x,z-p.z)<4.5&&hypot(x-p.x,z-p.z)<d)continue;
+   if(!block(x,z,.94,true)&&!carHit(x,z,.76,patrol)){
+    q.set(x,0,z);patrol.a=patrol.root.rotation.y=turn(patrol.a,dir,dt*7.5);
+    for(let tire of patrol.tires)tire.rotation.x-=velocity*dt*2.9;
+    moved=true;break
+   }
+  }
+  if(!moved||dist(q,s.lastPos)<.28){
+   s.stuck+=dt;
+   if(s.stuck>1.15){
+    s.stuck=0;
+    let targetPt=s.path[0]||projection({x:lerp(q.x,s.center.x,.35),z:lerp(q.z,s.center.z,.35)});
+    let cand=projection(targetPt);
+    if(hypot(cand.x-p.x,cand.z-p.z)<8.5){
+     let ang=Math.atan2(q.z-p.z,q.x-p.x);
+     cand=projection({x:p.x+cos(ang)*14,z:p.z+sin(ang)*14});
+    }
+    if(!block(cand.x,cand.z,.95,true)&&!carHit(cand.x,cand.z,.8,patrol)){
+     q.set(cand.x,0,cand.z);s.next=0;
+    }
+    s.lastPos.copy(q)
+   }
+  }else{
+   s.stuck=0;s.lastPos.copy(q)
+  }
+ }else{s.stuck=0;s.lastPos.copy(q)}
 }
 function searchText(){
  return caught>.38?say('Yakalanma ','Arrest ')+Math.ceil(4-caught)+' s':search.seen?say('Görüşü kes','Break sight'):search.outside?say('Saklan ','Stay clear ')+Math.ceil(4+heat-search.outside)+' s':say('Çemberden çık','Leave the zone')
