@@ -239,13 +239,13 @@ function mount({app,esc,store,lib,win=window}){
   }
   flush();return blocks.length?blocks:[{k:'p',t:text}];
  }
- function save(){store.set(K,log.slice(-MAX).map(({t,r})=>({t,r:{lang:r.lang,blocks:r.blocks,chips:r.chips}})));}
+ function save(){store.set(K,log.slice(-MAX).map(({t,r})=>({t,r:{lang:r.lang,ai:!!r.ai,blocks:r.blocks,chips:r.chips}})));}
  function load(){
   bot=create(lib());state={};
   const s=store.get(K,[]);
   log=Array.isArray(s)?s.filter(x=>x&&typeof x.t==='string'&&x.r&&Array.isArray(x.r.blocks)).slice(-MAX):[];
  }
- const bubble=(x,i)=>'<div class="adv-q">'+esc(x.t)+'</div><div class="adv-a" lang="'+(x.r.lang||'tr')+'">'+render(x.r.blocks,esc)+(x.loading?'':'<button type="button" class="adv-c" data-adv="copy" data-i="'+i+'">'+(x.r.lang==='tr'?'Kopyala':'Copy')+'</button>')+'</div>';
+ const bubble=(x,i)=>'<div class="adv-q">'+esc(x.t)+'</div><div class="adv-a" lang="'+(x.r.lang||'tr')+'">'+(x.r.ai?'<p style="font-size:12px;opacity:.7;margin:0 0 6px;font-weight:800">✨ Gemini AI</p>':'')+render(x.r.blocks,esc)+(x.loading?'':'<button type="button" class="adv-c" data-adv="copy" data-i="'+i+'">'+(x.r.lang==='tr'?'Kopyala':'Copy')+'</button>')+'</div>';
  const chips=()=>{const l=log.length&&log.at(-1).r.chips?.length?log.at(-1).r.chips:bot.start.tr.slice(0,4).concat(bot.start.en.slice(0,2));return l.map(c=>'<button type="button" class="chip" data-adv="chip">'+esc(c)+'</button>').join('');};
  function draw(){
   const el=doc.getElementById('advlog');if(!el)return;
@@ -267,11 +267,13 @@ function mount({app,esc,store,lib,win=window}){
    const data=res.ok?await res.json():null;
    if(data?.reply){
     const siteLinks=local.blocks.filter(b=>b.k==='links');
-    entry.r={lang:local.lang,blocks:[...mdToBlocks(data.reply),...siteLinks],chips:local.chips};
+    entry.r={lang:local.lang,ai:true,blocks:[...mdToBlocks(data.reply),...siteLinks],chips:local.chips};
    }else{
+    console.warn('ELT AI fallback: status',res.status);
     entry.r=local;
    }
-  }catch{
+  }catch(err){
+   console.warn('ELT AI fallback:',err);
    entry.r=local;
   }finally{
    entry.loading=false;busy=false;save();draw();
