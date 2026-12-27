@@ -93,7 +93,8 @@
    const isEnUi=code==='tr';
    const done=getDone();
    const custom=getCustom()['hub:'+code]||[];
-   const langPills=LANGS.map(([c,label])=>`<a class="btn sm ${c===code?'':'alt'}" href="#diction-${c}">${label}</a>`).join('');
+   const flags=window.SPKFLAGS||{};
+   const langPills=LANGS.map(([c,label])=>`<a class="btn sm ${c===code?'':'alt'}" href="#diction-${c}">${flags[c]||''}${esc(label.replace(/^[^\w]+/u,''))}</a>`).join('');
    return `<a class="crumb" href="#learn">‹ Learn</a>
    <h1>🎙️ ${esc(pack.title)}</h1>
    <p class="muted">${esc(pack.subtitle)}</p>
