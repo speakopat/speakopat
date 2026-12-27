@@ -118,7 +118,7 @@ async function loadWatch() {
 }
 let extraLoaded = false;
 async function loadExtra() {
-  if (window.SPKLANG !== 'it' && window.SPKBANK) return; // İngilizce sorular artık speaking-bank içinde, seviyeleri gözden geçirildi
+  if (window.SPKLANG === 'en' && window.SPKBANK) return; // İngilizce sorular artık speaking-bank içinde, seviyeleri gözden geçirildi
   if (extraLoaded || !me || !(isAdmin || profile?.approved)) return;
   try { const s = await fb.getDoc(fb.doc(fb.db, 'content', 'speaking500')); if (!s.exists()) return; extraLoaded = true;
     const have = new Set(SPK.speaking.map(x => x.q)); (s.data().items || []).forEach(x => { if (x && x.q && !have.has(x.q)) SPK.speaking.push({ u: String(x.u), t: String(x.t), q: String(x.q), lv: /^[ABC][12]$/.test(x.lv) ? x.lv : '', src: '500' }) });

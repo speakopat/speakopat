@@ -7,7 +7,7 @@ const bookNames=['Zamanlar','Zamirler','Modallar ve benzer yapılar','Etken, edi
 function build(source,units,lang){
  const topics=new Map(),entries=[],used=new Set(),books=bookNames.map((title,i)=>({id:i+1,title,entries:[]}));
  for(const u of units.filter(u=>!u.track))for(const t of u.topics||[])if(!t.test&&t.rules&&t.id)topics.set(u.id+':'+t.id,{u,t});
- if(lang!=='it'){
+ if(lang==='en'){
   let book=0;
   for(const line of source.trim().split('\n')){
    if(!line)continue;
@@ -37,7 +37,7 @@ function create({app,esc,lang,units,source,sayBtn,curriculum}){
    courses[st].push({n:Number(n),title,entries,rule,contrast,example,tr,wrong,right});
   }
   if(missing.length)throw Error('Missing curriculum topics: '+missing.join(','));
- }else{
+ }else if(lang==='it'){
   const list=[
    ['i-essereavere','i-nomi','i-articoli','i-aggettivi','i-pronomisoggetto','i-cece','i-indeterminativi','i-presente-reg','i-presente-irr','i-modali','i-presente-isc','i-riflessivi','i-prep-semplici','i-prep-articolate','i-possessivi','i-imperativo'],
    ['i-pp-avere','i-pp-essere','i-participi-irr','i-imperfetto','i-pp-vs-imp','i-trapassato','i-pron-diretti','i-pron-indiretti','i-ci-ne','i-futuro','i-condizionale','i-cong-presente','i-cong-uso','i-cong-imperfetto','i-ipotetico','i-discorso'],
@@ -48,6 +48,11 @@ function create({app,esc,lang,units,source,sayBtn,curriculum}){
    const t=e.t,ex=t.ex?.[0]||['',''];
    courses[st].push({n,title:t.title,entries:[e],rule:(t.rules||[]).join(' '),contrast:t.tip||'Örneklerde fiil biçimini ve sözcük sırasını karşılaştır.',example:ex[0],tr:ex[1],wrong:t.mist?.[0]?.[0],right:t.mist?.[0]?.[1]});
   }));
+ }else{
+  catalog.entries.forEach(e=>{
+   const st=stage(e.lv),t=e.t,ex=t.ex?.[0]||['',''];
+   courses[st].push({n:courses[st].length,title:t.title,entries:[e],rule:(t.rules||[]).join(' '),contrast:t.tip||'',example:ex[0],tr:ex[1],wrong:t.mist?.[0]?.[0],right:t.mist?.[0]?.[1]});
+  });
  }
  const link=(label,path,cls='btn alt')=>'<a class="'+cls+'" href="#grammar'+(path?'/'+path:'')+'">'+esc(label)+'</a>';
  const card=e=>'<a class="card unit" href="#grammar/entry/'+e.id+'"><span class="chip">'+esc(e.lv)+'</span><h3>'+esc(e.title)+'</h3><p>'+esc(e.u.title)+'</p></a>';
