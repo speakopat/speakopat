@@ -436,6 +436,7 @@ function route(){
  if(h==='home')html=home();
  else if(h==='dictionary'){html=SPKLIBUI.dictionary();tab='dictionary'}
  else if(h==='literature'){html=SPKLITCAT.home();tab='learn'}
+ else if(window.SPKCOMPLIT?.has(h)){html=SPKCOMPLIT.view(h);tab='learn'}
  else if(h.startsWith('litcat/')){html=SPKLITCAT.category(h.slice(7));tab='learn'}
  else if(h.startsWith('lit-')){html=SPKLIBUI.entry(+h.slice(4));tab='literature'}
  else if(h==='learn'){html=learn();tab='learn'}
