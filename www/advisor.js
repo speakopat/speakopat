@@ -270,11 +270,11 @@ function mount({app,esc,store,lib,win=window}){
     entry.r={lang:local.lang,ai:true,blocks:[...mdToBlocks(data.reply),...siteLinks],chips:local.chips};
    }else{
     console.warn('ELT AI fallback: status',res.status);
-    entry.r=local;
+    entry.r={...local,blocks:[{k:'p',t:'⚠️ AI yanıt veremedi (HTTP '+res.status+'), yerel danışman yanıtı:'},...local.blocks]};
    }
   }catch(err){
    console.warn('ELT AI fallback:',err);
-   entry.r=local;
+   entry.r={...local,blocks:[{k:'p',t:'⚠️ AI bağlantısı engellendi ('+(err?.message||'ağ/eklenti')+'), yerel danışman yanıtı:'},...local.blocks]};
   }finally{
    entry.loading=false;busy=false;save();draw();
   }

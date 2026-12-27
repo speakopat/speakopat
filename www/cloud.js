@@ -72,7 +72,7 @@ async function boot() {
     window.SPKCLASSOPATCLOUD = isAdmin ? schoolClassApi() : null;
     todoAccount(); badge(); loadExtra(); loadSounds(); loadWatch();
     // Writing, yazma dersleri ve Speaking çarkı hesaba bağlı değil: geç gelen giriş bilgisi dönen çarkı ya da açık örneği silmesin
-    if (!/^#(write$|writing-|speak$|speak-|lgs|exam|drama-maker|activities|todo|pomodoro)/.test(location.hash)) A.route();
+    if (!/^#(write$|writing-|speak$|speak-|lgs|exam|drama-maker|activities|todo|pomodoro|advisor)/.test(location.hash)) A.route();
   });
 }
 
