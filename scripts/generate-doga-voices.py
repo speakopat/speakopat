@@ -170,7 +170,17 @@ def main():
             out_m4a = OUT_DIR / f"{idx}_{lang}_{kind}.m4a"
             if out_m4a.exists() and out_m4a.stat().st_size >= 1000:
                 continue
-            uret(m, text, lang, str(TMP_WAV), exaggeration=exag, cfg_weight=cfg, tohum=sd)
+            max_sec = max(3.4, len(text) * 0.13)
+            best_w = None
+            for attempt in range(3):
+                w = uret(m, text, lang, str(TMP_WAV), exaggeration=exag, cfg_weight=cfg, temperature=0.72 - attempt * 0.1, tohum=sd + attempt * 17)
+                dur = len(w) / m.sr
+                if best_w is None or len(w) < len(best_w):
+                    best_w = w
+                if dur <= max_sec:
+                    break
+                print(f"   ! uzun kuyruk ({dur:.1f}s > {max_sec:.1f}s), tekrar deneniyor...", flush=True)
+            sf.write(str(TMP_WAV), best_w, m.sr)
             encode_m4a(TMP_WAV, out_m4a, is_robot=(cid == "robo"))
             done_lines += 1
             print(f"   -> {out_m4a.name} ({out_m4a.stat().st_size // 1024} KB)", flush=True)
