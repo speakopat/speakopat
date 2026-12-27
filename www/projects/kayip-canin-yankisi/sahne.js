@@ -1286,17 +1286,48 @@ function draw(dt){
 let drag=false,rightX=0,rightY=0,moved=false,holdAt=0;
 // Dokunmatik: tek parmak sürükle kamera, iki parmak yakınlaştırma, kısa dokunuş yürü ya da hedef seç
 const parmak=new Map();let ara=0,surdu=false;
-function parmakIn(e){holdAt=performance.now();canvas.setPointerCapture(e.pointerId);if(!parmak.size)surdu=false;parmak.set(e.pointerId,[e.clientX,e.clientY,e.clientX,e.clientY]);if(parmak.size>1){surdu=true;const [a,b]=[...parmak.values()];ara=Math.hypot(a[0]-b[0],a[1]-b[1])}}
+// Lock the selected traveler at pointer-down, even if they keep walking.
+let held='';
+// A finger released above a freshly opened dialog can produce a second browser click on its first button.
+let worldTouch=false;
+window.addEventListener('pointerdown',e=>{worldTouch=e.pointerType==='touch'&&(e.target===canvas||names.contains(e.target))},true);
+window.addEventListener('click',e=>{
+ if(worldTouch&&e.detail!==0&&e.target.closest('dialog')){e.preventDefault();e.stopImmediatePropagation()}
+ worldTouch=false
+},true);
+function travelerAt(e){
+ if(!state||isArena)return '';
+ let pick='',best=2;
+ for(const a of state.others){
+  const r=actors.get(a.id);if(!r?.root.visible)continue;
+  const {x,y,z}=r.root.position,base=screen(x,y,z),head=screen(x,y+(a.horse?3.3:2.15),z);
+  if(!base||!head)continue;
+  const size=Math.abs(base[1]-head[1]),w=clamp(size*.21,16,92);
+  if(e.clientY<head[1]-10||e.clientY>base[1]+9)continue;
+  const d=Math.abs((base[0]+head[0])*.5-e.clientX)/w;
+  if(d<=1&&d<best){best=d;pick=a.id}
+ }
+ return pick
+}
+function parmakIn(e){
+ held=travelerAt(e);if(held)e.preventDefault();
+
+ holdAt=e.timeStamp;canvas.setPointerCapture(e.pointerId);if(!parmak.size)surdu=false;parmak.set(e.pointerId,[e.clientX,e.clientY,e.clientX,e.clientY]);if(parmak.size>1){surdu=true;const [a,b]=[...parmak.values()];ara=Math.hypot(a[0]-b[0],a[1]-b[1])}}
 function parmakGit(e){
  const a=parmak.get(e.pointerId);if(!a)return;const dx=e.clientX-a[0],dy=e.clientY-a[1];a[0]=e.clientX;a[1]=e.clientY;
  if(parmak.size>1){const [u,v]=[...parmak.values()],d=Math.hypot(u[0]-v[0],u[1]-v[1]);if(ara>20&&d>20)range=clamp(range*ara/d,2.84,23);ara=d;return}
  if(!surdu&&Math.hypot(a[0]-a[2],a[1]-a[3])<9)return;surdu=true;yaw-=dx*.0075;pitch=clamp(pitch+dy*.0055,.045,1.24)
 }
-function parmakKalk(e,sec){if(parmak.delete(e.pointerId)&&sec&&!surdu&&!parmak.size)dokunSec(e,performance.now()-holdAt>420)}
+function parmakKalk(e,sec){
+
+ if(!parmak.delete(e.pointerId)||!sec||surdu||parmak.size)return;
+ if(held&&(e.timeStamp-holdAt>=400||held!==state.p.duel))return click(held,0,0,true);
+ dokunSec(e,false)
+}
 canvas.onpointercancel=e=>parmakKalk(e,false);
 canvas.oncontextmenu=e=>e.preventDefault();canvas.onpointerdown=e=>{
  if(e.pointerType==='touch')return parmakIn(e);
- if(e.button===2){rightX=e.clientX;rightY=e.clientY;moved=false;drag=true;canvas.setPointerCapture(e.pointerId);return}
+ if(e.button===2){held=travelerAt(e);rightX=e.clientX;rightY=e.clientY;moved=false;drag=true;canvas.setPointerCapture(e.pointerId);return}
  dokunSec(e)
 };
 function dokunSec(e,context=false){
@@ -1305,7 +1336,7 @@ function dokunSec(e,context=false){
  if(context||isArena)return;hit=ray.intersectObject(ground)[0];if(hit)click('',hit.point.x,hit.point.z)
 }
 canvas.onpointermove=e=>{if(e.pointerType==='touch')return parmakGit(e);if(drag){if(Math.hypot(e.clientX-rightX,e.clientY-rightY)>5)moved=true;if(!moved)return;yaw-=e.movementX*.007;pitch=clamp(pitch+e.movementY*.005,.045,1.24)}};
-canvas.onpointerup=e=>{if(e.pointerType==='touch')return parmakKalk(e,true);if(drag&&!moved)dokunSec(e,true);drag=false};canvas.onlostpointercapture=e=>{if(e.pointerType==='touch')return parmakKalk(e,false);drag=false};canvas.onwheel=e=>range=clamp(range+Math.sign(e.deltaY)*.84,2.84,23);
+canvas.onpointerup=e=>{if(e.pointerType==='touch')return parmakKalk(e,true);if(drag&&!moved){if(held)click(held,0,0,true);else dokunSec(e,true)}drag=false};canvas.onlostpointercapture=e=>{if(e.pointerType==='touch')return parmakKalk(e,false);drag=false};canvas.onwheel=e=>range=clamp(range+Math.sign(e.deltaY)*.84,2.84,23);
 names.oncontextmenu=e=>e.preventDefault();
  names.onpointerdown=e=>{const id=e.target.closest('span')?.dataset.id;if(id)click(id,undefined,undefined,e.button===2||e.pointerType==='touch'&&state.others.some(a=>a.id===id)&&!isArena&&state.p.duel!==id)};
 return {sync,draw,toggle,get cinema(){return cinema},celebrate,night,setQuality,get quality(){return quality},get yaw(){return yaw},reset(){yaw=.30;baseCam()}}
