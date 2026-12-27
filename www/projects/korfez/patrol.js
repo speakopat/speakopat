@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 const search={center:new V(),radius:44,seen:false,outside:0,path:[],next:0};
 let immortal=false,unlimited=false,agile=false;
 function resetSearch(){
@@ -31,7 +31,7 @@ function patrolStep(dt){
  patrol.root.visible=room<0;let range=(nightU.value>.66?29:36)+heat*4;
  let visible=room<0&&d<range&&p.y<14&&lineClear(q,p,cover?.79:1.43);
  if(visible){s.center.copy(p);s.outside=0}
- s.seen=visible;
+ s.seen=visible;arrestCheckV2(dt,d);if(!heat)return;
  if((room<0&&dist(p,s.center)>s.radius)||room>=0){
   if(!visible)s.outside+=dt;
   if(s.outside>4+heat){resetSearch();notify(say('Takip sona erdi','You lost the patrol'));sfx('clear');return}
@@ -53,7 +53,7 @@ function patrolStep(dt){
  }
 }
 function searchText(){
- return search.seen?say('Görüşü kes','Break sight'):search.outside?say('Saklan ','Stay clear ')+Math.ceil(4+heat-search.outside)+' s':say('Çemberden çık','Leave the zone')
+ return caught>.38?say('Yakalanma ','Arrest ')+Math.ceil(4-caught)+' s':search.seen?say('Görüşü kes','Break sight'):search.outside?say('Saklan ','Stay clear ')+Math.ceil(4+heat-search.outside)+' s':say('Çemberden çık','Leave the zone')
 }
 function searchZone(c,s){
  if(!heat||room>=0)return;

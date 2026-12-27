@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 (()=>{
  const pad=document.createElement('aside');
  pad.id='pad';document.body.append(pad);
@@ -8,7 +8,7 @@
   if(code==='aim'||code==='fire'){
    (on?onmousedown:onmouseup)({button:code==='fire'?0:2});return
   }
-  if(code==='cycle'){if(on)changeGun((weapon+1)%4);return}
+  if(code==='cycle'){if(on)changeGun((weapon+1)%8);return}
   window.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code,cancelable:true}))
  }
  const stick=document.createElement('div');stick.id='stick';stick.innerHTML='<i></i>';pad.append(stick);
@@ -77,11 +77,11 @@
   if(hide&&!pad.hidden)clear();
   pad.hidden=hide;if(hide)return;
   stick.hidden=cinema>=0||freeMap;
-  const selection=cinema>=0?'Enter':freeMap?'KeyM Escape':'Escape KeyM KeyB KeyE KeyF Space '+(job?'KeyG ':'Tab ')+(ride?'KeyT KeyH KeyK KeyV KeyR KeyC ':'aim fire KeyR KeyQ KeyZ KeyC cycle KeyX KeyU KeyL KeyV '+(room>=0?'KeyK KeyP':''));
+  const selection=cinema>=0?'Enter':freeMap?'KeyM Escape':'Escape KeyM KeyB KeyE KeyF Space '+(job?'KeyG ':'Tab ')+(ride?'KeyT KeyH KeyK KeyV KeyR KeyC '+(!ride.kind?'aim fire cycle ':''):'aim fire KeyR KeyQ KeyZ KeyC cycle KeyX KeyU KeyL KeyV '+(room>=0?'KeyK KeyP':''));
   const show=selection.split(' ');
   for(let k in buttons)buttons[k].hidden=!show.includes(k);
   buttons.KeyF.textContent=ride?'İn':'Bin';buttons.Space.textContent=ride?'Fren':'Zıpla';
-  buttons.KeyR.textContent=ride?'Yüksel':'Doldur';buttons.KeyC.textContent=ride||swim?'Dal':'Eğil';buttons.fire.textContent=weapon?'Ateş':'Vur';
+  buttons.KeyR.textContent=ride?.kind==='heli'?'Yüksel':'Doldur';buttons.KeyC.textContent=ride||swim?'Dal':'Eğil';buttons.fire.textContent=weapon?'Ateş':'Vur';
   buttons.KeyV.textContent=ride?'Renk':'Kıyafet'
  }
  drawPad();setInterval(drawPad,140)

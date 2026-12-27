@@ -1,5 +1,9 @@
-'use strict';
-const guns=[null,{size:12,time:1.03,delay:.295,range:54,damage:2,spread:.006,reserve:60},{size:30,time:1.61,delay:.109,range:94,damage:1,spread:.012,reserve:120},{size:7,time:1.92,delay:.74,range:28,damage:1,spread:.065,reserve:35}];
+﻿'use strict';
+const guns=[null,{size:12,time:1.03,delay:.295,range:54,damage:2,spread:.006,reserve:60},{size:30,time:1.61,delay:.109,range:94,damage:1,spread:.012,reserve:120},{size:7,time:1.92,delay:.74,range:28,damage:1,spread:.065,reserve:35},
+ {size:24,time:1.21,delay:.079,range:40,damage:1,spread:.027,reserve:96},
+ {size:5,time:2.08,delay:.98,range:165,damage:6,spread:.001,reserve:20},
+ {size:6,time:1.45,delay:.45,range:62,damage:4,spread:.009,reserve:36},
+ {size:60,time:2.65,delay:.143,range:95,damage:2,spread:.02,reserve:120}];
 const inventory=guns.map(g=>g?{clip:g.size,reserve:g.reserve}:null);
 let shoulder=0,barrelKick=0,rollAngle=0,tiltOffset=0,hitTimer=0,coverWall=null;
 const rays=Array.from({length:7},()=>{let g=new T.BufferGeometry().setFromPoints([new V(),new V()]);let l=new T.Line(g,new T.LineBasicMaterial({color:0xffdb96,transparent:true,depthWrite:false}));l.frustumCulled=false;scene.add(l);l.visible=false;return l});
@@ -13,9 +17,9 @@ box(longGun,0x303035,0,.091,-.097,.043,.081,.093);box(gun,0xffd283,0,.045,-.18,.
 function changeGun(id){
  if(weapon)inventory[weapon].clip=clip;
  weapon=id;clip=inventory[id]?.clip||0;reload=0;cool=.13;player.fight=null;punchBuffer=false;
- notify((en?['Fists','Pistol','Carbine','Shotgun']:['Yumruk','Tabanca','Karabina','Pompalı'])[id],1)
+ notify(arsenal[id][+en],1)
 }
-function refillAll(){for(let i=1;i<4;i++){let info=guns[i];inventory[i]={clip:info.size,reserve:info.reserve}}clip=inventory[weapon]?.clip||0}
+function refillAll(){for(let i=1;i<guns.length;i++){let info=guns[i];inventory[i]={clip:info.size,reserve:info.reserve}}clip=inventory[weapon]?.clip||0}
 function beginReload(){
  if(!weapon||reload||clip===guns[weapon].size)return;
  if(!inventory[weapon].reserve){sfx('click');return}
@@ -40,7 +44,7 @@ function rayImpact(origin,direction,range){
  let list=[...encounter,...people].filter(a=>!a.down&&a.model.root.visible&&dist(origin,a.model.root.position)<range+1);
  for(;travel<range;travel+=.14){
   p.copy(origin).addScaledVector(direction,travel);
-  if(p.y<.01||block(p.x,p.z,.02,false,p.y)||p.y<1.34&&carHit(p.x,p.z,.01))break;
+  if(p.y<.01||block(p.x,p.z,.02,false,p.y)||p.y<1.34&&carHit(p.x,p.z,.01,ride))break;
   hit=list.find(a=>{let q=a.model.root.position,height=p.y-q.y;return height>0&&height<1.84&&dist(q,p)<(height>1.53?.174:.34)});
   if(hit)break
  }
@@ -51,21 +55,25 @@ function shoot(){
  if(!clip){beginReload();cool=.22;return}
  if(!unlimited)clip--;
  inventory[weapon].clip=clip;cool=spec.delay;
- const origin=actor.position.clone().add(new V(0,1.37-duck*.43,0));
+ career.shots++;
+ const carAim=ride?inCarShot(spec):null;
+ const origin=carAim?.src||actor.position.clone().add(new V(0,1.37-duck*.43,0));
  let baseYaw=camYaw,angle=aiming?-tiltOffset:0;
- if(aiming&&shoulder>.8){
+ if(carAim){baseYaw=Math.atan2(-carAim.ray.x,-carAim.ray.z);angle=Math.asin(carAim.ray.y)}
+ else if(aiming&&shoulder>.8){
   let fwd=camera.getWorldDirection(new V()),aimPoint=rayImpact(camera.position,fwd,spec.range).p.sub(origin).normalize();
   baseYaw=Math.atan2(-aimPoint.x,-aimPoint.z);angle=Math.asin(aimPoint.y)
  }
- let spread=spec.spread*(aiming?.47:1.5)*(1+walkSpeed*.17+barrelKick*1.25);
+ let spread=spec.spread*(1-min(.24,career.hits*.0015))*(aiming?.47:1.5)*(1+walkSpeed*.17+barrelKick*1.25);
  for(let i=0;i<(weapon===3?7:1);i++){
   let a=baseYaw+(Math.random()-.5)*spread*2,t=angle+(Math.random()-.5)*spread*2+barrelKick*.048;
   let dir=new V(-sin(a)*cos(t),sin(t),-cos(a)*cos(t)),{p,hit}=rayImpact(origin,dir,spec.range);
-  if(hit){strikeHit(hit,a,spec.damage*(p.y>1.52?2:1),4.15);hitTimer=.17}
+  let carPoint=hitRunner(origin,dir,spec.range);if(carPoint&&!hit){chaseDamage(spec.damage);p=carPoint}
+  if(hit){if(encounter.includes(hit)&&!hitTimer)career.hits++;strikeHit(hit,a,spec.damage*(p.y>1.52?2:1),4.15);hitTimer=.17}
   let l=rays[i];l.geometry.setFromPoints([origin.clone().addScaledVector(dir,.58),p]);l.visible=true;l.material.opacity=.83
  }
- barrelKick=weapon===3?1:.59;if(typeof playGunshot==='function')playGunshot(weapon);else{impact(.82);sound(weapon===3?55:90,.117)}
- if(!encounter.length&&!heat)alertPolice()
+ barrelKick=weapon===3?1:.59;if(typeof playGunshot==='function')playGunshot(weapon>=4?2:weapon);else{impact(.82);sound(weapon===3?55:90,.117)}
+ if(!chase&&!encounter.length&&!heat)alertPolice()
 }
 function combatUpdate(dt){
  if(immortal)health=100;
@@ -74,15 +82,15 @@ function combatUpdate(dt){
  cross.textContent=hitTimer?'×':'⊹';cross.style.color=hitTimer?'#ff8359':'#fff';
  for(let l of rays)if(l.visible&&((l.material.opacity-=dt*14)<=0))l.visible=false;
  if(weapon&&item.visible){
-  gun.visible=weapon===1;longGun.visible=weapon===2;scatter.visible=weapon===3;
-  flash.position.z=[0,-.205,-.563,-.694][weapon];flash.visible=barrelKick>.29;
+  for(let i=1;i<armory.length;i++)armory[i].visible=weapon===i;
+  flash.position.z=[0,-.205,-.563,-.694,-.324,-.814,-.312,-.564][weapon];flash.visible=barrelKick>.29;
   item.rotation.x=reload?-.68:aiming||fire||cool>0?barrelKick*.19-tiltOffset:-1.27
  }
 }
 function aimView(dt){
  shoulder=lerp(shoulder,!ride&&!board&&!swim&&!roll&&aiming&&weapon?1:0,1-Math.exp(-dt*15));
  if(shoulder<.001)shoulder=0;
- camera.fov=60-shoulder*14;camera.updateProjectionMatrix()
+ camera.fov=60-shoulder*(weapon===5?40:14);camera.updateProjectionMatrix()
 }
 function shoulderView(){
  if(!shoulder)return;

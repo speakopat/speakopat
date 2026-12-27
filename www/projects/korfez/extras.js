@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 const specials=[];
 function vehicle(kind,x,z,a){
  let root=group(scene,x,0,z),b=group(root),tires=[],doors=[group(b),group(b)],rotor;
@@ -83,7 +83,7 @@ function installVehicles(){
 }
 function driveSpecial(dt,c){
  let p=c.root.position,fly=c.kind==='heli',ship=c.kind==='boat',side=+!!keys.KeyA-!!keys.KeyD,f=+!!keys.KeyW-!!keys.KeyS;
- let cap={moto:32,bike:10,boat:19,heli:47}[c.kind];
+ let cap={moto:32,bike:10,boat:19,heli:80}[c.kind];
  c.v=clamp(c.v+dt*f*(fly?16:11),-cap*.4,cap)*Math.exp(-dt*(keys.Space?6:f?.08:1.12));
  if(fly){
   let alt=clamp(p.y+dt*9*(+!!keys.KeyR-!!keys.KeyC),0,66);
@@ -93,8 +93,8 @@ function driveSpecial(dt,c){
  let a=c.a+side*dt*(fly?1.45:clamp(c.v*.51,-1.9,1.9));
  let x=p.x-sin(a)*c.v*dt,z=p.z-cos(a)*c.v*dt;
  let obstacle=block(x,z,ship?1:.54,true,p.y)||carHit(x,z,.42,c);
- if(fly&&p.y>25)obstacle=x< -770||x>1530||z< -1250||z>2100;
- if(ship)obstacle=onLand(x+1.17,z)||onLand(x-1.17,z)||x< -173||abs(z)>200||x> -38&&abs(z+63)<4.38||hypot((x+96)/33,(z+51)/25)<1||x< -51&&x> -74&&abs(z+51)<3.25;
+ if(fly&&p.y>25)obstacle=x< -5272||x>7292||z< -5200||z>12812;
+ if(ship)obstacle=onLand(x+1.17,z)||onLand(x-1.17,z)||x< -5272||x>7292||z< -5200||z>12812||x> -38&&x< -12&&abs(z+63)<4.38||hypot((x+96)/33,(z+51)/25)<1||x< -51&&x> -74&&abs(z+51)<3.25;
  if(!obstacle)p.set(x,p.y,z);else c.v*=-.12;
  c.a=c.root.rotation.y=a;
  if(ship)c.shell.position.y=.045*sin(clock*2.6);

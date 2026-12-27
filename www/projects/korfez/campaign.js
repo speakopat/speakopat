@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 let funds=Number.isFinite(saveData.funds)?saveData.funds:350,stash=saveData.stash||null,taskState=null,waypoint=null;
 const cashEl=document.createElement('div');$('brand').append(cashEl);
 cashEl.style.cssText='font-size:17px;color:#85eccb;margin-top:4px';
@@ -37,27 +37,7 @@ function service(k){
  }
 }
 let storedCar=null;
-function missionKind(){
- if(!job)return '';
- let code=job.route[step],i=mainJobs.indexOf(job),last=step===job.route.length-1;
- if('ADR'.includes(code))return '';
- if(job.story){
-  if(i===0)return '';
-  if('HWB'.includes(code))return 'evidence';
-  if([6,13,17,23,28,31,35,37].includes(i)&&step===0)return 'tail';
-  if([4,9,14,19,24,29,34,39].includes(i)&&step===0)return 'search';
-  if([2,7,11,15,21,25,30,36].includes(i)&&last)return 'photo';
-  return last?'drop':step===0?'collect':''
- }
- let k=job.id%15-5;
- if(k===3||k===7)return 'race';
- if(k===5)return 'photo';
- if(k===8&&step===0)return 'tail';
- if(k===1&&step===0)return 'search';
- if([2,6].includes(k)&&step===1)return 'repair';
- if(k===4&&step===0)return 'collect';
- return last?'drop':step===0?'collect':''
-}
+function missionKind(){return job?.plan[step]?.kind||''}
 function waterTransfer(){
  if(!job||room>=0)return false;
  let code=job.route[step],ashore=islandLand(here().x,here().z);
@@ -100,6 +80,7 @@ function promptForTask(){
  if(!job||board||!onTaskSite()||!taskState||step!==taskState.step||job.id!==taskState.id)return '';
  let k=taskState.k;if(!k||k==='race'||k==='tail'&&taskState.tail>0)return '';
  let [x,z]=target();if(hypot(x-here().x,z-here().z)>3.25)return '';
+ const alt=jobPrompt(k);if(alt!==null)return alt;
  if(encounter.some(a=>!a.down))return say('Önce rakipleri etkisiz hâle getir','Defeat the rivals first');
  if(ride)return say('F   Araçtan in','F   Leave the vehicle');
  if(k==='photo'&&!aiming)return say('Sağ tuşla kadrajı ayarla','Hold right mouse to frame the shot');
@@ -138,9 +119,10 @@ function taskView(t){
   marker.position.set(t[0],0,t[1]);pickup.visible=['collect','drop','evidence','search','repair'].includes(missionKind());pickup.rotation.y=clock;
   pickup.position.y=.29+.08*sin(clock*3);
  }
- let site=serviceHere();if(site?.[4]==='K'&&ride&&!ride.kind)return say('K   Kaydet   /   H   Boya ₺150','K   Store   /   H   Paint ₺150');return promptForTask()||(site?(ride?'':'E   ')+site[4]+'  ·  '+site[en?3:2]:'')
+ let site=serviceHere();if(site?.[4]==='K'&&ride&&!ride.kind)return say('K   Kaydet   /   H   Boya + onarım ₺150','K   Store   /   H   Paint + repair ₺150');return promptForTask()||(site?(ride?'':'E   ')+site[4]+'  ·  '+site[en?3:2]:'')
 }
 function cancelJob(){
+ dropOperation();
  resetTask();if(encounter.length)clearEncounter();job=null;step=seconds=0;
  if(unavailable(hero))swap(0)
 }
@@ -151,7 +133,19 @@ function openJobs(){
  $('back').textContent=say('Geri','Back');$('logTitle').textContent=say('Görev defteri','Assignments');
  for(let m of [mainJobs[progress()],...sides()].filter(Boolean)){
   let b=document.createElement('button');b.textContent=(m.story?'◆ ':'◇ ')+names[m.hero]+'   /   '+m[en?'en':'tr']+'    +₺'+reward(m);
-  b.title=m.desc[+en];b.onclick=()=>{closeJobs();startJob(m)};list.appendChild(b)
+  b.title=m.desc[+en];
+  if(!m.story)b.style.borderLeft='4px solid '+dutyTypes[m.type][5];
+  let sub=document.createElement('small');sub.textContent=m.desc[+en];sub.style.cssText='display:block;font-weight:400;margin-top:5px;opacity:.85;line-height:1.3';b.append(sub);b.onclick=()=>{closeJobs();startJob(m)};list.appendChild(b)
+ }
+ let completed=mainJobs.filter(m=>done.has(m.id)&&!unavailable(m.hero));
+ if(completed.length){
+  let replay=document.createElement('details'),title=document.createElement('summary');
+  title.style.cssText='cursor:pointer;margin:15px 4px';title.textContent=say('Hikâyeyi yeniden oyna','Replay story');replay.append(title);
+  for(let m of completed){
+   let b=document.createElement('button');b.textContent=names[m.hero]+' / '+m[en?'en':'tr'];
+   b.onclick=()=>{closeJobs();startJob(m,true)};replay.append(b)
+  }
+  list.prepend(replay)
  }
  if(!list.children.length)list.textContent=say('Tüm görevleri tamamladın.','All missions complete.')
 }
@@ -161,16 +155,13 @@ $('back').onclick=closeJobs;
 
 
 let caught=0;
-function arrestCheck(dt,d){
- caught=0;
-}
 function garageTune(){
  if(!ride||ride.kind||serviceHere()?.[4]!=='K'||abs(ride.v)>1.6)return;
  if(heat&&search.seen)return notify(say('Devriye seni görüyor. Önce görüşü kes.','Break sight before respraying.'));
  if(funds<150)return notify(say('Boya için ₺150 gerekiyor.','A respray costs ₺150.'));
  let current=ride.paintColor,next=colors[(colors.indexOf(current)+1)%colors.length];
  ride.shell.traverse(o=>{if(o.isMesh&&o.material.userData.coated&&o.material.color.getHex()===current)o.material=finishMat(next)});
- ride.paintColor=next;funds-=150;resetSearch();sprayEffect();
+ ride.condition=100;ride.paintColor=next;funds-=150;resetSearch();sprayEffect();
  if(stash&&stash.own===(ride===coupe))stash.color=next;
  save();notify(say('Boya yenilendi.','New paint applied.')+'  −₺150')
 }

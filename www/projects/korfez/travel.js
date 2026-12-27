@@ -1,40 +1,57 @@
-'use strict';
+﻿'use strict';
 // Junctions for the minimap also guide patrols through the regional road network.
 const links=tracks.concat(roadsX.map(x=>[x,-144,x,72]),roadsZ.map(z=>[0,z,144,z]));
+// Split every segment at crossings, including oblique rural roads.
 const junctions=new Map();
 function vertex(x,z){
- let k=x+','+z;if(!junctions.has(k))junctions.set(k,{x,z,near:new Map()});
- return junctions.get(k)
+ const key=x.toFixed(3)+'/'+z.toFixed(3);
+ if(!junctions.has(key))junctions.set(key,{x,z,near:new Set()});
+ return junctions.get(key)
 }
-for(let [a,b,x,z] of links){
- vertex(a,b);vertex(x,z);
- for(let [u,v,w,h] of links)if(a===x&&v===h&&u<=a&&a<=w&&b<=v&&v<=z)vertex(a,v)
-}
-function projection(point){
- let best=Infinity,hit;
- for(let [a,b,x,z] of links){let v={x:clamp(point.x,a,x),z:clamp(point.z,b,z)},d=dist(point,v);if(d<best){best=d;hit=v}}
+function linkNodes(u,v){u.near.add(v);v.near.add(u)}
+const roadGraph=links.map(([a,b,c,d])=>{
+ let dx=c-a,dz=d-b,span=dx*dx+dz*dz,row=new Set([vertex(a,b),vertex(c,d)]);
+ for(let [x,z,e,f] of links){
+  let u=e-x,v=f-z,den=dx*v-dz*u;
+  if(!den)continue;
+  let t=((x-a)*v-(z-b)*u)/den,h=((x-a)*dz-(z-b)*dx)/den;
+  if(t>=0&&t<=1&&h>=0&&h<=1)row.add(vertex(a+dx*t,b+dz*t))
+ }
+ let points=[...row].sort((p,q)=>dist(p,{x:a,z:b})-dist(q,{x:a,z:b}));
+ for(let i=1;i<points.length;i++)linkNodes(points[i-1],points[i]);
+ return {a,b,dx,dz,span,points}
+});
+function projection(p){
+ let gap=Infinity,hit;
+ for(let road of roadGraph){
+  let {a,b,dx,dz,span}=road,t=clamp(((p.x-a)*dx+(p.z-b)*dz)/span,0,1);
+  let x=a+t*dx,z=b+t*dz,d=(p.x-x)**2+(p.z-z)**2;
+  if(d<gap){gap=d;hit={x,z,road}}
+ }
  return hit
 }
 function directions(from,to){
- let start=projection(from),end=projection(to),nodes=[...junctions.values(),start,end].map(v=>({x:v.x,z:v.z,cost:Infinity,next:[]}));
- for(let [a,b,x,z] of links){
-  let row=nodes.filter(v=>v.x>=a&&v.x<=x&&v.z>=b&&v.z<=z).sort((a,b)=>a.x-b.x||a.z-b.z);
-  for(let i=1;i<row.length;i++){let u=row[i-1],v=row[i];u.next.push(v);v.next.push(u)}
- }
- let source=nodes.at(-2),dest=nodes.at(-1),open=new Set(nodes);source.cost=0;
+ let start=projection(from),end=projection(to);
+ if(start.road===end.road)return [start,end,to];
+ const cost=new Map([[start,0]]),via=new Map(),open=new Set([start]);
  while(open.size){
-  let a;for(let n of open)if(!a||n.cost<a.cost)a=n;
-  if(a===dest||!isFinite(a.cost))break;
+  let a;for(let n of open)if(!a||cost.get(n)<cost.get(a))a=n;
+  if(a===end)break;
   open.delete(a);
-  for(let v of a.next){let cost=a.cost+dist(v,a);if(cost<v.cost){v.cost=cost;v.via=a}}
+  let next=a===start?start.road.points:[...a.near];
+  if(end.road.points.includes(a))next.push(end);
+  for(let n of next){
+   let k=cost.get(a)+dist(a,n);
+   if(k<(cost.get(n)??Infinity)){cost.set(n,k);via.set(n,a);open.add(n)}
+  }
  }
- let list=[to];for(let p=dest;p;p=p.via)list.unshift({x:p.x,z:p.z});return list
+ let list=[to];for(let p=end;p;p=via.get(p))list.unshift({x:p.x,z:p.z});return list
 }
 let routing=[],lastAt=-Infinity,activeEnd='';
 function drawRoute(c,p,t,s){
  let end={x:t[0],z:t[1]},k=t[0]+'/'+t[1];
- if(k!==activeEnd||clock-lastAt>.5){
-  lastAt=clock;activeEnd=k;routing=room>=0||dist(p,end)<26||islandLand(p.x,p.z)||end.x< -14&&p.x<10||['boat','heli'].includes(ride?.kind)?[end]:directions(p,end)
+ if((k!==activeEnd&&(!chase||clock-lastAt>.22))||clock-lastAt>.5){
+  lastAt=clock;activeEnd=k;routing=room>=0||dist(p,end)<26||islandLand(p.x,p.z)||end.x< -14&&end.x> -140&&abs(end.z)<120&&p.x<10||['boat','heli'].includes(ride?.kind)?[end]:directions(p,end)
  }
  c.lineCap='round';c.lineJoin='round';c.beginPath();c.moveTo(p.x,p.z);
  for(let v of routing)c.lineTo(v.x,v.z);

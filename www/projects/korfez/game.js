@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 const $=id=>document.getElementById(id),storageKey='korfez-erdek-v1',dist=(a,b)=>hypot(a.x-b.x,a.z-b.z),pos=(x,z)=>new V(x,0,z),turn=(a,b,t)=>a+Math.atan2(sin(b-a),cos(b-a))*t;
 let saveData={};try{saveData=JSON.parse(localStorage.getItem(storageKey))||{}}catch{}
 let en=!!saveData.en,done=new Set(saveData.done||[]),look=saveData.look||0,hero=0,room=-1,paused=false,cinema=-1,freeMap=false;
@@ -11,14 +11,14 @@ function progress(){return mainJobs.filter(m=>done.has(m.id)).length}
 function unavailable(id){return lockedReason(id,progress(),en)}
 function notify(t,secs=3){if(typeof sfx==='function'&&clock>0)sfx('note');$('toast').textContent=t;toastTime=secs}
 function save(){
- try{localStorage.setItem(storageKey,JSON.stringify({mouseGain,touch:window.touchSetting?.(),properties:[...titleDeeds],voice:narration,alerts:soundAlerts,done:[...done],taken:[...taken],hero,look,en,funds,stash,home:room===0||saveData.home}));return true}
+ try{localStorage.setItem(storageKey,JSON.stringify({career,mouseGain,touch:window.touchSetting?.(),properties:[...titleDeeds],voice:narration,alerts:soundAlerts,done:[...done],taken:[...taken],hero,look,en,funds,stash,home:room===0||saveData.home}));return true}
  catch{notify(say('Kayıt yazılamadı','Save failed'));return false}
 }
 function swap(id){
  if(typeof resetActions==="function")resetActions();
  let prev=actor;prev.visible=false;hero=id;player=models[id===0&&look?2+look:id];actor=player.root;
  actor.position.copy(prev.position);actor.rotation.copy(prev.rotation);actor.visible=!ride;
- mentor.root.visible=id!==1&&progress()===0
+ mentor.root.visible=id!==1&&(progress()===0||job?.id===0)
 }
 function switchHero(){
  if(job||cinema!==-1||board||swim||roll>0)return notify(say('Görev sırasında karakter sabit.','Character locked on duty.'));
@@ -48,10 +48,23 @@ for(let [x,z] of [[-10,58],[-9,-111],[10,-74],[44,38],[78,24],[139,-128],[29,-48
 }
 function here(){return ride?ride.root.position:actor.position}
 function alertPolice(){startSearch()}
+// Bucket colliders for bullets, foot traffic and vehicle sweeps.
+const sectors=new Map(),emptySector=[];
+let indexedWalls=0;function indexWalls(){
+for(let w of walls.slice(indexedWalls)){
+ for(let i=floor((w.x-w.w-6)/48);i<=floor((w.x+w.w+6)/48);i++){
+  for(let j=floor((w.z-w.d-6)/48);j<=floor((w.z+w.d+6)/48);j++){
+   let id=i*4096+j;if(!sectors.has(id))sectors.set(id,[]);sectors.get(id).push(w)
+  }
+ }
+}
+indexedWalls=walls.length}
+indexWalls();
+function wallsNear(x,z){return sectors.get(floor(x/48)*4096+floor(z/48))||emptySector}
 function block(x,z,r,vehicle=false,y=0){
  if(room!==-1){if(abs(x-310-30*room)>5.81-r||abs(z)>5.81-r)return true}
  else if(!(islandLand(x,z,r)&&!vehicle)&&!(onLand(x-r,z-r)&&onLand(x+r,z+r)&&onLand(x-r,z+r)&&onLand(x+r,z-r))&&(vehicle||x< -37+r||x> -13||abs(z+63)>3.1-r))return true;
- for(let w of walls)if(y<w.h&&abs(x-w.x)<w.w+r&&abs(z-w.z)<w.d+r)return true;
+ for(let w of wallsNear(x,z))if(y<w.h&&abs(x-w.x)<w.w+r&&abs(z-w.z)<w.d+r)return true;
  return false
 }
 function carHit(x,z,r,ignore){
@@ -66,7 +79,7 @@ function canStand(x,z,y=0){return !block(x,z,.265,false,y)&&!carHit(x,z,.24)}
 function doorPoint(c,s){let p=c.root.position;return pos(p.x+s*1.55*cos(c.a),p.z-s*1.55*sin(c.a))}
 function nearest(){
  let best=3.8,out;
- for(let c of cars){if(c.police||c.root.position.y>1)continue;let d=dist(actor.position,c.root.position);if(d<best){best=d;out=c}}
+ for(let c of cars){if(c===runner||c.police||c.root.position.y>1)continue;let d=dist(actor.position,c.root.position);if(d<best){best=d;out=c}}
  return out
 }
 function toggleCar(){
@@ -77,11 +90,13 @@ function toggleCar(){
  if(!side)return notify(say('Kapılar kapalı alanda','Doors blocked'));
  let driver=null;
  if(c.auto){
+  if(missionKind()==='steal')stolenCar=c;
   alertPolice();let m=person();dressCivilian(m,people.length);m.root.position.copy(c.root.position);
   driver={model:m,x:c.root.position.x,z:c.root.position.z,lo:-139,hi:70,v:0}
  }
  c.auto=false;c.v=0;handlingReset(c);board={c,side,driver,out:!!ride,t:0,from:actor.position.clone(),edge:doorPoint(c,side)};
  if(typeof playCarDoor==='function')playCarDoor(false);
+ fire=aiming=punchBuffer=false;
  if(ride){actor.position.copy(c.root.position);actor.visible=true;ride=null}
 }
 function animateDoor(dt){boarding(dt)}
@@ -99,23 +114,29 @@ function walk(dt){
  if(m){if(canStand(p.x+dx,p.z,p.y))p.x+=dx;if(canStand(p.x,p.z+dz,p.y))p.z+=dz}
  jumpV-=dt*15;p.y=max(0,p.y+jumpV*dt);if(p.y===0)jumpV=0;
  walkSpeed=footTravel(player,oldX,oldZ,dt,!strafe,duck);
- if(room===-1)loot.forEach((l,i)=>{if(l.visible&&dist(p,l.position)<1.1){l.visible=false;taken.add(i);funds+=75;sound(840,.26);notify(say('Nazar boncuğu ','Evil eye ')+taken.size+' / '+loot.length);save()}})
+ if(room===-1)loot.forEach((l,i)=>{if(l.visible&&dist(p,l.position)<1.1){collectItem(l,i)}})
 }
 function drive(dt){
  if(ride.kind)return driveSpecial(dt,ride);
  carPhysics(ride,dt)
 }
 function traffic(dt){
+ arterialTraffic(dt);
  let p=here();
  for(let c of cars){
   let q=c.root.position;
   if(!c.police)c.root.visible=room===-1&&dist(q,p)<(low?49:78);
-  if(!c.auto)continue;
+  if(!c.auto||c.regional&&!c.routeDistance)continue;
   let dx=-sin(c.a),dz=-cos(c.a),x=q.x+dx*3.08,z=q.z+dz*3.08;
   let wait=carHit(x,z,.68,c)||(!ride&&hypot(x-p.x,z-p.z)<1.36);
   c.v=wait?0:min(c.cruise,c.v+dt*4);
   q.x+=dx*c.v*dt;q.z+=dz*c.v*dt;
-  if(q.x>149)q.x=-4;if(q.x< -4.5)q.x=148;if(q.z>77)q.z=-148;if(q.z< -149)q.z=76;
+  if(c.regional){
+   c.routeDistance-=dt*c.v;
+   if(c.routeDistance<0){c.a=c.root.rotation.y=c.a+pi;c.routeDistance=c.segmentLength;if(dist(p,q)>80)q.set(-6000,0,0)}
+  }else{
+   if(q.x>149)q.x=-4;if(q.x< -4.5)q.x=148;if(q.z>77)q.z=-148;if(q.z< -149)q.z=76
+  }
   if(c.root.visible)for(let w of c.tires)w.rotation.x-=dt*c.v*2.9
  }
  for(let a of people){
@@ -147,19 +168,23 @@ function enter(){
  else{room=-1;actor.position.set(rooms[i][0]+(i===4?.37:-.37),0,rooms[i][1]);camYaw=pi/2;checkPursuit()}
  actor.rotation.y=camYaw;jumpV=0;tilt=.19;if(typeof playBuildingDoor==='function')playBuildingDoor();else sound(205,.14);return true
 }
-function startJob(m){
- if(!m||board||swim||roll>0||job||done.has(m.id))return;
+function startJob(m,replaying=false){
+ if(!m||board||swim||roll>0||job||done.has(m.id)&&!replaying)return;
  if(unavailable(m.hero))return notify(names[m.hero]+' · '+unavailable(m.hero));
- pendingPursuit=false;resetTask();job=m;swap(m.hero);step=0;seconds=job.limit||0;
+ pendingPursuit=false;resetTask();job=m;swap(m.hero);step=0;seconds=job.limit||0;startOperation();
  if(m.id!==0)speak(hero,m.desc[+en]);notify(names[hero]+'   /   '+m.desc[+en],4);sound(440,.18);
 }
 function sides(){return missions.filter(m=>!m.story&&m.ci<max(1,Math.ceil(progress()/5))&&!done.has(m.id)&&!unavailable(m.hero))}
 function finish(){
- funds+=reward(job)+[...titleDeeds].reduce((a,i)=>a+rent[i],0);resetTask();done.add(job.id);let title=job[en?'en':'tr'],end=job===mainJobs.at(-1);job=null;step=0;seconds=0;mentor.root.visible=false;
+ if(done.has(job.id)){
+  let name=job[en?'en':'tr'];dropOperation();resetTask();job=null;step=seconds=0;mentor.root.visible=false;
+  notify(say('Tekrar tamamlandı  •  ','Replay complete  •  ')+name);return
+ }
+ let bonus=payBonus;if(!job.story&&job.type===3)career.medals++;funds+=bonus+reward(job)+[...titleDeeds].reduce((a,i)=>a+rent[i],0);dropOperation();resetTask();done.add(job.id);let title=job[en?'en':'tr'],end=job===mainJobs.at(-1);job=null;step=0;seconds=0;mentor.root.visible=false;
  if(unavailable(hero))swap(0);
- save();sfx("cash");notify(end?say('Defter savcıda. Beşir kaçtı. Ozan’la eve döndün.','The ledger is with the prosecutor. Beşir fled. You and Ozan walked home.'):say('Görev tamamlandı  •  ','Mission complete  •  ')+title,5)
+ save();sfx("cash");notify(end?say('Defter savcıda. Beşir kaçtı. Ozan’la eve döndün.','The ledger is with the prosecutor. Beşir fled. You and Ozan walked home.'):say('Görev tamamlandı  •  ','Mission complete  •  ')+title+(bonus?"   +₺"+bonus:""),5)
 }
-function target(){return interactiveTarget(destination())}
+function target(){return interactiveTarget(operationTarget(destination()))}
 function destination(){
  if(!job)return null;
  let code=job.route[step],r='HWB'.indexOf(code),p;
@@ -181,18 +206,17 @@ function destination(){
 }
 function advance(){resetTask();
  if(encounter.length)clearEncounter();
- step++;sound(558,.13);
+ step++;stageStart();storyCall();sound(558,.13);
  if(step===job.route.length){if(job.id===0)beginFilm();else if(job===mainJobs.at(-1))cinemaStart(ending);else finish()}
  else if(job.route[step]==='R'){pendingPursuit=true;checkPursuit()}
 }
 function checkJob(dt){
  if(!job||board||cinema>=0)return;
- if(job.limit&&(seconds-=dt)<=0){cancelJob();notify(say('Süre doldu. J ile yeniden dene.','Time is up. Press J to retry.'));return}
+ if(seconds>0&&(seconds-=dt)<=0){failOperation();notify(say('Süre doldu. Y ile yeniden dene.','Time is up. Press Y to retry.'));return}
  let code=job.route[step],r='HWB'.indexOf(code),[x,z]=target(),d=dist(here(),{x,z});
  if(code==='R'){checkPursuit();if(!pendingPursuit&&heat<=0)advance();return}
  if(room!==r||swim)return;
- if(waterTransfer())return;
- if(encounterAtGoal()&&encounter.some(a=>!a.down)&&d<6){if(toastTime<=0)notify(say('Rakipleri etkisiz hâle getir. 1 / 2 / 3 • Sol tık','Defeat the rivals. 1 / 2 / 3 • Click'),2);return}
+ if(waterTransfer()||specialStage(dt,d))return;
  if(code==='A'){if(ride===coupe)advance();return}
  if(code==='D'){if(ride&&here().y<.2&&d<7&&abs(ride.v)<2.1)advance();return}
  if(missionAction(dt,d))return;
@@ -234,23 +258,24 @@ function updateCamera(dt){
  let focus=new V(p.x,p.y+h,p.z),v=new V(sin(camYaw)*cos(angle),sin(angle),cos(camYaw)*cos(angle));
  for(let f=.46;f<back;f+=.15){
   let x=p.x+v.x*f,z=p.z+v.z*f,y=focus.y+v.y*f;
-  if(room>=0&&(abs(x-310-30*room)>5.72||abs(z)>5.72||y>4.24)||walls.some(w=>w.h>y&&abs(x-w.x)<w.w+.13&&abs(z-w.z)<w.d+.13)){back=max(.36,f-.17);break}
+  if(room>=0&&(abs(x-310-30*room)>5.72||abs(z)>5.72||y>4.24)||wallsNear(x,z).some(w=>w.h>y&&abs(x-w.x)<w.w+.13&&abs(z-w.z)<w.d+.13)){back=max(.36,f-.17);break}
  }
  camera.position.copy(focus).addScaledVector(v,back);camera.position.y=max(swim&&keys.KeyC?-3.2:.26,camera.position.y);camera.lookAt(focus);camera.updateMatrixWorld();shoulderView()
 }
 const map=$('map'),ctx=map.getContext('2d');
 function radar(t){
  let c=ctx,p=here(),s=room>=0?25:freeMap?atlasView.scale:3.45;
- c.setTransform(1,0,0,1,0,0);c.fillStyle='#185064';c.fillRect(0,0,416,416);
+ const dpi=freeMap?2:1;
+ if(map.width!==416*dpi)map.width=map.height=416*dpi;
+ c.setTransform(dpi,0,0,dpi,0,0);c.fillStyle='#225664';c.fillRect(0,0,416,416);
  c.save();c.translate(208,208);if(!freeMap)c.rotate(camYaw);c.scale(s,s);c.translate(freeMap?-atlasView.x:-p.x,freeMap?-atlasView.z:-p.z);
  let rect=(x,z,w,h,color)=>{c.fillStyle=color;c.fillRect(x,z,w,h)};
- specialtyMap(c,s,rect);rect(-14,-406,186,631,'#423b4c');rect(-14,224,819,556,'#423b4c');
- for(let [a,b,x,z] of tracks)rect(a-5,b-5,x-a+10,z-b+10,'#b9acac');rect(-37,-66,23,6,'#a88772');c.fillStyle='#6a894f';c.beginPath();c.ellipse(-96,-51,32,24,0,0,TAU);c.fill();rect(-69,-53,17,4,'#be9661');rect(6,-84,36,42,'#556c5b');
+ specialtyMap(c,s,rect);rect(-37,-66,23,6,'#a88772');c.fillStyle='#6a894f';c.beginPath();c.ellipse(-96,-51,32,24,0,0,TAU);c.fill();rect(-69,-53,17,4,'#be9661');rect(6,-84,36,42,'#556c5b');
  for(let x of roadsX)rect(x-4.8,-150,9.6,228,'#b9acac');
  for(let z of roadsZ)rect(-4.8,z-4.8,154,9.6,'#b9acac');
  for(let [x,z,w,d] of blocks)rect(x-w/2,z-d/2,w,d,'#6c5c67');
  function dot(x,z,color,size,letter=''){
-  c.save();c.translate(x,z);c.scale(1/s,1/s);if(!freeMap)c.rotate(-camYaw);
+  c.save();c.translate(x,z);c.scale(1/s,1/s);if(!freeMap)c.rotate(-camYaw);else if(s<.12)size*=.66;
   c.fillStyle=color;c.strokeStyle='#171426';c.lineWidth=2;c.beginPath();c.arc(0,0,size,0,TAU);c.fill();c.stroke();
   if(letter){c.fillStyle='#141728';c.font='bold 17px Arial';c.textAlign='center';c.fillText(letter,0,6)}c.restore()
  }
@@ -261,10 +286,9 @@ function radar(t){
   c.save();c.scale(1/s,1/s);c.fillStyle='#fff0ce';c.font='bold 13px Segoe UI';c.textAlign='left';
   villageNames(c,s);c.font='bold 11px Segoe UI';
   if(s>.25)c.fillText('Zeytinli Ada',-96*s-83,-51*s+4);
-  for(let [key,[x,z,tr,eng]] of Object.entries(sites))if(!'QS'.includes(key)&&(s>.24||'CVFGN'.includes(key)))c.fillText(key==='V'?'Erdek':key==='F'?'Bandırma':en?eng:tr,x*s+6,z*s-4);
   c.restore()
- }else for(let l of loot)if(l.visible)dot(l.position.x,l.position.z,'#95ecfa',4);
- searchZone(c,s);if(heat)dot(patrol.root.position.x,patrol.root.position.z,'#ff4252',10);
+ }collectionDots(dot,p,s);
+ dutyDots(dot,s);searchZone(c,s);if(heat)dot(patrol.root.position.x,patrol.root.position.z,'#ff4252',10);
  if(!freeMap)for(let v of specials)dot(v.root.position.x,v.root.position.z,'#94d6fe',10,{boat:'T',heli:'H',bike:'B',moto:'M'}[v.kind]);
  if(!ride)dot(coupe.root.position.x,coupe.root.position.z,'#43ded4',7);
  if(t&&isFinite(t[0])){
@@ -272,16 +296,16 @@ function radar(t){
   drawRoute(c,p,t,s);
   dot(p.x+dx*f,p.z+dz*f,'#ffbc52',12)
  }
- c.translate(p.x,p.z);c.rotate(-(ride?ride.a:actor.rotation.y));c.scale(1/s,1/s);c.fillStyle='white';c.strokeStyle='#151429';c.lineWidth=3;
+ c.translate(p.x,p.z);c.rotate(-(ride?ride.a:actor.rotation.y));c.scale((freeMap?.48:1)/s,(freeMap?.48:1)/s);c.fillStyle='white';c.strokeStyle='#151429';c.lineWidth=3;
  c.beginPath();c.moveTo(0,-18);c.lineTo(-13,14);c.lineTo(0,8);c.lineTo(13,14);c.closePath();c.fill();c.stroke();c.restore()
 }
 function hud(){
- actionUI();
+ showAtlas();actionUI();
  $('ui').hidden=cinema>=0||paused;$('cinema').hidden=cinema<0||paused;$('menu').hidden=!paused;
  if(paused||cinema>=0)return;
  let t=target()||(!job&&room<0?waypoint:null),p=here(),main=mainJobs[progress()],m=job||main,near=nearRoom(),other=nearest();
  const write=(id,txt)=>{if($(id).textContent!==txt)$(id).textContent=txt};
- write('chapter',names[hero].toLocaleUpperCase(en?'en':'tr')+'   /   '+(job?(job.story?say('HİKÂYE','STORY'):say('YAN GÖREV','SIDE JOB'))+'   '+(step+1)+' · '+job.route.length:say('SERBEST DOLAŞIM','FREE ROAM')));
+ hostileView();missionProps(t);write('chapter',names[hero].toLocaleUpperCase(en?'en':'tr')+'   /   '+(job?(job.story?say('HİKÂYE','STORY'):say('YAN GÖREV','SIDE JOB'))+'   '+(step+1)+' · '+job.route.length:say('SERBEST DOLAŞIM','FREE ROAM')));
  write('title',job?(en?job.en:job.tr):say('Körfez','Körfez')+'  ·  '+done.size+'/120');
  write('goal',t?t[2]+(seconds>0?'   '+Math.ceil(seconds)+' s':''):(main?'N   '+names[main.hero]+'  /  '+(en?main.en:main.tr)+'     ':'')+(sides().length?say('B   Görevler','B   Jobs'):''));
  write('time',(room>=0||p.z<78&&p.z> -150&&p.x<150?'ERDEK':district(p.x,p.z).toUpperCase())+'   •   '+timeDisplay());write('stars',heat?'★'.repeat(heat)+' '+searchText():'');
@@ -293,7 +317,7 @@ function hud(){
  let hint='<kbd>WASD</kbd> '+(ride?say('Sür','Drive'):say('Yürü','Walk'))+'　'+(ride?'<kbd>SPACE</kbd> '+say('Fren','Brake')+'　<kbd>T</kbd> '+say('Radyo','Radio'):'<kbd>SHIFT</kbd> '+say('Koş','Run'))+'　<kbd>M</kbd> '+say('Harita','Map')+'　<kbd>ESC</kbd> '+say('Menü','Menu');
  if($('keys').innerHTML!==hint)$('keys').innerHTML=hint;
  let mark=$('target');mark.hidden=true;
- if(!freeMap&&t&&isFinite(t[0])){
+ if(!freeMap&&t&&isFinite(t[0])&&(!encounterAtGoal()||!encounter.length||dist(here(),pos(t[0],t[1]))>34)&&!chase?.started){
   let d=hypot(t[0]-p.x,t[1]-p.z),q=new V(t[0],(job?.route[step]==='A'?2.32:2.68)+sin(clock*2)*.09,t[1]).project(camera);
   if(q.z<1&&q.z>0&&abs(q.x)<.96&&abs(q.y)<.91&&d>1.96){
    mark.hidden=false;mark.style.left=(q.x+1)*50+'%';mark.style.top=(1-q.y)*50+'%';mark.lastElementChild.textContent=Math.ceil(d)+' m'
@@ -310,7 +334,8 @@ function pause(state){
   duo.input=0;for(let key in keys)keys[key]=false;
   fire=aiming=false;
   releaseMouse();showGain();
-  $('instructions').textContent=say('Fareyle bak, sağ tuşla nişan al. İlk sol tık fareyi oyuna bağlar. WASD hareket, Shift koşu, C eğilme, Boşluk zıplama / fren. F araç, E kapı, M harita. Evde K kayıt ve V kıyafet. 1/2/3/4 silah, sol tık saldırı, R doldur, Q siper, Z yuvarlan. İskele ucunda X yüz, C dal.\nB görev defteri, N hikâye, J yan görev, G görevi bırak. Tab karakter değiştirir. Araçta T radyo. Serbest dolaşımda M haritasında konum seç.','Move the mouse to look, right-click to aim. Click once to capture the mouse. WASD move, Shift run, C crouch, Space jump / brake. F car, E door, M map. At home K saves, V outfit. 1/2/3/4 weapon, click attack, R reload, Q cover, Z roll. X swim from pier, C dive.\nB assignments, N story, J side job, G leave job. Tab switches characters. T radio in a car. Pick waypoints on M in free roam.')+'\n\n'+names.map((n,i)=>n+' — '+(unavailable(i)||(job?say('Görev sürüyor','Mission active'):say('Açık','Available')))).join('\n')+'\n\n'+say('Hikâye ','Story ')+progress()+'/40     '+say('Yan görev ','Side jobs ')+(done.size-progress())+'/80     '+say('Boncuk ','Charms ')+taken.size+'/12';
+  $('instructions').textContent=say('Fareyle bak, sağ tuşla nişan al. İlk sol tık fareyi oyuna bağlar. WASD hareket, Shift koşu, C eğilme, Boşluk zıplama / fren. F araç, E kapı, M harita. Evde K kayıt ve V kıyafet. 1–8 veya tekerlek silah, sol tık saldırı, R doldur, Q siper, Z yuvarlan. İskele ucunda X yüz, C dal.\nB görev defteri, N hikâye, J yan görev, G görevi bırak, Y tekrar. Evde I ikmal. İlçe merkezinde O otobüs. Tab karakter değiştirir. Araçta T radyo. Serbest dolaşımda M haritasında konum seç.','Move the mouse to look, right-click to aim. Click once to capture the mouse. WASD move, Shift run, C crouch, Space jump / brake. F car, E door, M map. At home K saves, V outfit. 1–8 or wheel weapon, click attack, R reload, Q cover, Z roll. X swim from pier, C dive.\nB assignments, N story, J side job, G leave job, Y retry. I restock at home. O bus at town centers. Tab switches characters. T radio in a car. Pick waypoints on M in free roam.')+'\n\n'+names.map((n,i)=>n+' — '+(unavailable(i)||(job?say('Görev sürüyor','Mission active'):say('Açık','Available')))).join('\n')+'\n\n'+say('Hikâye ','Story ')+progress()+'/40     '+say('Yan görev ','Side jobs ')+(done.size-progress())+'/80     '+say('Keşif ','Exploration ')+taken.size+'/'+loot.length;
+  $('instructions').textContent+='\n'+say('Sürüş ','Distance ')+career.km.toFixed(1)+' km    '+say('Yolcu ','Fares ')+career.fares+'    '+say('Yarış ','Races ')+career.medals+'    '+say('İsabet ','Hits ')+career.hits;
   if(job)$('instructions').textContent=names[job.hero]+'  /  '+job[en?'en':'tr']+'\n'+job.desc[+en]+'\n\n'+$('instructions').textContent;
   $('localDuo').textContent='F2 · '+say('Bölünmüş ekran','Split screen');$('intro').textContent=say('Açılış filmi','Opening film');$('cheatInput').placeholder=say('Hile kodu','Cheat code');$('cheatGo').textContent=say('Uygula','Apply');$('radio').textContent=say('Radyo dosyaları','Radio files');$('voice').textContent=say('Yerel ses ','Local voice ')+(narration?say('Açık','On'):say('Kapalı','Off'));
   $('resume').textContent=say('Devam','Resume');$('reset').textContent=say('Yola dön','Back to road');$('lang').textContent=en?'Türkçe':'English';$('full').textContent=say('Tam ekran','Fullscreen');$('quality').textContent=low?say('Yüksek kalite','High quality'):say('Performans','Performance')
@@ -337,9 +362,11 @@ onkeydown=e=>{
  if(paused)return;
  if(cinema>=0){if(k==='Enter'||k==='Space')nextLine();return}
  keys[k]=true;
- if(k==="KeyM"&&room===-1){freeMap=!freeMap;if(freeMap)releaseMouse();map.style.cssText=freeMap?'width:min(70vh,72vw);left:50%;bottom:50%;transform:translate(-50%,50%);border-radius:12px':''}
- if(board)return;
- if(!ride)selectWeapon(k);
+ if(k==="KeyM"&&room===-1){freeMap=!freeMap;if(freeMap){releaseMouse();for(let key in keys)keys[key]=false}map.style.cssText=freeMap?'width:min(70vh,72vw);left:50%;bottom:50%;transform:translate(-50%,50%);border-radius:12px':''}
+ if(board||freeMap)return;
+ if(k==='KeyY'&&!job)retryOperation();
+ if(k==='KeyI')supply();if(k==='KeyO')restStop();
+ if(!ride||!ride.kind&&(/Digit/.test(k)||k==='KeyR'))selectWeapon(k);
  if(k==='KeyX'&&!swim)swimReady=clock+.85;
  if(k==='Tab')switchHero();
  if(k==='KeyF')toggleCar();
@@ -351,6 +378,7 @@ onkeydown=e=>{
  if(k==='KeyV'&&room===3&&hero===0){look=(look+1)%3;swap(0);save();notify(say('Kıyafet değişti','Changed outfit'))}
  if(k==='KeyK'&&room===0&&save())notify(say('İlerleme kaydedildi','Progress saved'));
  if(k==='KeyV'&&room===0&&hero===0){look=(look+1)%3;swap(0);save()}
+ if(k==='Space'&&!ride&&!swim&&(aiming||keys.KeyC)){selectWeapon('KeyZ');return}
  if(k==='Space'&&!ride&&actor.position.y===0){jumpV=4.85;if(typeof playJump==='function')playJump()}
  if(k==="KeyT")radioNext();if(k==='KeyH')garageTune();if(k==='Delete'&&!job)waypoint=null;
  if(k==='KeyN'&&!job)startJob(mainJobs[progress()]);
@@ -362,7 +390,7 @@ onblur=()=>{aiming=fire=false;for(let k in keys)keys[k]=false};
 oncontextmenu=e=>e.preventDefault();
 
 function simulate(dt){
- if(paused)return;
+ if(paused||freeMap)return;
  clock+=dt;timeU.value=clock;orbitTime-=dt;
  if((toastTime-=dt)<=0&&$('toast').textContent)$('toast').textContent='';
  if(cinema<0){
@@ -384,7 +412,7 @@ function frame(now){
  roadUpdate();if(typeof soundUpdate==='function')soundUpdate(dt);
  requestAnimationFrame(frame)
 }
-async function boot(){narration=saveData.voice!==false;await loadCast();dress(informant,"businessman","crowd",4);if(!done.size){startJob(missions[0]);waitForClick=narration&&!en;cinemaStart(opening);waitForOpening()}else swap(unavailable(saveData.hero||0)?0:saveData.hero||0);
+async function boot(){indexWalls();narration=saveData.voice!==false;await loadCast();dress(informant,"businessman","crowd",4);dressCivilian(passengerModel,5);seedTravellers();if(!done.size){startJob(missions[0]);waitForClick=narration&&!en;cinemaStart(opening);waitForOpening()}else swap(unavailable(saveData.hero||0)?0:saveData.hero||0);
 if(saveData.home&&done.size){room=0;actor.position.set(310,0,2.5)}
 $('load').hidden=true;requestAnimationFrame(frame)}
 addEventListener('DOMContentLoaded',boot);

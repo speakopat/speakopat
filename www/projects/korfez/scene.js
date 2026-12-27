@@ -77,7 +77,7 @@ const sky=shader(new T.SphereGeometry(620,40,24),`
  vec3 nightSky=mix(vec3(.34,.19,.35),vec3(.032,.052,.145),smoothstep(.0,.48,y))+star;
  c=mix(c,nightSky,night);
  gl_FragColor=vec4(c,1.);`);
-const water=shader(new T.PlaneGeometry(5500,5500),`
+const water=shader(new T.PlaneGeometry(31000,31000),`
  vec2 q=wp.xz*vec2(.53,2.9);float n=noise(q+t*.46)+.46*noise(q*2.7-t*.86)+.24*noise(q*6.+t);
  float h=abs(d.y);float light=abs(d.x-sun.x+(n-.82)*.24);
  vec3 c=mix(vec3(.08,.32,.40),vec3(.98,.52,.46),pow(1.-h,12.));
@@ -234,7 +234,7 @@ market();
 function batch(root){
  root.updateMatrixWorld(true);let batches=new Map();
  root.traverse(o=>{if(!o.isMesh)return;
- let m=o.material,v=o.matrixWorld.elements,key=[o.geometry.id,m.map?m.id:m.type,floor(v[12]/56),floor(v[14]/56)].join('|');
+ let m=o.material,v=o.matrixWorld.elements,key=[o.geometry.id,m.map?m.id:m.type,floor(v[12]/(root.userData.cell||56)),floor(v[14]/(root.userData.cell||56))].join('|');
  if(!batches.has(key))batches.set(key,[]);batches.get(key).push(o)});
  for(let list of batches.values()){
   let o=list[0],m=o.material,b=new T.InstancedMesh(o.geometry,m.map?m:mat(m.isMeshBasicMaterial?'!ffffff':0xffffff),list.length);

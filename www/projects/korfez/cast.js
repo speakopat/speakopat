@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 // Each actor keeps its gameplay root. Skinned geometry and animation stay in model space.
 const library=new Map(),characters=new Set();
 const vecUp=new V(0,1,0);
@@ -122,7 +122,7 @@ function animateCast(dt){
   if(isPlayer&&board){entryPose(a,board);continue}
   if(a.rig.inCar){seatedPose(a);continue}
   if(isPlayer&&ride&&['moto','bike'].includes(ride.kind)){riderPose(a,ride);continue}
-  directionalSteps(a,dt,motion);actPose(a,dt);
+  directionalSteps(a,dt,motion);actPose(a,dt);if(a.sidearm)hostilePose(a,bind);
   if(a.rag){if(a.rag.time>=3)a.rag.settled=true;continue}
   if(isPlayer&&!ride&&!swim&&weapon){
    const f=new V(-sin(actor.rotation.y),0,-cos(actor.rotation.y)),raised=aiming||fire||cool>0;

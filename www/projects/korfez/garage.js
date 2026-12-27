@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 // Body panels use the same hinge, axle and collision envelope as the simulation.
 const chassisCache=new Map(),rimCache=new Map();
 function coachwork(color,police=false){
@@ -291,6 +291,14 @@ function seatedPose(m){
   const pedal=point(seat*.407+s*.106,.205,-.482+(s<0?.054:0));
   reachLimb(bind[k+'UpLeg'],bind[k+'Leg'],bind[k+'Foot'],pedal,world(s*.21,1,-.46));
   boneDirection(bind[k+'Foot'],bind[k+'ToeBase'],world(.06*s,-.14,-1),.94);
+  if(seat<0&&m===player&&item.visible&&s<0){
+   let aim=camera.getWorldDirection(new V());
+   let target=point(-.78,1.12,-.061).addScaledVector(aim,.34);
+   reachLimb(bind.LeftArm,bind.LeftForeArm,bind.LeftHand,target,world(-.66,-1,.28));
+   bind.LeftHand.getWorldPosition(item.position);item.position.addScaledVector(aim,.116);
+   item.rotation.set(Math.asin(aim.y)+barrelKick*.08,Math.atan2(-aim.x,-aim.z),0,'YXZ');
+   continue
+  }
   const grip=seat<0?point(-.407+s*.147*cos(rot),.808+s*.147*sin(rot),-.35-s*.056*sin(rot)):point(.407+s*.126,.563,-.192);
   reachLimb(bind[k+'Arm'],bind[k+'ForeArm'],bind[k+'Hand'],grip,world(.37*s,-1,.19))
  }
@@ -313,6 +321,6 @@ function riderPose(m,c){
 function cabinStep(){
  for(let m of [...models,duo.mate])if(m?.rig)m.rig.inCar=null;
  if(ride&&!ride.kind&&!board){sitIn(ride,player,-1);if(duo.active&&duo.seat)sitIn(ride,duo.mate,1)}
- for(let c of cars)if(c.civilian)c.civilian.visible=c.auto
+ for(let c of cars)if(c.civilian)c.civilian.visible=c===runner?!!chase:c.auto
 }
 

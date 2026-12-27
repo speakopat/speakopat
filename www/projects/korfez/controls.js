@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 // Free mouse look. Pointer lock extends the same tracking past the window edges.
 const playSurface=renderer.domElement;
 let captureDenied=false;
@@ -35,7 +35,7 @@ addEventListener('mousedown',e=>{
 },true);
 function turnView(dx,dy,touch=false){
  if(!canLook()||!Number.isFinite(dx+dy))return;
- const zoom=aiming&&weapon;
+ const zoom=aiming&&weapon&&!ride;
  const rate=(touch?1.4:mouseGain)*(zoom?.00195:.00325);
  camYaw-=dx*rate;
  if(zoom)tiltOffset=clamp(tiltOffset+dy*rate,-1.04,1.04);

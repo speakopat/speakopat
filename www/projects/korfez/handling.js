@@ -31,6 +31,7 @@ function carPhysics(c,dt){
  const touring=c.type===2,sport=c.type===0,top=sport?36:touring?26:31;
  let acc=gas*(gas*old<0?20.5:sport?10.7:touring?7.25:8.85);
  c.v=clamp((old+acc*dt)*Math.exp(-dt*(hand?4.74:gas?.114:.87)),-10,top);
+ if((c.condition??100)<25)c.v=clamp(c.v,-6,11);
  if(!road)c.v*=Math.exp(-dt*(abs(c.v)>13?2.45:.22));
  if(abs(c.v)<.06)c.v=0;
  const speed=abs(c.v),grip=hand?3.5:road?14.4:6.8;
@@ -62,7 +63,7 @@ function carPhysics(c,dt){
   if(other?.auto)other.v=0;
   c.travel=c.a;c.yawSpeed*=-.15;
   if(speed>3.7&&clock>(c.lastImpact||-1)+.31){
-   c.lastImpact=clock;shake=min(.143,speed*.006);if(typeof playCrash==='function')playCrash(min(speed/17,1));else impact(.28+.52*min(speed/17,1));
+   damageCar(c,max(0,speed-5)*(slide?.28:1.24));c.lastImpact=clock;shake=min(.143,speed*.006);if(typeof playCrash==='function')playCrash(min(speed/17,1));else impact(.28+.52*min(speed/17,1));
    c.pitchSpeed-=clamp(old*.049,-.7,1);c.liftSpeed+=min(speed*.023,.38)
   }
  }
@@ -97,3 +98,4 @@ function chaseEffects(dt){
   camera.position.y+=shake*sin(clock*74);camera.position.x+=shake*.4*cos(clock*61);shake*=Math.exp(-dt*9)
  }
 }
+

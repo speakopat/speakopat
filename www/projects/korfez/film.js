@@ -29,7 +29,7 @@ function filmFinish(){
  let finale=sequence===ending;sequence=null;cinema=-1;filmLine=-1;
  stopTalk();gate.hidden=true;waitForClick=false;$('talk').style.visibility='';
  if(finale){finish();camYaw=-pi/2;actor.rotation.y=camYaw}
- else if(job?.id===0)notify(say('F ile araca bin. Ozan iskelede.','Press F to get in. Ozan is at the pier.'),4)
+ else if(job?.id===0)readyOperation()
 }
 function cinematicView(dt){
  if(waitForClick)dt=0;
