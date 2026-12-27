@@ -83,7 +83,16 @@ function patrolStep(dt){
    moved=true;break
   }
  }
- s.stuck=targetSpeed&&!moved?s.stuck+dt:max(0,s.stuck-dt*.3)
+ s.stuck=targetSpeed&&!moved?s.stuck+dt:max(0,s.stuck-dt*.3);
+ if(s.stuck>1.3){
+  s.stuck=0;
+  let cand=projection(s.path[0]||{x:lerp(q.x,goal.x,.35),z:lerp(q.z,goal.z,.35)});
+  if(hypot(cand.x-p.x,cand.z-p.z)<8.5){
+   let ang=Math.atan2(q.z-p.z,q.x-p.x);
+   cand=projection({x:p.x+cos(ang)*14,z:p.z+sin(ang)*14});
+  }
+  if(!block(cand.x,cand.z,.95,true)&&!carHit(cand.x,cand.z,.8,patrol)){q.set(cand.x,0,cand.z);s.next=0}
+ }
 }
 function searchText(){
  if(caught>.38)return say('Yakalanma ','Arrest ')+Math.ceil(4-caught)+' s';

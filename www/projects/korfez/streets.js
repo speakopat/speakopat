@@ -29,7 +29,7 @@ function arterialTraffic(dt){
    let proj=(p.x-a)*dx+(p.z-b)*dz;
    let l=clamp(proj+(rnd()>.5?1:-1)*(91+75*rnd()),3,len-3);
    let sign=rnd()>.5?1:-1,x=a+l*dx-2.22*dz*sign,z=b+l*dz+2.22*dx*sign;
-   if(hypot(p.x-x,p.z-z)<83||carHit(x,z,1.55,c)||block(x,z,1,true))continue;
+   if(!onRoad(x,z)||hypot(p.x-x,p.z-z)<83||carHit(x,z,1.55,c)||block(x,z,1,true))continue;
    c.root.position.set(x,0,z);c.a=c.root.rotation.y=Math.atan2(-dx*sign,-dz*sign);
    c.routeDistance=sign>0?len-l:l;c.segmentLength=len;c.cruise=(town?6:13)+rnd()*6;c.v=c.cruise;break
   }

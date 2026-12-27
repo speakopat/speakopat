@@ -182,8 +182,10 @@ function traffic(dt){
   let q=a.model.root.position;
   let hitBy=null;
   for(let c of cars){
-   if(!c.root.visible||c.kind||c.root.position.y>.5||abs(c.v)<4.2)continue;
-   if(dist(c.root.position,q)<1.9){hitBy=c;break}
+   if(!c.root.visible||c.root.position.y>.5)continue;
+   if(c.kind&&c.kind!=='moto')continue;
+   if(abs(c.v)<(c.kind?6:4.2))continue;
+   if(dist(c.root.position,q)<(c.kind?1.35:2.25)){hitBy=c;break}
   }
   if(hitBy){strikeHit(a,hitBy.a+(hitBy.v<0?pi:0),2,min(9,abs(hitBy.v)*.64),hitBy===ride);continue}
   let d=dist(p,q);a.model.root.visible=room===-1&&d<57;if(!a.model.root.visible)continue;
