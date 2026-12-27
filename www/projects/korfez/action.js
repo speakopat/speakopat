@@ -73,7 +73,7 @@ function actionStep(dt){
    if(weapon===2)player.arms[0][0].rotation.x=1.36
   }
  }
- item.visible=!!weapon&&(!ride||!ride.kind&&(fire||aiming||barrelKick>0))&&!board&&!swim&&cinema<0;
+ item.visible=!!weapon&&(!ride||!ride.kind&&(fire||aiming||barrelKick>0))&&!board&&!swim&&roll<=0&&cinema<0;
  if(item.visible){
   let hand=player.arms[1][1];hand.updateWorldMatrix(true,false);
   item.position.set(0,-.31,0).applyMatrix4(hand.matrixWorld);

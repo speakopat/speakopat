@@ -62,7 +62,7 @@ function showAtlas(){
  if(freeMap===!guide.hidden)return;
  document.body.classList.toggle('atlas-open',freeMap);guide.hidden=!freeMap;
  if(!freeMap)return;
- guide.innerHTML='<h2>Marmara</h2><p>'+say('M kapat • Tekerlek yakınlaştır','M close • Wheel to zoom')+'</p><p>'+say('Sürükle • Serbestken tıkla ve rota çiz','Drag • Click to route in free roam')+'</p><h3>'+say('İlerleme','Progress')+'</h3><div class="wide"><p>'+say('Hikâye','Story')+'<b>'+progress()+'/40</b></p><p>'+say('Yan görevler','Side missions')+'<b>'+(done.size-progress())+'/80</b></p>'+
+ guide.innerHTML='<h2>Marmara</h2><p>'+say('M kapat • Tekerlek yakınlaştır','M close • Wheel to zoom')+'</p><p>'+say('Sürükle • Serbestken tıkla ve rota çiz','Drag • Click to route in free roam')+'</p><h3>'+say('İlerleme','Progress')+'</h3><div class="wide"><p>'+say('Hikâye','Story')+'<b>'+progress()+'/'+mainJobs.length+'</b></p><p>'+say('Yan görevler','Side missions')+'<b>'+(done.size-progress())+'/'+(missions.length-mainJobs.length)+'</b></p>'+
  collectionTypes.map((t,i)=>'<p><i style="color:'+t[3]+'">◆</i>'+t[+en]+'<b>'+collectionCount(i)+'/'+t[2]+'</b></p>').join('')+'<h3>'+say('Etkinlikler','Activities')+'</h3>'+
  dutyTypes.map(d=>'<span style="display:inline-block;margin-right:10px;font-size:.77em"><i style="color:'+d[5]+'">●</i>'+d[+en]+'</span>').join('')+'</div>'
 }

@@ -99,7 +99,9 @@ function animateCast(dt){
   a.rig.time+=dt;
   for(let [b,q] of a.rig.original)b.quaternion.copy(q);
   let moving=a.rag?0:clamp(speed/1.28,0,1);
-  let motion=a.rig.move=lerp(a.rig.move??moving,moving,1-Math.exp(-dt*17));
+  const previousMotion=a.rig.move??moving;
+  const blendRate=moving>previousMotion?15:11;
+  let motion=a.rig.move=lerp(previousMotion,moving,1-Math.exp(-dt*blendRate));
   let sprint=a.rig.sprint=lerp(a.rig.sprint??fast,fast,1-Math.exp(-dt*11));
   a.rig.idle.weight=1-motion;walk.weight=(1-sprint)*motion;run.weight=motion*sprint;
   if(speed<.19&&motion<.03){
@@ -140,24 +142,10 @@ function animateCast(dt){
   if(isPlayer&&board){entryPose(a,board);continue}
   if(a.rig.inCar){seatedPose(a);continue}
   if(isPlayer&&ride&&['moto','bike'].includes(ride.kind)){riderPose(a,ride);continue}
-  directionalSteps(a,dt,motion);actPose(a,dt);if(a.sidearm)hostilePose(a,bind);
+  directionalSteps(a,dt,motion);actPose(a,dt);if(a.sidearm)hostilePose(a,dt);
   if(a.rag){if(a.rag.time>=3)a.rag.settled=true;continue}
   if(isPlayer&&!ride&&!swim&&!(roll>0)&&weapon){
-   const f=new V(-sin(actor.rotation.y),0,-cos(actor.rotation.y)),raised=aiming||fire||cool>0;
-   a.rig.aimMix=lerp(a.rig.aimMix||0,raised?1:0,1-Math.exp(-dt*14));
-   a.rig.relMix=lerp(a.rig.relMix||0,reload?1:0,1-Math.exp(-dt*14));
-   const am=a.rig.aimMix,rm=a.rig.relMix;
-   if(bind.Spine02)bind.Spine02.rotation.y+=.22*am;
-   if(am>.05&&weapon>1){
-    boneDirection(bind.LeftArm,bind.LeftForeArm,f.clone().setY(-.62),.96*am);
-    boneDirection(bind.LeftForeArm,bind.LeftHand,f.clone().add(new V(cos(actor.rotation.y)*.82,.42,-sin(actor.rotation.y)*.82)),.97*am)
-   }
-   const arm=bind.RightArm,fore=bind.RightForeArm,palm=bind.RightHand;
-   const armY=lerp(lerp(-1.48,-.20,am),-1.05,rm);
-   const foreY=lerp(lerp(-.36,.06+barrelKick*.18-tiltOffset,am),.60,rm);
-   boneDirection(arm,fore,f.clone().setY(armY),.85+.15*max(am,rm));
-   boneDirection(fore,palm,f.clone().setY(foreY),.85+.15*max(am,rm));
-   if(weapon&&palm){palm.getWorldPosition(item.position);item.position.addScaledVector(f,.075);item.position.y+=.016}
+   poseWeapon(a,item,weapon,aiming||fire||barrelKick>.08,!!reload,-tiltOffset,barrelKick,dt);
   }
  }
 }

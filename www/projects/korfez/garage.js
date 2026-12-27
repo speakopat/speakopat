@@ -293,10 +293,13 @@ function seatedPose(m){
   boneDirection(bind[k+'Foot'],bind[k+'ToeBase'],world(.06*s,-.14,-1),.94);
   if(seat<0&&m===player&&item.visible&&s<0){
    let aim=camera.getWorldDirection(new V());
-   let target=point(-.78,1.12,-.061).addScaledVector(aim,.34);
+   let target=point(-.87,1.13,-.09).addScaledVector(aim,.17);
+   const up=new V(0,1,0);
    reachLimb(bind.LeftArm,bind.LeftForeArm,bind.LeftHand,target,world(-.66,-1,.28));
-   bind.LeftHand.getWorldPosition(item.position);item.position.addScaledVector(aim,.116);
+   gripHand(bind,'Left',aim,up,1,.89);
+   bind.LeftHand.getWorldPosition(item.position);
    item.rotation.set(Math.asin(aim.y)+barrelKick*.08,Math.atan2(-aim.x,-aim.z),0,'YXZ');
+   item.position.add(new V(.024,.039,-weaponGrip[weapon].rear-.043).applyQuaternion(item.quaternion));
    continue
   }
   const grip=seat<0?point(-.407+s*.147*cos(rot),.808+s*.147*sin(rot),-.35-s*.056*sin(rot)):point(.407+s*.126,.563,-.192);

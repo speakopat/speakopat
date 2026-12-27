@@ -56,7 +56,7 @@ const acts=[
  'evidence.B intercept.o fight.D escape.R',
  'search.Y hunt.Y evidence.H evidence.B',
  'race.M fight.D photo.P evidence.H',
- 'evidence.H defend.W fight.K evidence.W',
+ 'evidence.H defend.K fight.V evidence.W',
  'repair.W tail.X hunt.M evidence.B',
  'evidence.B race.Y fight.Y escape.R',
  'tail.M intercept.o hunt.P photo.V evidence.H',

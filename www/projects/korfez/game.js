@@ -137,7 +137,9 @@ function walk(dt){
  let p=actor.position,f=+!!keys.KeyW-!!keys.KeyS,s=+!!keys.KeyD-!!keys.KeyA,m=hypot(f,s);
  if(cover&&(!coverWall||f<0))cover=false;
  duck=lerp(duck,keys.KeyC||cover&&!aiming&&!fire?1:0,min(1,dt*10));
- let speed=keys.KeyC||cover?1.75:keys.ShiftLeft||keys.ShiftRight?(agile?10.4:6.35):3.43;
+ const sprinting=keys.ShiftLeft||keys.ShiftRight;
+ let speed=keys.KeyC||cover?1.75:sprinting?(agile?10.4:6.35):3.43;
+ if(sprinting&&aiming&&weapon) speed=min(speed,4.65);
  let dx=(cos(camYaw)*s-sin(camYaw)*f)*speed*dt/(m||1),dz=(-cos(camYaw)*f-sin(camYaw)*s)*speed*dt/(m||1);
  if(cover&&coverWall){let along=dx*coverWall.x+dz*coverWall.z;dx-=along*coverWall.x;dz-=along*coverWall.z}
  let oldX=p.x,oldZ=p.z,strafe=aiming||fire||cool>0||punchBuffer;

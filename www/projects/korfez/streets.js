@@ -68,7 +68,7 @@ function restStop(){
  }
 }
 function arrestCheckV2(dt,d){
- if(immortal||board||!search.seen||d>5||ride&&abs(ride.v)>1.7||!ride&&walkSpeed>2.1){
+ if(immortal||board||roll>0||here().y>.42||!search.seen||d>(ride?6.3:5)||ride&&abs(ride.v)>1.7||!ride&&walkSpeed>2.1){
   caught=max(0,caught-2*dt);return
  }
  caught+=dt;

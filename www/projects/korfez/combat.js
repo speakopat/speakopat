@@ -8,6 +8,7 @@ const inventory=guns.map(g=>g?{clip:g.size,reserve:g.reserve}:null);
 let shoulder=0,barrelKick=0,rollAngle=0,tiltOffset=0,hitTimer=0,coverWall=null;
 const rays=Array.from({length:7},()=>{let g=new T.BufferGeometry().setFromPoints([new V(),new V()]);let l=new T.Line(g,new T.LineBasicMaterial({color:0xffdb96,transparent:true,depthWrite:false}));l.frustumCulled=false;scene.add(l);l.visible=false;return l});
 const scatter=group(item);
+box(scatter,0x60412f,0,-.078,.025,.061,.134,.112);
 box(scatter,0x23262a,0,0,-.148,.081,.103,.46);box(scatter,0x684432,0,-.021,.193,.091,.12,.247);
 for(let y of [-.043,.012])cyl(scatter,0x23252a,0,y,-.462,.026,.44).rotation.x=pi/2;
 box(scatter,0x7c5033,0,-.057,-.381,.071,.061,.211);

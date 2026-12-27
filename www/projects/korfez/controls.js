@@ -73,7 +73,10 @@ function directionalSteps(m,dt,motion){
  const r=m.rig,b=r.bind,side=r.lateral||0,forward=r.forward??1;
  if(m===player&&(ride||board||swim||roll||actor.position.y>.01)||r.inCar||m.rag)return;
  if(r.speed>.01)r.stepDistance=(r.stepDistance||0)+dt*r.speed;
- if(motion<.04||forward>.985||!r.speed)return;
+ const weight=Math.exp(-dt*15);
+ r.strafeMix=lerp(r.strafeMix??0,forward>.985?0:motion,1-weight);
+ r.strafeMix=clamp(r.strafeMix,0,motion);
+ if(r.strafeMix<.04||forward>.985||!r.speed)return;
  const run=clamp((r.speed-1.7)/4.65,0,1),length=lerp(1.16,2.73,run);
  const phase=TAU*r.stepDistance/length,amp=lerp(.218,.357,run);
  for(let s of [-1,1]){
@@ -83,6 +86,6 @@ function directionalSteps(m,dt,motion){
   const world=(x,y,z)=>new V(x,y,z).applyAxisAngle(vecUp,m.root.rotation.y);
   boneDirection(thigh,shin,world(s*.046+dx*.47,-.44+lift*.088,dz*.5-bend),motion);
   boneDirection(shin,foot,world(s*.016+dx*.53,-.45+lift*.024,dz*.5+bend),motion);
-  boneDirection(foot,b[k+'ToeBase'],world(s*.07+side*.13,-.29-.25*lift,-1),motion)
+  boneDirection(foot,b[k+'ToeBase'],world(s*.07+side*.13,-.29-.25*lift,-1),r.strafeMix)
  }
 }

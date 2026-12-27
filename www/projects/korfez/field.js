@@ -36,17 +36,10 @@ function gunMount(m){
  let held=gun.clone();scene.add(held);m.sidearm=held;
  let puff=glow(held,0,.016,-.25,0xff7936,.61);puff.visible=false;m.fireFlash=puff
 }
-function hostilePose(a,bind){
- let h=a.sidearm;
- if(!h)return;
- h.visible=!a.rag&&a.root.visible&&a.rig.pivot.visible;
- if(!h)return;
- let f=new V(-sin(a.root.rotation.y),0,-cos(a.root.rotation.y));
- boneDirection(bind.RightArm,bind.RightForeArm,f.clone().setY(-.18),1);
- boneDirection(bind.RightForeArm,bind.RightHand,f.clone().setY(a.fireFlash.visible?.33:.05),1);
- boneDirection(bind.LeftArm,bind.LeftForeArm,f.clone().setY(-.69),.96);
- boneDirection(bind.LeftForeArm,bind.LeftHand,f.clone().add(new V(-f.z,.44,f.x)),.98);
- bind.RightHand.getWorldPosition(h.position);h.position.addScaledVector(f,.069);h.rotation.y=a.root.rotation.y
+function hostilePose(m,dt){
+ const held=m.sidearm;
+ held.visible=!m.rag&&m.root.visible&&m.rig.pivot.visible;
+ if(held.visible)poseWeapon(m,held,1,true,false,0,m.fireFlash.visible?.55:0,dt)
 }
 function deployWave(){
  const t=target();if(!t||!taskState||dist(here(),pos(t[0],t[1]))>43)return;
