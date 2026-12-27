@@ -1937,6 +1937,7 @@ SPKSPEECH.install({getPron:()=>window.SPKPRON,getLocal:()=>PH.words||[],lang:fea
 const grammarGuide=SPKGRAMMAR.create({app,esc,lang:featureLang,units:U,source:SPKGRAMMARDATA,sayBtn,curriculum:SPKCURRICULUM});
 const phrasal=SPKPHRASAL.create({app,esc,speak,startSound:playStartQ,questionSound:playNewQ,answerSound,rows:SPKPHRASAL.parse(SPKPHRASALDATA)});
 const bastanSona=SPKBASTAN.create({app,esc,units:U,store,refresh:()=>route(),startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone});
+const akademik=GIT?null:window.SPKAKADEMIK?.create({app,esc,store,addXP,refresh:()=>route(),startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone});
 const writing=GIT?null:SPKWRITE.create({app,esc,store,sayBtn,addXP,notify,refresh:()=>route(),startSound:playStartQ,answerSound,doneSound:playDone,texts:SPKWCTEXT,fixed:SPKWSTEXT,packs:SPKWSDATA,prompts:W});
 if(writing){const cardBefore=wCard,viewBefore=writeView;wCard=function(w){return cardBefore(w)+writing.cardButton(w);};writeView=function(){return viewBefore.apply(this,arguments).replace('</h1>','</h1><div class="row learn-extra" style="margin-bottom:8px">'+writing.button+'</div>').replace('<div class="sec"><h2>Your writing</h2>','<div id="wsample"></div>$&');};}
 const shadowing=GIT?null:window.SPKSHADOW?.create({app,esc,store,addXP,notify,doneSound:playDone,answerSound,text:SPKSHADOWTEXT,today});
@@ -1951,7 +1952,7 @@ const advisor=GIT?null:window.SPKADVISOR?.mount({app,esc,store,lib:()=>({units:U
 const matchPages=GIT?null:window.SPKMATCH?.create({app,esc,store,addXP,ok:playOk,no:playFail,done:playDone,start:playStartQ,vocab:()=>V,gen:()=>GB});
 const todo=window.SPKTODO?.create({store,esc,notify});if(todo)SPKTODO.link=todo.link;const pomo=window.SPKPOMO?.create({store,esc,notify,todo,app,amb:window.SPKAMB});
 const oldLearnGuide=learn;
-learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec learn-extra">'+(!GIT?'<a class="btn" href="#bastan-sona">Baştan Sona İngilizce</a>'+lgs.button+examBuilder.button+writing.button+(sheets?.button||'')+(advisor?.button||''):'')+'<a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a><a class="btn alt" href="#literature">📚 Literature</a>'+(myth?myth.button:'')+'<a class="btn alt" href="#dictionary">📖 Dictionary</a></div>');};
+learn=function(){return oldLearnGuide.apply(this,arguments).replace('</h1>','</h1><div class="row sec learn-extra">'+(!GIT?'<a class="btn" href="#bastan-sona">Baştan Sona İngilizce</a>'+(akademik?.button||'')+lgs.button+examBuilder.button+writing.button+(sheets?.button||'')+(advisor?.button||''):'')+'<a class="btn" href="#grammar">Grammar Learn · Beginner / Intermediate / Advanced</a><a class="btn alt" href="#literature">📚 Literature</a>'+(myth?myth.button:'')+'<a class="btn alt" href="#dictionary">📖 Dictionary</a></div>');};
 const oldVocabGuide=vocabHome;
 vocabHome=function(){return oldVocabGuide.apply(this,arguments).replace('</h1>','</h1>'+(!GIT?'<div class="row sec"><a class="btn" href="#phrasal">Phrasal verbs</a>'+(matchPages?.vocabButton||'')+'</div>':''));};
 const deepLibrary=SPKDEEP.create({app,esc,sayBtn});
@@ -1966,7 +1967,7 @@ const maze=window.SPKMAZE?.create({app,esc,store,startSound:playStartQ,answerSou
  }});
 const previousRoute=route;
 route=function(){if(window.SPKVERSE?.active())return;const pomoOpen=pomo?.route();if(pomoOpen||todo?.route(app)){stopTimer();bStop();stopSong();return;}if(window.SPKDOGA?.has(location.hash.slice(1))&&SPKDOGA.open(location.hash.slice(1)))return; // oturum yenilenince oyun baştan yüklenmesin
- if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||lgs?.route()||examBuilder?.route()||dramaMaker?.route()||activities?.route()||sheets?.route()||advisor?.route()||matchPages?.route()||writing?.route()||shadowing?.route()||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
+ if((!GIT&&maze?.route())||(!GIT&&bastanSona.route())||akademik?.route()||lgs?.route()||examBuilder?.route()||dramaMaker?.route()||activities?.route()||sheets?.route()||advisor?.route()||matchPages?.route()||writing?.route()||shadowing?.route()||ataturk.route()||(!GIT&&deepLibrary.route())||journeyDuo.route()||journey.route()||grammarGuide.route()||(!GIT&&phrasal.route())||phraseUI.route()||creator.route())return;const result=previousRoute.apply(this,arguments);creator.enhance();phraseUI.enhance();ataturk.enhance();if(!GIT)deepLibrary.enhance();return result;};
 const renderQuiz=quizView;let soundedQuiz=null,soundedIndex=-1;
 quizView=function(){if(Q&&Q.i<Q.pool.length&&(soundedQuiz!==Q||soundedIndex!==Q.i)){const opening=soundedQuiz!==Q&&Q.i===0;soundedQuiz=Q;soundedIndex=Q.i;opening?playStartQ():playNewQ();}return renderQuiz.apply(this,arguments);};
 SPKMULTISOURCES.install(app);
