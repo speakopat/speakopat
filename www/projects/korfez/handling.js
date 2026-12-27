@@ -62,7 +62,7 @@ function carPhysics(c,dt){
   if(other?.auto)other.v=0;
   c.travel=c.a;c.yawSpeed*=-.15;
   if(speed>3.7&&clock>(c.lastImpact||-1)+.31){
-   c.lastImpact=clock;shake=min(.143,speed*.006);impact(.28+.52*min(speed/17,1));
+   c.lastImpact=clock;shake=min(.143,speed*.006);if(typeof playCrash==='function')playCrash(min(speed/17,1));else impact(.28+.52*min(speed/17,1));
    c.pitchSpeed-=clamp(old*.049,-.7,1);c.liftSpeed+=min(speed*.023,.38)
   }
  }

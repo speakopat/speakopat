@@ -81,6 +81,7 @@ function toggleCar(){
   driver={model:m,x:c.root.position.x,z:c.root.position.z,lo:-139,hi:70,v:0}
  }
  c.auto=false;c.v=0;handlingReset(c);board={c,side,driver,out:!!ride,t:0,from:actor.position.clone(),edge:doorPoint(c,side)};
+ if(typeof playCarDoor==='function')playCarDoor(false);
  if(ride){actor.position.copy(c.root.position);actor.visible=true;ride=null}
 }
 function animateDoor(dt){boarding(dt)}
@@ -144,7 +145,7 @@ function enter(){
  let i=nearRoom();if(i===-1)return false;
  if(room===-1){freeMap=false;map.style.cssText="";room=i;actor.position.set(310+30*i,0,3.68);camYaw=0}
  else{room=-1;actor.position.set(rooms[i][0]+(i===4?.37:-.37),0,rooms[i][1]);camYaw=pi/2;checkPursuit()}
- actor.rotation.y=camYaw;jumpV=0;tilt=.19;sound(205,.14);return true
+ actor.rotation.y=camYaw;jumpV=0;tilt=.19;if(typeof playBuildingDoor==='function')playBuildingDoor();else sound(205,.14);return true
 }
 function startJob(m){
  if(!m||board||swim||roll>0||job||done.has(m.id))return;
@@ -188,7 +189,7 @@ function checkJob(dt){
  if(!job||board||cinema>=0)return;
  if(job.limit&&(seconds-=dt)<=0){cancelJob();notify(say('Süre doldu. J ile yeniden dene.','Time is up. Press J to retry.'));return}
  let code=job.route[step],r='HWB'.indexOf(code),[x,z]=target(),d=dist(here(),{x,z});
- if(code==='R'){checkPursuit();if(!pendingPursuit&&heat<=0)advance();return}
+ if(code==='R'){pendingPursuit=false;advance();return}
  if(room!==r||swim)return;
  if(waterTransfer())return;
  if(encounterAtGoal()&&encounter.some(a=>!a.down)&&d<6){if(toastTime<=0)notify(say('Rakipleri etkisiz hâle getir. 1 / 2 / 3 • Sol tık','Defeat the rivals. 1 / 2 / 3 • Click'),2);return}
@@ -212,13 +213,16 @@ function nextLine(){
 }
 let audioCtx,engine,volume;
 function audioOn(){
- if(audioCtx)return;
- try{audioCtx=new AudioContext();engine=audioCtx.createOscillator();volume=audioCtx.createGain();engine.type='triangle';volume.gain.value=0;engine.connect(volume);volume.connect(audioCtx.destination);engine.start()}catch{}
+ try{
+  if(!audioCtx)audioCtx=new AudioContext();
+  if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});
+  if(typeof initSoundscape==='function')initSoundscape(audioCtx);
+ }catch{}
 }
 function sound(freq,len){
  if(!audioCtx)return;
- let o=audioCtx.createOscillator(),g=audioCtx.createGain(),a=audioCtx.currentTime;o.type='sine';o.frequency.value=freq;
- g.gain.setValueAtTime(.07,a);g.gain.exponentialRampToValueAtTime(.001,a+len);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(a+len)
+ let o=audioCtx.createOscillator(),g=audioCtx.createGain(),a=audioCtx.currentTime;o.type='triangle';o.frequency.value=freq;
+ g.gain.setValueAtTime(.06,a);g.gain.exponentialRampToValueAtTime(.001,a+len);o.connect(g);g.connect(typeof audioFX!=='undefined'&&audioFX.sfxBus?audioFX.sfxBus:audioCtx.destination);o.start();o.stop(a+len)
 }
 function updateCamera(dt){
  if(sequence){cinematicView(dt);return}
@@ -286,7 +290,7 @@ function hud(){
  write('action',near>=0&&!ride&&room>=0?text:propertyTip()||taskView(t)||text);
  let speed=ride?Math.round(abs(ride.v)*3.6)+'<small>KM/H</small>':'';
  if($('speed').innerHTML!==speed)$('speed').innerHTML=speed;
- let hint='<kbd>WASD</kbd> '+(ride?say('Sür','Drive'):say('Yürü','Walk'))+'　'+(ride?'<kbd>SPACE</kbd> '+say('Fren','Brake'):'<kbd>SHIFT</kbd> '+say('Koş','Run'))+'　<kbd>M</kbd> '+say('Harita','Map')+'　<kbd>ESC</kbd> '+say('Menü','Menu');
+ let hint='<kbd>WASD</kbd> '+(ride?say('Sür','Drive'):say('Yürü','Walk'))+'　'+(ride?'<kbd>SPACE</kbd> '+say('Fren','Brake')+'　<kbd>T</kbd> '+say('Radyo','Radio'):'<kbd>SHIFT</kbd> '+say('Koş','Run'))+'　<kbd>M</kbd> '+say('Harita','Map')+'　<kbd>ESC</kbd> '+say('Menü','Menu');
  if($('keys').innerHTML!==hint)$('keys').innerHTML=hint;
  let mark=$('target');mark.hidden=true;
  if(!freeMap&&t&&isFinite(t[0])){
@@ -347,7 +351,7 @@ onkeydown=e=>{
  if(k==='KeyV'&&room===3&&hero===0){look=(look+1)%3;swap(0);save();notify(say('Kıyafet değişti','Changed outfit'))}
  if(k==='KeyK'&&room===0&&save())notify(say('İlerleme kaydedildi','Progress saved'));
  if(k==='KeyV'&&room===0&&hero===0){look=(look+1)%3;swap(0);save()}
- if(k==='Space'&&!ride&&actor.position.y===0)jumpV=4.85;
+ if(k==='Space'&&!ride&&actor.position.y===0){jumpV=4.85;if(typeof playJump==='function')playJump()}
  if(k==="KeyT")radioNext();if(k==='KeyH')garageTune();if(k==='Delete'&&!job)waypoint=null;
  if(k==='KeyN'&&!job)startJob(mainJobs[progress()]);
  if(k==='KeyJ'&&!job){let list=sides();startJob(list[sideIndex++%list.length])}
@@ -377,7 +381,7 @@ function frame(now){
   evening(dt);lightDistrict(dt);updateCamera(dt);chaseEffects(dt);sky.position.copy(camera.position);illuminate(here().x,here().z);
   cabinStep();animateCast(dt);hud();renderWorld()
  }
- roadUpdate();if(volume){volume.gain.value=ride&&!paused?.055:0;engine.frequency.value=54+abs(ride?.v||0)*5}
+ roadUpdate();if(typeof soundUpdate==='function')soundUpdate(dt);
  requestAnimationFrame(frame)
 }
 async function boot(){narration=saveData.voice!==false;await loadCast();dress(informant,"businessman","crowd",4);if(!done.size){startJob(missions[0]);waitForClick=narration&&!en;cinemaStart(opening);waitForOpening()}else swap(unavailable(saveData.hero||0)?0:saveData.hero||0);

@@ -63,12 +63,26 @@ $('localMusic').onchange=()=>{
 $('radio').onclick=()=>$('localMusic').click();
 function radioNext(){
  if(!ride)return;
- if(!tracksLocal.length)return notify(say('Esc menüsünden ses dosyalarını seç.','Choose audio files from the Esc menu.'));
- channel++;if(channel>=tracksLocal.length)channel=-1;
- stereo.pause();if(channel>=0){
+ audioOn();
+ if(typeof playRadioStatic==='function')playRadioStatic();
+ const builtIn=typeof audioFX!=='undefined'?audioFX.stations.length:0;
+ const total=builtIn+tracksLocal.length;
+ if(!total)return notify(say('Radyo kapalı','Radio off'));
+ stereo.pause();
+ // Current slot: 0..builtIn-1 = built-in FM, builtIn..total-1 = local tracks, -1 = off
+ let slot=channel>=0?builtIn+channel:(typeof audioFX!=='undefined'&&!audioFX.radioUserOff?audioFX.radioIndex:-1);
+ slot++;if(slot>=total)slot=-1;
+ if(slot<0){
+  channel=-1;if(typeof audioFX!=='undefined')audioFX.radioUserOff=true;
+  notify('📻 '+say('Radyo kapalı','Radio off'));
+ }else if(slot<builtIn){
+  channel=-1;audioFX.radioUserOff=false;audioFX.radioIndex=slot;audioFX.radioStep=0;audioFX.radioAcc=0;
+  notify(radioBanner());
+ }else{
+  channel=slot-builtIn;if(typeof audioFX!=='undefined')audioFX.radioUserOff=true;
   stereo.src=tracksLocal[channel].src;stereo.play().catch(()=>notify(say('Dosya açılamadı.','Cannot play this file.')));
-  notify(['Kordon','Kapıdağ','Ada'][channel%3]+' FM   /   '+tracksLocal[channel].title)
- }else notify(say('Radyo kapalı','Radio off'))
+  notify('📻 '+['Kordon','Kapıdağ','Ada'][channel%3]+' FM   /   '+tracksLocal[channel].title);
+ }
 }
 function roadUpdate(){
  if(!job&&waypoint&&room===-1&&dist(here(),{x:waypoint[0],z:waypoint[1]})<5){

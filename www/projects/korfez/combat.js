@@ -19,12 +19,12 @@ function refillAll(){for(let i=1;i<4;i++){let info=guns[i];inventory[i]={clip:in
 function beginReload(){
  if(!weapon||reload||clip===guns[weapon].size)return;
  if(!inventory[weapon].reserve){sfx('click');return}
- reload=guns[weapon].time;sfx('click')
+ reload=guns[weapon].time;if(typeof playReload==='function')playReload(false);else sfx('click')
 }
 function loadChamber(){
  let g=inventory[weapon];if(!g)return;
  let take=min(guns[weapon].size-clip,g.reserve);
- g.reserve-=take;clip+=take;g.clip=clip;sfx('click')
+ g.reserve-=take;clip+=take;g.clip=clip;if(typeof playReload==='function')playReload(true);else sfx('click')
 }
 function findCover(){
  if(cover){cover=false;coverWall=null;return}
@@ -64,7 +64,7 @@ function shoot(){
   if(hit){strikeHit(hit,a,spec.damage*(p.y>1.52?2:1),4.15);hitTimer=.17}
   let l=rays[i];l.geometry.setFromPoints([origin.clone().addScaledVector(dir,.58),p]);l.visible=true;l.material.opacity=.83
  }
- barrelKick=weapon===3?1:.59;impact(.82);sound(weapon===3?55:90,.117);
+ barrelKick=weapon===3?1:.59;if(typeof playGunshot==='function')playGunshot(weapon);else{impact(.82);sound(weapon===3?55:90,.117)}
  if(!encounter.length&&!heat)alertPolice()
 }
 function combatUpdate(dt){

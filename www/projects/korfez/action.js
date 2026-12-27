@@ -39,7 +39,7 @@ function selectWeapon(k){
  if(k==='KeyQ')findCover();
  if(k==='KeyR'&&weapon)beginReload();
  if(k==='KeyZ'&&roll<=0&&room===-1&&!swim){
-  let a=+!!keys.KeyD-+!!keys.KeyA,b=+!!keys.KeyW-+!!keys.KeyS;rollAngle=camYaw-Math.atan2(a,b||(!a?1:0));cover=false;roll=.65
+  let a=+!!keys.KeyD-+!!keys.KeyA,b=+!!keys.KeyW-+!!keys.KeyS;rollAngle=camYaw-Math.atan2(a,b||(!a?1:0));cover=false;roll=.65;if(typeof playRoll==='function')playRoll()
  }
  if(/^Digit[1234]$/.test(k))changeGun(Number(k.at(-1))-1)
 }

@@ -14,7 +14,7 @@ const mist=group(scene);mist.visible=false;
 for(let i=0;i<84;i++)ball(mist,i%2?0xd7dfed:0xedbfa7,sin(i)*1.13,.46+(i%11)*.16,cos(i*1.23)*2.2,.09,.09,.09);
 bake(mist);let mistTime=0;
 function sprayEffect(){
- mistTime=1.7;mist.visible=true;mist.position.copy(here());sfx('clear')
+ mistTime=1.7;mist.visible=true;mist.position.copy(here());if(typeof playSpray==='function')playSpray();sfx('clear')
 }
 const neon=group(scene),neonLights=[];
 function neonSign(x,z,k){

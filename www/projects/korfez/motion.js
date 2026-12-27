@@ -8,7 +8,7 @@ function impact(level=.5,hit=true){
   let u=i/n;last=.73*last+.27*(Math.random()*2-1);
   data[i]=level*(hit?(last*2.4+sin(110*u-54*u*u)*.68)*Math.exp(-6*u):last*sin(pi*u)*.73)
  }
- let src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);src.start(t)
+ let src=ctx.createBufferSource();src.buffer=b;src.connect(typeof audioFX!=='undefined'&&audioFX.sfxBus?audioFX.sfxBus:ctx.destination);src.start(t)
 }
 function beginStrike(m,which){
  m.fight={age:0,duration:which===2?.56:.43,which,landed:false};m.guard=1.28;

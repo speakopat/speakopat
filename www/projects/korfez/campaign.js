@@ -127,7 +127,7 @@ function missionAction(dt,d){
  if(s.k==='tail'){
   informant.root.position.set(s.origin[0],0,s.origin[1]);informant.root.visible=true;s.tail=.01;s.timer=0
  }else if(s.k==='search'&&++s.found<s.search.length){notify(say('Delil alındı','Clue collected'),1)}
- else{if(s.k==='photo')document.body.animate([{filter:'brightness(3)'},{filter:'brightness(1)'}],{duration:210});advance()}
+ else{if(s.k==='photo'){if(typeof playShutter==='function')playShutter();document.body.animate([{filter:'brightness(3)'},{filter:'brightness(1)'}],{duration:210})}advance()}
  return true
 }
 function resetTask(){taskState=null;informant.root.visible=false;marker.visible=false}
@@ -162,12 +162,7 @@ $('back').onclick=closeJobs;
 
 let caught=0;
 function arrestCheck(dt,d){
- let close=room===-1&&d<5.18&&here().y<2&&!board&&(!ride||abs(ride.v)<2);
- caught=clamp(caught+(close?1:-2.5)*dt,0,6);
- if(close&&caught>1.6&&toastTime<.15)notify(say('Devriyeden uzaklaş','Move away from the patrol')+'  •  '+Math.ceil(6-caught)+' s',.87);
- if(caught<6)return;
- resetSearch();cancelJob();resetActions();if(ride)ride.v=0;ride=null;actor.visible=true;actor.position.set(-8.4,0,45);camYaw=0;actor.rotation.y=0;
- funds=max(0,funds-125);save();notify(say('Yakalandın. Görev iptal edildi.','Busted. Assignment cancelled.'),4)
+ caught=0;
 }
 function garageTune(){
  if(!ride||ride.kind||serviceHere()?.[4]!=='K'||abs(ride.v)>1.6)return;

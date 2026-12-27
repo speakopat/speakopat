@@ -222,7 +222,7 @@ function boarding(dt){
   if(b.driver){b.driver.v=2.9;people.push(b.driver)}
   board=null;actor.visible=b.out;actor.position.y=0;
   if(!b.out){ride=c;camYaw=c.a;orbitTime=0;actor.position.y=0}
-  player.pose(0);impact(.37)
+  player.pose(0);if(typeof playCarDoor==='function')playCarDoor(true);else impact(.37)
  }
 }
 
