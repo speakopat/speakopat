@@ -218,10 +218,10 @@ const safe=(s,esc)=>esc(s).replace(/&lt;(\/?)(b|i)&gt;/g,'<$1$2>');
 function render(blocks,esc,say=()=>''){return blocks.map(b=>{
  if(b.k==='p')return '<p>'+esc(b.t)+'</p>';if(b.k==='h')return '<h3>'+esc(b.t)+'</h3>';
  if(b.k==='ul'||b.k==='ol')return '<'+b.k+'>'+b.l.map(x=>'<li>'+(b.html?safe(x,esc):esc(x))+'</li>').join('')+'</'+b.k+'>';
- if(b.k==='form')return '<div class="adv-f">'+b.l.map(f=>'<p><b>'+safe(f[0]||'',esc)+'</b><code>'+safe(f[1]||'',esc)+'</code>'+(f[2]?'<i lang="en">'+safe(f[2],esc)+'</i>':'')+'</p>').join('')+'</div>';
- if(b.k==='ex')return '<ul class="adv-x">'+b.l.map(e=>'<li><span lang="en">'+esc(e[0])+'</span>'+(e[1]?'<small>'+esc(e[1])+'</small>':'')+'</li>').join('')+'</ul>';
- if(b.k==='bad')return '<ul class="adv-m">'+b.l.map(e=>'<li><s lang="en">✗ '+esc(e[0])+'</s><b lang="en">✓ '+esc(e[1])+'</b></li>').join('')+'</ul>';
- if(b.k==='links')return '<div class="row adv-l">'+b.l.map(([t,h])=>'<a class="btn alt" href="'+esc(h)+'">'+esc(t)+'</a>').join('')+'</div>';return '';}).join('');}
+ if(b.k==='form')return '<div class="elt-f">'+b.l.map(f=>'<p><b>'+safe(f[0]||'',esc)+'</b><code>'+safe(f[1]||'',esc)+'</code>'+(f[2]?'<i lang="en">'+safe(f[2],esc)+'</i>':'')+'</p>').join('')+'</div>';
+ if(b.k==='ex')return '<ul class="elt-x">'+b.l.map(e=>'<li><span lang="en">'+esc(e[0])+'</span>'+(e[1]?'<small>'+esc(e[1])+'</small>':'')+'</li>').join('')+'</ul>';
+ if(b.k==='bad')return '<ul class="elt-m">'+b.l.map(e=>'<li><s lang="en">✗ '+esc(e[0])+'</s><b lang="en">✓ '+esc(e[1])+'</b></li>').join('')+'</ul>';
+ if(b.k==='links')return '<div class="row elt-l">'+b.l.map(([t,h])=>'<a class="btn alt" href="'+esc(h)+'">'+esc(t)+'</a>').join('')+'</div>';return '';}).join('');}
 const plain=blocks=>blocks.map(b=>b.k==='links'?'':b.k==='ol'?b.l.map((x,i)=>(i+1)+'. '+x).join('\n'):b.k==='ul'?b.l.map(x=>'- '+x.replace(/<\/?[bi]>/g,'')).join('\n'):b.k==='ex'?b.l.map(x=>'• '+x.filter(Boolean).join(' – ')).join('\n'):b.k==='bad'?b.l.map(x=>'✗ '+x[0]+'\n✓ '+x[1]).join('\n'):b.k==='form'?b.l.map(x=>x.filter(Boolean).join(' | ').replace(/<\/?[bi]>/g,'')).join('\n'):b.t).filter(Boolean).join('\n\n');
 function mount({app,esc,store,lib,win=window}){
  const AI_URL='https://speakopat-elt-ai.ozankarabacak97.workers.dev';
@@ -245,13 +245,13 @@ function mount({app,esc,store,lib,win=window}){
   const s=store.get(K,[]);
   log=Array.isArray(s)?s.filter(x=>x&&typeof x.t==='string'&&x.r&&Array.isArray(x.r.blocks)).slice(-MAX):[];
  }
- const bubble=(x,i)=>'<div class="adv-q">'+esc(x.t)+'</div><div class="adv-a" lang="'+(x.r.lang||'tr')+'">'+(x.r.ai?'<p style="font-size:12px;opacity:.7;margin:0 0 6px;font-weight:800">✨ Gemini AI</p>':'')+render(x.r.blocks,esc)+(x.loading?'':'<button type="button" class="adv-c" data-adv="copy" data-i="'+i+'">'+(x.r.lang==='tr'?'Kopyala':'Copy')+'</button>')+'</div>';
- const chips=()=>{const l=log.length&&log.at(-1).r.chips?.length?log.at(-1).r.chips:bot.start.tr.slice(0,4).concat(bot.start.en.slice(0,2));return l.map(c=>'<button type="button" class="chip" data-adv="chip">'+esc(c)+'</button>').join('');};
+ const bubble=(x,i)=>'<div class="elt-q">'+esc(x.t)+'</div><div class="elt-a" lang="'+(x.r.lang||'tr')+'">'+(x.r.ai?'<p style="font-size:12px;opacity:.7;margin:0 0 6px;font-weight:800">✨ Gemini AI</p>':'')+render(x.r.blocks,esc)+(x.loading?'':'<button type="button" class="elt-c" data-elt="copy" data-i="'+i+'">'+(x.r.lang==='tr'?'Kopyala':'Copy')+'</button>')+'</div>';
+ const chips=()=>{const l=log.length&&log.at(-1).r.chips?.length?log.at(-1).r.chips:bot.start.tr.slice(0,4).concat(bot.start.en.slice(0,2));return l.map(c=>'<button type="button" class="chip" data-elt="chip">'+esc(c)+'</button>').join('');};
  function draw(){
-  const el=doc.getElementById('advlog');if(!el)return;
-  el.innerHTML=log.length?log.map(bubble).join(''):'<div class="adv-a"><p>Merhaba! Dil bilgisi, etkinlik, ders planı, konuşma soruları ve sınıf yönetimi hakkında Türkçe ya da İngilizce sorabilirsin.</p><p lang="en">You can also ask in English.</p></div>';
-  doc.getElementById('advchips').innerHTML=chips();
-  doc.getElementById('advclear').hidden=!log.length;
+  const el=doc.getElementById('eltlog');if(!el)return;
+  el.innerHTML=log.length?log.map(bubble).join(''):'<div class="elt-a"><p>Merhaba! Dil bilgisi, etkinlik, ders planı, konuşma soruları ve sınıf yönetimi hakkında Türkçe ya da İngilizce sorabilirsin.</p><p lang="en">You can also ask in English.</p></div>';
+  doc.getElementById('eltchips').innerHTML=chips();
+  doc.getElementById('eltclear').hidden=!log.length;
  }
  async function send(t){
   t=t.trim().slice(0,400);if(!t||busy)return;
@@ -261,7 +261,7 @@ function mount({app,esc,store,lib,win=window}){
   const entry={t,loading:true,r:{lang:local.lang,blocks:[{k:'p',t:local.lang==='tr'?'Düşünüyor…':'Thinking…'}],chips:local.chips}};
   log.push(entry);if(log.length>MAX)log=log.slice(-MAX);
   draw();
-  const a=doc.querySelectorAll('.adv-q');a[a.length-1]?.scrollIntoView({block:'start',behavior:win.matchMedia?.('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  const a=doc.querySelectorAll('.elt-q');a[a.length-1]?.scrollIntoView({block:'start',behavior:win.matchMedia?.('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
   try{
    const res=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:t,history})});
    const data=res.ok?await res.json():null;
@@ -280,10 +280,10 @@ function mount({app,esc,store,lib,win=window}){
   }
  }
  function route(){if(win.location.hash!=='#advisor')return false;load();
-  app.innerHTML='<div class="adv"><div class="adv-top"><h1>💬 ELT Danışmanı</h1><button type="button" class="btn alt" id="advclear" data-adv="clear">Sohbeti sil</button></div><p class="sub">Yapay zeka destekli ELT danışmanı + Speakopat ders ve etkinlik önerileri.</p><div id="advlog" role="log" aria-live="polite"></div><div class="adv-bar"><div id="advchips" class="adv-chips"></div><form id="advform"><label class="sr" for="advin">Sorun</label><textarea id="advin" rows="1" maxlength="400" placeholder="Sorunu yaz…" autocomplete="off"></textarea><button class="btn" type="submit">Sor</button></form></div></div>';
-  draw();doc.querySelectorAll('#tabs a').forEach(b=>b.classList.toggle('on',b.dataset.t==='advisor'));if(!log.length)win.scrollTo(0,0);else{const a=doc.querySelectorAll('.adv-q');a[a.length-1].scrollIntoView({block:'start'});}
-  const f=doc.getElementById('advform'),i=doc.getElementById('advin');f.addEventListener('submit',e=>{e.preventDefault();const v=i.value;i.value='';send(v);});i.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();f.requestSubmit();}});
-  app.querySelector('.adv').addEventListener('click',e=>{const b=e.target.closest('[data-adv]');if(!b)return;const k=b.dataset.adv;if(k==='chip')send(b.textContent);else if(k==='clear'){log=[];state={};store.set(K,[]);draw();i.focus();}else if(k==='copy'){const x=log[+b.dataset.i];(win.navigator.clipboard?.writeText(plain(x.r.blocks))||Promise.reject()).then(()=>{b.textContent=x.r.lang==='tr'?'Kopyalandı':'Copied';},()=>{b.textContent=x.r.lang==='tr'?'Kopyalanamadı':'Could not copy';});}});
+  app.innerHTML='<div class="elt-wrap"><div class="elt-top"><h1>💬 ELT Danışmanı</h1><button type="button" class="btn alt" id="eltclear" data-elt="clear">Sohbeti sil</button></div><p class="sub">Yapay zeka destekli ELT danışmanı + Speakopat ders ve etkinlik önerileri.</p><div id="eltlog" role="log" aria-live="polite"></div><div class="elt-bar"><div id="eltchips" class="elt-chips"></div><form id="eltform"><label class="sr" for="eltin">Sorun</label><textarea id="eltin" rows="1" maxlength="400" placeholder="Sorunu yaz…" autocomplete="off"></textarea><button class="btn" type="submit">Sor</button></form></div></div>';
+  draw();doc.querySelectorAll('#tabs a').forEach(b=>b.classList.toggle('on',b.dataset.t==='advisor'));if(!log.length)win.scrollTo(0,0);else{const a=doc.querySelectorAll('.elt-q');a[a.length-1].scrollIntoView({block:'start'});}
+  const f=doc.getElementById('eltform'),i=doc.getElementById('eltin');f.addEventListener('submit',e=>{e.preventDefault();const v=i.value;i.value='';send(v);});i.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();f.requestSubmit();}});
+  app.querySelector('.elt-wrap').addEventListener('click',e=>{const b=e.target.closest('[data-elt]');if(!b)return;const k=b.dataset.elt;if(k==='chip')send(b.textContent);else if(k==='clear'){log=[];state={};store.set(K,[]);draw();i.focus();}else if(k==='copy'){const x=log[+b.dataset.i];(win.navigator.clipboard?.writeText(plain(x.r.blocks))||Promise.reject()).then(()=>{b.textContent=x.r.lang==='tr'?'Kopyalandı':'Copied';},()=>{b.textContent=x.r.lang==='tr'?'Kopyalanamadı':'Could not copy';});}});
   return true;}
  return {route,button:'<a class="btn alt" href="#advisor">💬 ELT Danışmanı</a>'};
 }
