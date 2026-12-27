@@ -119,7 +119,7 @@ function applyFall(m){
  }
  boneDirection(bind.neck,bind.Head,dir(1,2),.8)
 }
-let airBlend=0,landSquash=0,prevAirY=0;
+let airBlend=0,landSquash=0,peakAirY=0;
 function actPose(m,dt){
  let {bind:b,pivot}=m.rig,is=m===player;
  if(m.rag){applyFall(m);return}
@@ -135,8 +135,8 @@ function actPose(m,dt){
  // Smooth jump arc & landing absorption
  if(is&&!ride&&!board&&!swim){
   const inAir=actor.position.y>.03;
-  if(prevAirY>.12&&!inAir)landSquash=.85;
-  prevAirY=actor.position.y;
+  if(inAir)peakAirY=max(peakAirY,actor.position.y);
+  else if(peakAirY>.12){landSquash=clamp(peakAirY*1.15,.38,.95);peakAirY=0}
   airBlend=lerp(airBlend,inAir?1:0,1-Math.exp(-dt*16));
   landSquash=max(0,landSquash-dt*5.5);
   if(airBlend>.02){

@@ -55,6 +55,12 @@ function patrolStep(dt){
  s.seen=visible;
  arrestCheckV2(dt,d);
  if(!heat||room>=0)return;
+ // Prevent patrol from ever overlapping/pinning the player's car
+ if(ride&&!ride.kind&&d<4.6){
+  let ux=q.x-p.x,uz=q.z-p.z,ul=hypot(ux,uz)||1;
+  let nx=p.x+(ux/ul)*4.9,nz=p.z+(uz/ul)*4.9;
+  if(!block(nx,nz,.9,true))q.set(nx,0,nz);
+ }
 
  if(!visible){
   if(!s.destination)s.destination=projection(s.center);
@@ -102,6 +108,12 @@ function searchText(){
 }
 function searchZone(c,s){
  if(!heat||room>=0)return;
+ // Prevent patrol from ever overlapping/pinning the player's car
+ if(ride&&!ride.kind&&d<4.6){
+  let ux=q.x-p.x,uz=q.z-p.z,ul=hypot(ux,uz)||1;
+  let nx=p.x+(ux/ul)*4.9,nz=p.z+(uz/ul)*4.9;
+  if(!block(nx,nz,.9,true))q.set(nx,0,nz);
+ }
  c.save();c.beginPath();c.arc(search.center.x,search.center.z,search.radius,0,TAU);
  c.fillStyle=search.seen?'#ff3d513d':'#3084ff40';c.fill();
  c.lineWidth=2.7/s;c.strokeStyle=search.seen?'#ff6b70':'#64aaff';c.stroke();c.restore()
