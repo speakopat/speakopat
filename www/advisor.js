@@ -224,16 +224,61 @@ function render(blocks,esc,say=()=>''){return blocks.map(b=>{
  if(b.k==='links')return '<div class="row adv-l">'+b.l.map(([t,h])=>'<a class="btn alt" href="'+esc(h)+'">'+esc(t)+'</a>').join('')+'</div>';return '';}).join('');}
 const plain=blocks=>blocks.map(b=>b.k==='links'?'':b.k==='ol'?b.l.map((x,i)=>(i+1)+'. '+x).join('\n'):b.k==='ul'?b.l.map(x=>'- '+x.replace(/<\/?[bi]>/g,'')).join('\n'):b.k==='ex'?b.l.map(x=>'• '+x.filter(Boolean).join(' – ')).join('\n'):b.k==='bad'?b.l.map(x=>'✗ '+x[0]+'\n✓ '+x[1]).join('\n'):b.k==='form'?b.l.map(x=>x.filter(Boolean).join(' | ').replace(/<\/?[bi]>/g,'')).join('\n'):b.t).filter(Boolean).join('\n\n');
 function mount({app,esc,store,lib,win=window}){
- const doc=win.document,K='advisor-v1',MAX=12;let bot=null,log=[],state={};
- const saved=()=>{const s=store.get(K,[]);return Array.isArray(s)?s.filter(x=>typeof x==='string').slice(-MAX):[];};
- function load(){bot=create(lib());log=[];state={};for(const t of saved())ask(t);}
- function ask(t){const r=bot.answer(t,state);state=r.state;log.push({t,r});if(log.length>MAX)log=log.slice(-MAX);return r;}
- const bubble=(x,i)=>'<div class="adv-q">'+esc(x.t)+'</div><div class="adv-a" lang="'+x.r.lang+'">'+render(x.r.blocks,esc)+'<button type="button" class="adv-c" data-adv="copy" data-i="'+i+'">'+(x.r.lang==='tr'?'Kopyala':'Copy')+'</button></div>';
- const chips=()=>{const l=log.length?log.at(-1).r.chips:bot.start.tr.slice(0,4).concat(bot.start.en.slice(0,2));return l.map(c=>'<button type="button" class="chip" data-adv="chip">'+esc(c)+'</button>').join('');};
- function draw(){doc.getElementById('advlog').innerHTML=log.length?log.map(bubble).join(''):'<div class="adv-a"><p>Merhaba! Dil bilgisi, etkinlik, ders planı, konuşma soruları ve sınıf yönetimi hakkında Türkçe ya da İngilizce sorabilirsin.</p><p lang="en">You can also ask in English.</p></div>';doc.getElementById('advchips').innerHTML=chips();doc.getElementById('advclear').hidden=!log.length;}
- function send(t){t=t.trim().slice(0,400);if(!t)return;ask(t);store.set(K,log.map(x=>x.t));draw();const a=doc.querySelectorAll('.adv-q');a[a.length-1]?.scrollIntoView({block:'start',behavior:win.matchMedia?.('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});}
+ const AI_URL='https://speakopat-elt-ai.ozankarabacak97.workers.dev';
+ const doc=win.document,K='advisor-v2',MAX=12;let bot=null,log=[],state={},busy=false;
+ function mdToBlocks(text){
+  const blocks=[];let ul=[],ol=[];
+  const flush=()=>{if(ul.length){blocks.push({k:'ul',l:ul});ul=[];}if(ol.length){blocks.push({k:'ol',l:ol});ol=[];}};
+  for(const raw of String(text||'').replace(/\r/g,'').split('\n')){
+   const line=raw.trim();
+   if(!line){flush();continue;}
+   const h=line.match(/^#{1,3}\s+(.+)/);if(h){flush();blocks.push({k:'h',t:h[1].replace(/\*\*/g,'')});continue;}
+   const u=line.match(/^[-*•]\s+(.+)/);if(u){if(ol.length)flush();ul.push(u[1].replace(/\*\*/g,''));continue;}
+   const o=line.match(/^\d+[.)]\s+(.+)/);if(o){if(ul.length)flush();ol.push(o[1].replace(/\*\*/g,''));continue;}
+   flush();blocks.push({k:'p',t:line.replace(/\*\*/g,'')});
+  }
+  flush();return blocks.length?blocks:[{k:'p',t:text}];
+ }
+ function save(){store.set(K,log.slice(-MAX).map(({t,r})=>({t,r:{lang:r.lang,blocks:r.blocks,chips:r.chips}})));}
+ function load(){
+  bot=create(lib());state={};
+  const s=store.get(K,[]);
+  log=Array.isArray(s)?s.filter(x=>x&&typeof x.t==='string'&&x.r&&Array.isArray(x.r.blocks)).slice(-MAX):[];
+ }
+ const bubble=(x,i)=>'<div class="adv-q">'+esc(x.t)+'</div><div class="adv-a" lang="'+(x.r.lang||'tr')+'">'+render(x.r.blocks,esc)+(x.loading?'':'<button type="button" class="adv-c" data-adv="copy" data-i="'+i+'">'+(x.r.lang==='tr'?'Kopyala':'Copy')+'</button>')+'</div>';
+ const chips=()=>{const l=log.length&&log.at(-1).r.chips?.length?log.at(-1).r.chips:bot.start.tr.slice(0,4).concat(bot.start.en.slice(0,2));return l.map(c=>'<button type="button" class="chip" data-adv="chip">'+esc(c)+'</button>').join('');};
+ function draw(){
+  const el=doc.getElementById('advlog');if(!el)return;
+  el.innerHTML=log.length?log.map(bubble).join(''):'<div class="adv-a"><p>Merhaba! Dil bilgisi, etkinlik, ders planı, konuşma soruları ve sınıf yönetimi hakkında Türkçe ya da İngilizce sorabilirsin.</p><p lang="en">You can also ask in English.</p></div>';
+  doc.getElementById('advchips').innerHTML=chips();
+  doc.getElementById('advclear').hidden=!log.length;
+ }
+ async function send(t){
+  t=t.trim().slice(0,400);if(!t||busy)return;
+  busy=true;
+  const local=bot.answer(t,state);state=local.state;
+  const history=log.slice(-6).flatMap(x=>[{role:'user',text:x.t},{role:'model',text:plain(x.r.blocks)}]);
+  const entry={t,loading:true,r:{lang:local.lang,blocks:[{k:'p',t:local.lang==='tr'?'Düşünüyor…':'Thinking…'}],chips:local.chips}};
+  log.push(entry);if(log.length>MAX)log=log.slice(-MAX);
+  draw();
+  const a=doc.querySelectorAll('.adv-q');a[a.length-1]?.scrollIntoView({block:'start',behavior:win.matchMedia?.('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  try{
+   const res=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:t,history})});
+   const data=res.ok?await res.json():null;
+   if(data?.reply){
+    const siteLinks=local.blocks.filter(b=>b.k==='links');
+    entry.r={lang:local.lang,blocks:[...mdToBlocks(data.reply),...siteLinks],chips:local.chips};
+   }else{
+    entry.r=local;
+   }
+  }catch{
+   entry.r=local;
+  }finally{
+   entry.loading=false;busy=false;save();draw();
+  }
+ }
  function route(){if(win.location.hash!=='#advisor')return false;load();
-  app.innerHTML='<div class="adv"><div class="adv-top"><h1>💬 ELT Danışmanı</h1><button type="button" class="btn alt" id="advclear" data-adv="clear">Sohbeti sil</button></div><p class="sub">Yanıtlar sitenin kendi derslerinden ve etkinliklerinden gelir. Yazdıkların bu cihazda kalır.</p><div id="advlog" role="log" aria-live="polite"></div><div class="adv-bar"><div id="advchips" class="adv-chips"></div><form id="advform"><label class="sr" for="advin">Sorun</label><textarea id="advin" rows="1" maxlength="400" placeholder="Sorunu yaz…" autocomplete="off"></textarea><button class="btn" type="submit">Sor</button></form></div></div>';
+  app.innerHTML='<div class="adv"><div class="adv-top"><h1>💬 ELT Danışmanı</h1><button type="button" class="btn alt" id="advclear" data-adv="clear">Sohbeti sil</button></div><p class="sub">Yapay zeka destekli ELT danışmanı + Speakopat ders ve etkinlik önerileri.</p><div id="advlog" role="log" aria-live="polite"></div><div class="adv-bar"><div id="advchips" class="adv-chips"></div><form id="advform"><label class="sr" for="advin">Sorun</label><textarea id="advin" rows="1" maxlength="400" placeholder="Sorunu yaz…" autocomplete="off"></textarea><button class="btn" type="submit">Sor</button></form></div></div>';
   draw();doc.querySelectorAll('#tabs a').forEach(b=>b.classList.toggle('on',b.dataset.t==='advisor'));if(!log.length)win.scrollTo(0,0);else{const a=doc.querySelectorAll('.adv-q');a[a.length-1].scrollIntoView({block:'start'});}
   const f=doc.getElementById('advform'),i=doc.getElementById('advin');f.addEventListener('submit',e=>{e.preventDefault();const v=i.value;i.value='';send(v);});i.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();f.requestSubmit();}});
   app.querySelector('.adv').addEventListener('click',e=>{const b=e.target.closest('[data-adv]');if(!b)return;const k=b.dataset.adv;if(k==='chip')send(b.textContent);else if(k==='clear'){log=[];state={};store.set(K,[]);draw();i.focus();}else if(k==='copy'){const x=log[+b.dataset.i];(win.navigator.clipboard?.writeText(plain(x.r.blocks))||Promise.reject()).then(()=>{b.textContent=x.r.lang==='tr'?'Kopyalandı':'Copied';},()=>{b.textContent=x.r.lang==='tr'?'Kopyalanamadı':'Could not copy';});}});
