@@ -1697,7 +1697,7 @@ const LANG_META={
  it:{brand:'Italiano',title:'Speakopat Italiano',short:'IT',name:'Italiano'},
  tr:{brand:'Türkçe (EN)',title:'Speakopat Turkish (for Foreigners)',short:'TR',name:'Türkçe (EN)'}
 };
-function setLang(l){store.set('lang',l);location.hash='#home';location.reload()}
+function setLang(l){store.set('lang',l);if(l==='en'||l==='tr')try{localStorage.setItem('doga_dil',l)}catch{}location.hash='#home';location.reload()}
 {const br=document.querySelector('.brand');
  if(br){const lm=LANG_META[LANG]||LANG_META.en;if(LANG!=='en'){const sp=br.querySelector('span');if(sp)sp.textContent=lm.brand;br.setAttribute('aria-label',lm.title+' home');document.title=lm.title}
   br.insertAdjacentHTML('afterend',`<details id="langsw" class="langsw-wrap nolx"><summary class="langsw" title="Change language / Dil değiştir" aria-label="Change language">${LANG_FLAGS[LANG]||LANG_FLAGS.en}<span>${lm.short}</span><span aria-hidden="true">▾</span></summary><div class="langsw-menu" role="menu">${Object.entries(LANG_META).map(([k,v])=>`<button type="button" class="langsw-item ${k===LANG?'on':''}" data-lang="${k}" role="menuitem">${LANG_FLAGS[k]}<span>${v.name}</span></button>`).join('')}</div></details>`);
