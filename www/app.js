@@ -1975,6 +1975,6 @@ Object.assign(window.SPKAPP,{addXP,route,todo,esc,notify,celebrate,playSong,play
 window.addEventListener('hashchange',()=>{practicePromptKey=null;route()});
 loadSong();loadNotif();loadFail();loadPoints();
 route();seri.start();todo?.start();pomo?.begin();
-if('serviceWorker' in navigator&&!window.Capacitor?.isNativePlatform?.()){try{navigator.serviceWorker.register('sw.js').catch(()=>{});/* büyük dosyalar (oyunlar, sözlük) sayfa rahatlayınca, veri tasarrufu kapalıysa iner */
+if('serviceWorker' in navigator&&!window.Capacitor?.isNativePlatform?.()){try{let swReloaded=false;if(navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(swReloaded)return;swReloaded=true;location.reload();});navigator.serviceWorker.register('sw.js').catch(()=>{});/* büyük dosyalar (oyunlar, sözlük) sayfa rahatlayınca, veri tasarrufu kapalıysa iner */
  const c=navigator.connection;if(!(c&&(c.saveData||c.type==='cellular'||/2g|3g/.test(c.effectiveType||''))))setTimeout(()=>navigator.serviceWorker.ready.then(r=>r.active&&r.active.postMessage('buyuk')).catch(()=>{}),20000)}catch(e){}}
 }
