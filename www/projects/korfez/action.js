@@ -8,7 +8,7 @@ box(longGun,black,0,-.082,-.056,.06,.155,.08);cyl(longGun,black,0,.007,-.454,.02
 const flash=glow(item,0,0,-.32,0xffa03a,.65);item.visible=false;
 const cross=document.createElement('div');document.body.append(cross);
 cross.style.cssText='position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font:26px Arial;color:#fff;text-shadow:0 2px 4px black;pointer-events:none';cross.textContent='⊹';cross.hidden=true;
-const stats=document.createElement('div');$('ui').append(stats);stats.style.cssText='top:17%;right:3%;text-align:right;font-size:14px;';
+const stats=document.createElement('div');$('ui').append(stats);stats.style.cssText='top:22.5%;right:3%;text-align:right;font-size:14px;';
 let encounter=[],encounterJob=null;
 function clearEncounter(){
  for(let a of encounter){

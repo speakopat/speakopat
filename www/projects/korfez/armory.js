@@ -6,7 +6,7 @@ const gunPrices=[0,0,850,650,450,1350,950,1800];
 const gunShopPos=[42,24];
 
 // Build Silahçı (Gun Shop) storefront marker on Erdek shopping street
-const gunShopSign=sign(scene,'Silahçı',gunShopPos[0]-.64,2.3,gunShopPos[1],2.6,.59,'#ffae52',pi/2);
+const gunShopSign=sign(scene,'Silahçı',gunShopPos[0]+.64,2.55,gunShopPos[1],2.6,.59,'#ffae52',-pi/2);
 const gunShopRing=mesh(scene,new T.RingGeometry(1.22,1.38,36),new T.MeshBasicMaterial({color:0xff9c3b,side:T.DoubleSide}),gunShopPos[0],.065,gunShopPos[1]);
 gunShopRing.rotation.x=-pi/2;
 const gunShopLamp=glow(scene,gunShopPos[0]-.5,2.5,gunShopPos[1],0xffaa44,2.2,.75);
