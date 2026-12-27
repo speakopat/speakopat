@@ -11,6 +11,7 @@ async function atlas(src){
  return [0,1,2,3].map(i=>{let c=document.createElement('canvas');c.width=c.height=512;let w=im.width/2,h=im.height/2;c.getContext('2d').drawImage(im,i%2*w+3,(i>>1)*h+3,w-6,h-6,0,0,512,512);let m=new T.CanvasTexture(c);m.colorSpace=T.SRGBColorSpace;m.wrapS=m.wrapT=T.RepeatWrapping;m.anisotropy=8;return m})
 }
 if(typeof KADRO!=='undefined'&&KADRO.ready)await KADRO.ready;
+if(typeof KadroYuz!=='undefined'&&KadroYuz.ready)await KadroYuz.ready();
 const [[stone,grass,tile,plaster],leaves]=await Promise.all([atlas(B105_ATLAS),atlas(KORU)]);
 const [timber,silk,mail,water]=await atlas(IPEK);const wellWater=water.clone();wellWater.repeat.set(1.2,1.2);wellWater.needsUpdate=true;water.repeat.set(28,18);
 const geo={},mats={};
@@ -685,8 +686,10 @@ function avatar(c,plus=0,npc=false,look={}){
  const root=group(scene),body=group(root),pelvis=group(body,0,1.02),torso=group(pelvis,0,.095),head=group(torso,0,.596,.039);
  const heroIdx=!look.t&&!npc&&Number.isInteger(look.hero)&&look.hero>=0?look.hero:-1;
  const heroData=heroIdx>=0&&typeof KADRO!=='undefined'?KADRO.get(heroIdx):null;
- const heroGeom=heroData?KADRO.geometry(heroIdx,T):null;
- const skin=mat(heroData?.neck||[0xb97754,0xeab595,0xb57456,0xe2ad88][c]),hair=mat([0x563930,0x45323a,0xd1d4de,0xa37154][c],locks);
+ const useRpgFace=heroIdx>=0&&typeof KadroYuz!=='undefined'&&heroIdx<KadroYuz.count;
+ const heroGeom=!useRpgFace&&heroData?KADRO.geometry(heroIdx,T):null;
+ const neckCol=useRpgFace?KadroYuz.neck(heroIdx,heroData?.neck):heroData?.neck;
+ const skin=mat(neckCol||[0xb97754,0xeab595,0xb57456,0xe2ad88][c]),hair=mat([0x563930,0x45323a,0xd1d4de,0xa37154][c],locks);
  const cloth=mat(look.t?0x59232a:heroData?.col||[0xa73822,0x4967ac,0x9039a9,0x15a8a3][c],silk),dark=mat(0x29252b,hide),leather=mat(0xc69570,hide);
  const trim=mat(look.t?0x988473:at?shades[at]:0xd3a15d,null,.55,.065+ap*.022),plate=mat(0xd6e4fc,scales,.36,.009),
  chest=mat(look.t?0x867c8c:at?shades[at]:[0xf0efee,0xadcaff,0xd6bbf7,0x8deee7][c],breast,.26,.004),gem=mat(roles[c][2],null,.2,.55);
@@ -775,7 +778,8 @@ function avatar(c,plus=0,npc=false,look={}){
    lock(head,trim,[[sign*.09,.184,0],[sign*.168,.228,-.034],[sign*.182,.316,-.103],[sign*.145,.391,-.174]],.047)
   }
   bar(head,trim,[0,.212,.132],[0,.015,.114],.022,.24)
- }else if(!heroGeom)sculpt(head,c,skin,hair,female);
+ }else if(useRpgFace)KadroYuz.build(head,heroIdx,T,{grid,mesh,mat,shell,oval,box,bar,lock,tor,reflections,locks,brass,fallbackFace:faces[c]});
+ else if(!heroGeom)sculpt(head,c,skin,hair,female);
  if(armed&&look.charms?.[0]){
   const helm=heroGeom&&heroData?.c&&heroData.c[0]>.13?group(head):head;
   if(helm!==head){const hs=Math.min(1.22,heroData.c[0]/.125);helm.scale.set(hs,1,hs)}
