@@ -197,27 +197,30 @@ function buildBody(type,police){
 
 function boarding(dt){
  let b=board,c=b.c,p=actor.position;
- let duration=b.out?1:b.driver?2.45:1.48;
+ let duration=b.out?.72:b.driver?1.65:.95;
  b.time=(b.time||0)+dt;let t=clamp01(b.time/duration);
  const ease=x=>{x=clamp01(x);return x*x*(3-2*x)};
  const stage=(a,d)=>ease((t-a)/(d-a));
  let edge=b.edge,seat=c.root.position.clone().addScaledVector(pos(cos(c.a),-sin(c.a)),.41*b.side);
- let g=b.driver?.56:.33,opening=stage(b.out?0:.12,b.out?.25:g*.92)*(1-stage(.78,1));
+ let g=b.driver?.52:.28,opening=stage(b.out?0:.08,b.out?.26:g*.9)*(1-stage(.76,1));
  b.t=t;b.handle=opening;
  c.doors[b.side<0?0:1].rotation.y=b.side*opening*1.09;
  if(b.driver){
-  let q=b.driver.model,k=stage(.246,.54),run=stage(.44,1);
-  let dst=edge.clone().addScaledVector(pos(sin(c.a),cos(c.a)),run*2.42);
-  q.root.visible=true;q.root.position.copy(seat).lerp(dst,k);q.root.rotation.y=c.a+pi;
-  q.pose(dt,run>.01?2.44:0,(1-k)*.91,(1-k)*.73);
+  let q=b.driver.model,outStep=stage(.18,.48),run=stage(.45,1);
+  let away=edge.clone().addScaledVector(pos(sin(c.a),cos(c.a)),run*2.8);
+  q.root.visible=true;
+  q.root.position.copy(seat).lerp(edge,outStep).lerp(away,run);
+  q.root.rotation.y=c.a+b.side*pi*.5*(1-run)+pi*run;
+  q.pose(dt,run>.02?3.1:outStep>.02?1.2:0,(1-outStep)*.85,0);
  }
- let sit=b.sit=b.out?1-stage(.22,.77):stage(g,.84);
- p.copy(b.out?edge:b.from).lerp(edge,b.out?1:stage(0,.2)).lerp(seat,sit);
- if(b.driver)p.addScaledVector(pos(sin(c.a),cos(c.a)),.79*sin(pi*stage(.14,.67)));
- actor.rotation.y=c.a+b.side*pi*.5*(1-ease(sit*1.48));
+ let sit=b.sit=b.out?1-stage(.18,.78):stage(g,.86);
+ let walkMix=b.out?(1-sit)*1.3:(t<g?.95:0);
+ p.copy(b.out?edge:b.from).lerp(edge,b.out?1:stage(0,.22)).lerp(seat,sit);
+ if(b.driver)p.addScaledVector(pos(sin(c.a),cos(c.a)),.55*sin(pi*stage(.15,.55)));
+ actor.rotation.y=c.a+b.side*pi*.5*(1-ease(sit*1.35));
  p.y=0;
  actor.visible=true;
- player.pose(dt,t<.17&&!b.out?1.2:0,0,0);
+ player.pose(dt,walkMix,sit*.82,sit*.32);
  if(t>=1){
   if(b.driver){b.driver.v=2.9;people.push(b.driver)}
   board=null;actor.visible=b.out;actor.position.y=0;

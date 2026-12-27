@@ -15,7 +15,13 @@ box(scatter,0x7c5033,0,-.057,-.381,.071,.061,.211);
 for(let j=0;j<6;j++)box(gun,0x555465,0,.021,.01+j*.007,.056,.028,.003);
 for(let j=0;j<12;j++)box(longGun,0x444954,0,.045,-.047-j*.026,.071,.027,.015);
 box(longGun,0x303035,0,.091,-.097,.043,.081,.093);box(gun,0xffd283,0,.045,-.18,.011,.019,.014);
+const weaponUnlocks=[0,0,10,6,3,24,16,35];
+function weaponUnlocked(id){return id<=1||unlimited||(typeof ownedWeapons!=='undefined'&&ownedWeapons.has(id))||progress()>=(weaponUnlocks[id]??0)}
 function changeGun(id){
+ if(!weaponUnlocked(id)){
+  sfx('click');
+  return notify(arsenal[id][+en]+'  •  '+say(weaponUnlocks[id]+'. ana görevde açılır','Unlocks at story mission '+weaponUnlocks[id]),2)
+ }
  if(weapon)inventory[weapon].clip=clip;
  weapon=id;clip=inventory[id]?.clip||0;reload=0;cool=.13;player.fight=null;punchBuffer=false;
  notify(arsenal[id][+en],1)

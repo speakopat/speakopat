@@ -42,10 +42,10 @@ function melee(m,yaw,which=0){
  }
  if(who)strikeHit(who,yaw,which===2?2:1,which===2?5:3.2)
 }
-function strikeHit(a,yaw,damage,force){
+function strikeHit(a,yaw,damage,force,byPlayer=true){
  if(a.down)return;
  impact(.78);let enemy=encounter.includes(a);
- if(!enemy&&!heat)alertPolice();
+ if(byPlayer&&!enemy&&!heat)alertPolice();
  a.hp=(a.hp??2)-damage;
  if(a.hp>0){recoil(a,yaw,force*.65);return}
  fall(a,yaw,force)

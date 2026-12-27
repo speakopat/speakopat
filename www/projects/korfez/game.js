@@ -24,7 +24,7 @@ function save(){
   const cur=here();
   heroState[hero]={x:cur.x,z:cur.z,yaw:ride?ride.a:actor.rotation.y,room}
  }
- try{localStorage.setItem(storageKey,JSON.stringify({career,mouseGain,touch:window.touchSetting?.(),properties:[...titleDeeds],voice:narration,alerts:soundAlerts,done:[...done],taken:[...taken],hero,heroState,look,en,funds,stash,home:room===0||saveData.home}));return true}
+ try{localStorage.setItem(storageKey,JSON.stringify({career,mouseGain,touch:window.touchSetting?.(),properties:[...titleDeeds],ownedWeapons:typeof ownedWeapons!=='undefined'?[...ownedWeapons]:[0,1],voice:narration,alerts:soundAlerts,done:[...done],taken:[...taken],hero,heroState,look,en,funds,stash,home:room===0||saveData.home}));return true}
  catch{notify(say('Kayıt yazılamadı','Save failed'));return false}
 }
 function swap(id,keepSpot=false){
@@ -168,15 +168,25 @@ function traffic(dt){
    c.routeDistance-=dt*c.v;
    if(c.routeDistance<0){c.a=c.root.rotation.y=c.a+pi;c.routeDistance=c.segmentLength;if(dist(p,q)>80)q.set(-6000,0,0)}
   }else{
-   if(q.x>149)q.x=-4;if(q.x< -4.5)q.x=148;if(q.z>77)q.z=-148;if(q.z< -149)q.z=76
+   let wx=q.x>149?-4:q.x< -4.5?148:q.x,wz=q.z>77?-148:q.z< -149?76:q.z;
+   if(wx!==q.x||wz!==q.z){
+    if(!block(wx,wz,1.1,true)&&!carHit(wx,wz,2.4,c)&&hypot(wx-p.x,wz-p.z)>18)q.set(wx,0,wz);
+    else c.v=0;
+   }
   }
   if(c.root.visible)for(let w of c.tires)w.rotation.x-=dt*c.v*2.9
  }
  for(let a of people){
   if(a.down)continue;
   if(a.model.stagger){a.model.stagger-=dt;pushBack(a,dt);a.model.pose(dt,0);continue}
-  if(ride&&abs(ride.v)>5&&dist(ride.root.position,a.model.root.position)<1.94&&here().y<.5){strikeHit(a,ride.a+(ride.v<0?pi:0),2,min(9,abs(ride.v)*.64));continue}
-  let q=a.model.root.position,d=dist(p,q);a.model.root.visible=room===-1&&d<57;if(!a.model.root.visible)continue;
+  let q=a.model.root.position;
+  let hitBy=null;
+  for(let c of cars){
+   if(!c.root.visible||c.kind||c.root.position.y>.5||abs(c.v)<4.2)continue;
+   if(dist(c.root.position,q)<1.9){hitBy=c;break}
+  }
+  if(hitBy){strikeHit(a,hitBy.a+(hitBy.v<0?pi:0),2,min(9,abs(hitBy.v)*.64),hitBy===ride);continue}
+  let d=dist(p,q);a.model.root.visible=room===-1&&d<57;if(!a.model.root.visible)continue;
   let beforeX=q.x,beforeZ=q.z,z=q.z+dt*a.v;if(z<a.lo||z>a.hi||block(q.x,z,.18)||carHit(q.x,z,.2)||d<.78)a.v*=-1;
   else q.z=z;
   if(!ride&&d<2.8){let step=q.x+(q.x<p.x?-1:1)*dt*1.54;if(canStand(step,q.z))q.x=step}
@@ -215,7 +225,13 @@ function finish(){
  }
  let bonus=payBonus;if(!job.story&&job.type===3)career.medals++;funds+=bonus+reward(job)+[...titleDeeds].reduce((a,i)=>a+rent[i],0);dropOperation();resetTask();done.add(job.id);let title=job[en?'en':'tr'],end=job===mainJobs.at(-1);job=null;step=0;seconds=0;mentor.root.visible=false;
  if(unavailable(hero))swap(0);
- save();sfx("cash");notify(end?say('Defter savcıda. Beşir kaçtı. Ozan’la eve döndün.','The ledger is with the prosecutor. Beşir fled. You and Ozan walked home.'):say('Görev tamamlandı  •  ','Mission complete  •  ')+title+(bonus?"   +₺"+bonus:""),5)
+ save();sfx("cash");
+ const newlyUnlocked=typeof weaponUnlocks!=='undefined'?weaponUnlocks.findIndex((req,id)=>id>1&&req===progress()):-1;
+ if(newlyUnlocked>1){
+  if(typeof ownedWeapons!=='undefined')ownedWeapons.add(newlyUnlocked);
+  inventory[newlyUnlocked]={clip:guns[newlyUnlocked].size,reserve:guns[newlyUnlocked].reserve};
+  notify(say('Yeni silah açıldı: ','New weapon unlocked: ')+arsenal[newlyUnlocked][+en]+' ('+(newlyUnlocked+1)+')',5)
+ }else notify(end?say('Defter savcıda. Beşir kaçtı. Ozan’la eve döndün.','The ledger is with the prosecutor. Beşir fled. You and Ozan walked home.'):say('Görev tamamlandı  •  ','Mission complete  •  ')+title+(bonus?"   +₺"+bonus:""),5)
 }
 function target(){return interactiveTarget(operationTarget(destination()))}
 function destination(){
@@ -321,7 +337,7 @@ function radar(t){
   if(s>.25)c.fillText('Zeytinli Ada',-96*s-83,-51*s+4);
   c.restore()
  }collectionDots(dot,p,s);
- dutyDots(dot,s);searchZone(c,s);if(heat)dot(patrol.root.position.x,patrol.root.position.z,'#ff4252',10);
+ dutyDots(dot,s);if(typeof armoryRadar==='function')armoryRadar(dot);searchZone(c,s);if(heat)dot(patrol.root.position.x,patrol.root.position.z,'#ff4252',10);
  if(!freeMap)for(let v of specials)dot(v.root.position.x,v.root.position.z,'#94d6fe',10,{boat:'T',heli:'H',bike:'B',moto:'M'}[v.kind]);
  if(!ride)dot(coupe.root.position.x,coupe.root.position.z,'#43ded4',7);
  if(t&&isFinite(t[0])){
@@ -344,7 +360,7 @@ function hud(){
  write('time',(room>=0||p.z<78&&p.z> -150&&p.x<150?'ERDEK':district(p.x,p.z).toUpperCase())+'   •   '+timeDisplay());write('stars',heat?'★'.repeat(heat)+' '+searchText():'');
  write('place',room>=0?rooms[room][en?3:2]:p.z>78||p.z< -150||p.x>150?district(p.x,p.z):islandLand(p.x,p.z)?'Zeytinli Ada':p.x< -14?say('İskele','Pier'):p.z< -42&&p.z> -86&&p.x<44?say('Cumhuriyet Meydanı','Republic Square'):p.x<6?say('Ali Haydar Sahili','Ali Haydar Beach'):say('Erdek Merkez','Central Erdek'));
  let text=board?'':ride&&abs(ride.v)<2?'F  ·  '+say('Araçtan in','Exit car'):near>=0?'E  ·  '+(room>=0?say('Dışarı çık','Exit'):rooms[near][en?3:2]):!ride&&other?'F  ·  '+(other.auto?say('Aracı çal','Steal car'):say('Araca bin','Enter car')):room===0?(hero===0?say('K  Kaydet    V  Kıyafet','K  Save    V  Outfit'):say('K  Kaydet','K  Save')):'';
- write('action',near>=0&&!ride&&room>=0?text:propertyTip()||taskView(t)||text);
+ write('action',near>=0&&!ride&&room>=0?text:(typeof gunShopTip==='function'&&gunShopTip())||propertyTip()||taskView(t)||text);
  let speed=ride?Math.round(abs(ride.v)*3.6)+'<small>KM/H</small>':'';
  if($('speed').innerHTML!==speed)$('speed').innerHTML=speed;
  let hint='<kbd>WASD</kbd> '+(ride?say('Sür','Drive'):say('Yürü','Walk'))+'　'+(ride?'<kbd>SPACE</kbd> '+say('Fren','Brake')+'　<kbd>T</kbd> '+say('Radyo','Radio'):'<kbd>SHIFT</kbd> '+say('Koş','Run'))+'　<kbd>M</kbd> '+say('Harita','Map')+'　<kbd>ESC</kbd> '+say('Menü','Menu');
@@ -404,10 +420,10 @@ onkeydown=e=>{
  if(k==='Tab')switchHero();
  if(k==='KeyF')toggleCar();
  if(k==='KeyU')recallBoat();
- if(k==='KeyE'&&!promptForTask())enter();
+ if(k==='KeyE'&&!(typeof openGunShop==='function'&&openGunShop())&&!promptForTask())enter();
  if(k==='KeyB')openJobs();
  if(['KeyV','KeyK','KeyL'].includes(k))service(k);
- if(k==='KeyP')placePurchase();
+ if(k==='KeyP'&&!(typeof openGunShop==='function'&&openGunShop()))placePurchase();
  if(k==='KeyV'&&room===3&&hero===0){look=(look+1)%3;swap(0);save();notify(say('Kıyafet değişti','Changed outfit'))}
  if(k==='KeyK'&&room===0&&save())notify(say('İlerleme kaydedildi','Progress saved'));
  if(k==='KeyV'&&room===0&&hero===0){look=(look+1)%3;swap(0);save()}
@@ -432,7 +448,7 @@ function simulate(dt){
   if(board)animateDoor(dt);else if(ride)drive(dt);else walk(dt);
   traffic(dt);partnerStep(dt);actionStep(dt);fallStep(dt);checkJob(dt);
  }
- mentor.pose(dt);for(let l of loot)l.rotation.y=clock*1.5
+ mentor.pose(dt);for(let l of loot)l.rotation.y=clock*1.5;if(typeof updatePickups==='function')updatePickups(dt)
 }
 let last=performance.now();
 function frame(now){

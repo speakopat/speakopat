@@ -16,7 +16,12 @@ for(let i=4;i<8;i++){
 }
 addEventListener('wheel',e=>{
  if(!canLook()||board||swim||!e.deltaY||ride?.kind)return;
- changeGun((weapon+(e.deltaY>0?1:7))%8);e.preventDefault()
+ const step=e.deltaY>0?1:7;
+ for(let k=1;k<=8;k++){
+  let next=(weapon+step*k)%8;
+  if(weaponUnlocked(next)){changeGun(next);break}
+ }
+ e.preventDefault()
 },{passive:false});
 const enemyTrace=new T.Line(new T.BufferGeometry().setFromPoints([new V(),new V()]),new T.LineBasicMaterial({color:0xff6649,transparent:true,opacity:.95}));
 enemyTrace.visible=false;enemyTrace.frustumCulled=false;scene.add(enemyTrace);
