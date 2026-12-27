@@ -11,6 +11,7 @@ const audioFX={
  engOsc1:null,engOsc2:null,engSub:null,engFilt:null,engGain:null,
  tireGain:null,tireFilt:null,skidGain:null,skidFilt:null,
  wakeGain:null,wakeFilt:null,rotorGain:null,rotorFilt:null,rotorLfo:null,rotorLfoGain:null,
+ sirenOsc:null,sirenGain:null,sirenPhase:0,
  bikeTickDist:0,
  // Footstep / motion state
  stepDist:0,stepFoot:0,wasAir:false,wasSwim:false,swimTick:0,prevSpeed:0,
@@ -133,6 +134,14 @@ function initSoundscape(ctx){
  rLfo.type='sine';rLfo.frequency.value=11.5;rLfoG.gain.value=.45;
  rLfo.connect(rLfoG);rLfoG.connect(rotMod.gain);rLfo.start();
  audioFX.rotorGain=rot.gain;audioFX.rotorFilt=rot.filt;audioFX.rotorLfo=rLfo;audioFX.rotorLfoGain=rLfoG;
+
+ // 10. Distance-attenuated police patrol siren
+ const sOsc=ctx.createOscillator(),sFilt=ctx.createBiquadFilter(),sGain=ctx.createGain();
+ sOsc.type='triangle';sOsc.frequency.value=680;
+ sFilt.type='bandpass';sFilt.frequency.value=920;sFilt.Q.value=1.8;
+ sGain.gain.value=0;
+ sOsc.connect(sFilt);sFilt.connect(sGain);sGain.connect(veh);sOsc.start();
+ audioFX.sirenOsc=sOsc;audioFX.sirenGain=sGain;
 
  audioFX.ready=true;
 }
@@ -529,7 +538,19 @@ function soundUpdate(dt){
   audioFX.wasAir=false;audioFX.wasSwim=false;audioFX.stepDist=0;
  }
 
- // 9. Built-in FM Radio music sequencer
+ // 9. Distance-attenuated police patrol siren
+ if(typeof heat!=='undefined'&&heat>0&&room<0&&typeof patrol!=='undefined'&&patrol.root.visible){
+  const pd=dist(p,patrol.root.position);
+  const prox=clamp(1-pd/72,0,1);
+  audioFX.sirenPhase=(audioFX.sirenPhase+dt*2.4)%TAU;
+  const wail=640+280*(.5+.5*sin(audioFX.sirenPhase));
+  audioFX.sirenOsc.frequency.setTargetAtTime(wail,t,.04);
+  audioFX.sirenGain.gain.setTargetAtTime(prox*prox*.075,t,.08);
+ }else if(audioFX.sirenGain){
+  audioFX.sirenGain.gain.setTargetAtTime(0,t,.1);
+ }
+
+ // 10. Built-in FM Radio music sequencer
  stepRadioMusic(dt);
 }
 addEventListener('pointerdown',()=>{if(typeof audioOn==='function')audioOn()},{passive:true});

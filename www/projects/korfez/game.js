@@ -189,7 +189,7 @@ function checkJob(dt){
  if(!job||board||cinema>=0)return;
  if(job.limit&&(seconds-=dt)<=0){cancelJob();notify(say('Süre doldu. J ile yeniden dene.','Time is up. Press J to retry.'));return}
  let code=job.route[step],r='HWB'.indexOf(code),[x,z]=target(),d=dist(here(),{x,z});
- if(code==='R'){pendingPursuit=false;advance();return}
+ if(code==='R'){checkPursuit();if(!pendingPursuit&&heat<=0)advance();return}
  if(room!==r||swim)return;
  if(waterTransfer())return;
  if(encounterAtGoal()&&encounter.some(a=>!a.down)&&d<6){if(toastTime<=0)notify(say('Rakipleri etkisiz hâle getir. 1 / 2 / 3 • Sol tık','Defeat the rivals. 1 / 2 / 3 • Click'),2);return}
