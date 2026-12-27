@@ -63,31 +63,156 @@ function steer(a,x,z,list){
  }
  return pt
 }
+function questState(p){
+ const i=p.zone,q=p.quests[i],route=p.routes[i];
+ const complete=q[0]>=5&&q[1]>=1&&q[2]>=1;
+ const locked=i===9&&(p.lv<99||p.quests.slice(0,9).some(a=>!a[3]));
+ return {complete,locked,main:!!(p.taken[i]&&!q[3]&&complete&&!locked),map:route.stage===1&&route.visited.length===3,hunt:route.hunt>=10}
+}
+const limits={x:1056,north:-2102,south:10};
+function waypoints(i){
+ const l=[['Zeytin','Kiraz','Tütün'],['Rıhtım','Fener','Kervan'],['Turna','Sazlık','Göl'],['Termal','Çınar','Dere'],['Zeytinli','Ocaklar','Narlı'],['Tuz','Kum','Serap'],['Mermer','Sarnıç','Hadrian'],['Kestane','Kurt','Çam'],['Manastır','Çan','Sis'],['Kar','Buz','Yankı']][i];
+ return [[0,3,'Köy'],[-420,-420,l[0]+' Geçidi'],[420,-700,l[1]+' Yolu'],[0,-1120,l[2]+' Hanı'],[-840,-1680,'Batı Nöbeti'],[840,-1820,'Doğu Kulesi'],[0,-2080,'Kuzey Sınırı']]
+}
 function world(){
  const P={},active=new Set(),zones=lands.map((l,i)=>({m:[],drops:[]})),market=[],chat=[],effects=[];
  let seq=Date.now(),time=0;
  function spawn(i,t,x,z,lv,guardian=''){
  if(t==='mob'){z=Math.min(z,-10.8);({x,z}=outside(x,z,obstacles(i)))}
- const size=t==='boss'?13:t==='stone'?10:t==='guard'?1.3:2.1, hp=Math.round((30+lv*5.2)*size);
+ const size=t==='boss'?(i===0?8:13):t==='stone'?(i===0&&lv===2?8:10):t==='guard'?1.3:2.1, hp=Math.round((30+lv*5.2)*size);
  const m={id:'m'+seq++,t,zone:i,x,z,ox:x,oz:z,lv,hp,max:hp,guardian,wave:0,yaw:0,hit:0,act:0,cd:0,dead:0,run:false,aggro:'',slow:0,poison:0};
  zones[i].m.push(m);return m}
  zones.forEach((_,i)=>{
  for(let k=0;k<15;k++){let a=k*2.4,r=3+(k%4)*1.2;spawn(i,'mob',[-11,11,0][k%3]+Math.cos(a)*r,[-13,-15,-24][k%3]+Math.sin(a)*r,min(i)+k%5)}
- spawn(i,'stone',-16,-23,min(i)+3);spawn(i,'stone',17,-24,min(i)+6);spawn(i,'boss',1,-55,9+10*i);
+ spawn(i,'stone',-16,-23,i===0?2:min(i)+3);spawn(i,'stone',17,-24,min(i)+6);spawn(i,'boss',1,-55,i===0?3:9+10*i);
  for(const sign of [-1,1]){
   for(let k=0;k<16;k++)spawn(i,'mob',sign*(25+(k%5)*5+Math.sin(k*3)*2),-9-Math.floor(k/5)*15+Math.cos(k*2)*4,Math.min(99,min(i)+4+k%6));
   spawn(i,'stone',sign*36,-57,Math.min(99,min(i)+8))
  }
  });
+ // Stream hunting grounds around players. Recently killed enemies stay on cooldown across sector changes.
+ const hunting=zones.map(()=>new Map());
+ function frontier(z,i,here){
+  const cells=hunting[i],visible=new Set();
+  for(const p of here){
+   const cx=Math.round(p.x/70),cz=Math.round(p.z/70);
+   for(let u=cx-1;u<=cx+1;u++)for(let v=cz-1;v<=Math.min(0,cz+1);v++){
+    if(Math.abs(u)>15||v< -30||Math.abs(u)<2&&v>=-1)continue;
+    const id=u+'/'+v;visible.add(id);
+    if(cells.has(id))continue;
+    const cell={at:time};cells.set(id,cell);
+    const k=Math.abs((u*7717+v*307+i*97)%1009);
+    for(let j=0;j<7;j++){
+     const a=k+j*2.4,r=j<3?11:21+k%7;
+     const x=70*u+r*Math.cos(a),w=70*v+r*Math.sin(a);
+     if(Math.abs(x)>1052||w< -2098||w>6||Math.abs(x)<5||Math.abs(x%140)<4)continue;
+     const m=spawn(i,j===6?'stone':'mob',x,w,Math.min(99,min(i)+Math.min(9,Math.floor(-v/5)+j%4+1)));m.sector=id
+    }
+   }
+  }
+  for(const [key,cell] of cells){
+   if(visible.has(key)){cell.at=time;continue}
+   if(time-cell.at<40)continue;
+   const gone=new Set(z.m.filter(m=>m.sector===key).map(m=>m.id));
+   z.m=z.m.filter(m=>m.sector!==key&&!gone.has(m.guardian));cells.delete(key)
+  }
+ }
  const live=()=>Array.from(active,id=>P[id]).filter(Boolean);
  const arena=A.create({P,stop,news,roles,fx,stats});
- function connect(p){A.init(p);arena.cancel(p);P[p.id]=p;active.add(p.id);return p}
+// Only populated regions simulate travelers. Their IDs are stable across saves.
+const crowds=new Map(), replies=[];
+let talkAt=12,chatter=0;
+const aliases=['Lodos','Gölge','Duru','Alaz','Ekin','Pars','Kuzey','Sedef','Tuna','Mercan','Çınar','Kumru'];
+const suffix=['','Reis','Sis','Dere','Ada','Tuz','Sütun','Dağ','Gece','Zirve'];
+const stops=[[-2.8,.6],[3.4,-1.2],[-4.8,-4],[4.8,3.6],[-3.5,4.4],[2.5,-5.2],[-8,7],[7,7],[-9,-14],[11,-18],[-17,-27],[9,-36],[1,-48],[23,-15]];
+function visitors(i){
+ if(!crowds.has(i)){
+ const town=stops.map(([x,z],j)=>{
+ const id='bot'+i+'_'+j,b=character(id,(aliases[j]||['Aras','Poyraz'][j-12])+suffix[i],(j+i)%4);
+ b.bot=true;b.slot=j;b.zone=i;b.lv=Math.min(99,Math.max(min(i),[18,34,31,7,25,15,9,22,24,12,16,28,38,48][j])+i);
+ b.gold=800;b.gear=[0,1].map(k=>gear(k,Math.min(i+1,Math.floor(b.lv/10)),(j*3+k*2)%8));b.hp=stats(b).hp;
+ b.horse=j===11;b.yaw=j%2?-1.1:1.3;b.next=time+1+j*.64;
+ Object.assign(b,outside(x,z,obstacles(i)));
+ P[id]=b;return b
+ });crowds.set(i,town)
+ }
+ return crowds.get(i)
+}
+function sayLine(m){chat.push(m);if(chat.length>32)chat.shift()}
+function botReply(b,p,text){
+ const t=text.toLocaleLowerCase('tr-TR');
+ if(/selam|^sa\b|merhaba|slm/.test(t))return 'Selam '+p.name+'! İyi avlar.';
+ if(/görev|nasıl|teslim/.test(t))return 'Görevleri aç. Eksik hedefe Bul ile git, bitince en üstten teslim et.';
+ if(/düello|pvp|arena/.test(t))return p.lv<15?'15 olunca düello atalım. Şimdilik gramer maçına varım.':'Düello daveti gönder, hazırım.';
+ if(/ticaret|sat|alır/.test(t))return 'Ticaret menüsünden teklifini gönder.';
+ if(/grup|parti/.test(t))return 'Grup daveti gönder. Avda peşinden gelirim.';
+ return ['Kıyıda biraz mola vereceğim.','Ben de taş arıyorum.','Haritacı üç işaret istedi. Sen buldun mu?','Bugün demircide şansımı deneyeceğim.'][b.slot%4]
+}
+function botTick(players,dt){
+ const regions=[...new Set(players.map(a=>a.zone))];
+ for(const i of regions)for(const b of visitors(i)){
+ b.run=false;b.act=Math.max(0,b.act-dt);b.cool=Math.max(0,b.cool-dt);
+ const opponent=players.find(a=>a.id===b.duel&&a.duel===b.id&&a.zone===i&&!a.respawn);
+ const leader=players.find(a=>a.zone===i&&b.party&&a.party===b.party&&!a.visit&&!a.respawn);
+ if(b.duel&&!opponent){if(P[b.duel]?.duel===b.id)P[b.duel].duel='';b.duel=''}
+ const foe=opponent||(leader&&zones[i].m.find(e=>e.id===leader.target&&e.hp>0));
+ if(foe){
+  if(dist(b,foe)>2.1)move(b,foe.x,foe.z,5.1,dt);
+  else if(!b.cool){b.yaw=Math.atan2(foe.x-b.x,foe.z-b.z);b.cool=1.12;b.act=.36;
+   fx(b,'slash',b.c,roles[b.c][2],foe);
+   if(opponent)damage(b,foe,stats(foe).atk*.6);
+   else if(foe.hp>1){foe.hp=Math.max(1,foe.hp-Math.round(stats(leader).atk*.37));foe.hit=.1}
+  }
+ }else if(leader){
+  if(dist(leader,b)>3)move(b,leader.x+Math.sin(b.slot)*1.45,leader.z+Math.cos(b.slot)*1.45,6.8,dt)
+ }else if(b.slot>=8&&players.some(a=>a.zone===i&&Math.hypot(a.x,a.z)>100)){
+  const a=players.filter(a=>a.zone===i&&Math.hypot(a.x,a.z)>100)[0],t=b.slot*2.42+time*.059;
+  const x=clamp(a.x+Math.cos(t)*17,-1054,1054),z=clamp(a.z+Math.sin(t)*19,-2100,8);
+  if(dist(b,a)>62){b.x=x;b.z=z}
+  else if(Math.hypot(b.x-x,b.z-z)>2.5)move(b,x,z,3.8,dt)
+ }else if(time>b.next){
+  if(!b.to){const n=b.slot<8?8:6;const [x,z]=stops[(b.slot+1+Math.floor(Math.random()*(n-1)))%n+(b.slot<8?0:8)];b.to=outside(x,z,obstacles(i));b.until=time+18}
+  if(dist(b,b.to)<.26||time>b.until||!move(b,b.to.x,b.to.z,b.horse?4.6:1.75,dt)){b.to=null;b.next=time+3+Math.random()*9}
+ }
+ }
+ if(regions.length&&time>=talkAt){
+ const i=regions[chatter%regions.length],b=visitors(i)[(chatter*5+1)%12];
+ sayLine(b.name+' [Bot] › '+['Meydanda grup kuran var mı?',lands[i][3]+' için iksir alın.','Gramer maçına kim gelir?','Demircide +5 oldu!','Taşın etrafında muhafızlar var.','Haritacının son işaretini buldum.'][chatter++%6]);talkAt=time+28+Math.random()*23
+ }
+ while(replies.length&&replies[0].at<=time){
+ const {p,b,text,pm}=replies.shift();if(!active.has(p.id))continue;
+ const msg=botReply(b,p,text);
+ if(pm){p.mail.push(b.name+' → '+p.name+' · '+msg);p.mail=p.mail.slice(-10);news(p,'[Özel] '+b.name+' › '+msg)}
+ else sayLine(b.name+' [Bot] › '+msg)
+ }
+}
+function botOffer(p,b,kind,a){
+ if(p.zone!==b.zone)return;
+ if(kind==='trade'){
+  const it=p.bag[a[3]],max=(it.tier+1)*(it.plus+1)*75;
+  if(a[4]>max||a[4]>b.gold)return news(p,b.name+' en fazla '+Math.min(b.gold,max)+' altın öneriyor.');
+  b.gold-=a[4];p.gold+=a[4];p.bag.splice(a[3],1);return news(p,b.name+' eşyayı aldı. +'+a[4]+' altın.')
+ }
+ if(kind==='friend'){if(!p.friends.includes(b.id))p.friends.push(b.id);return news(p,b.name+' arkadaşlarına eklendi.')}
+ if(kind==='duel'){if(dist(p,b)>35)return news(p,'Düello için rakibine yaklaş.');p.duel=b.id;b.duel=p.id;b.hp=stats(b).hp;stop(p);stop(b);p.target=b.id;return news(p,b.name+' düelloyu kabul etti.')}
+ if(kind==='party'){if(b.party&&live().some(a=>a.party===b.party&&a.party!==p.party))return news(p,'Başka bir grupla avlanıyor.');b.party=p.party||(p.party='g'+seq++);return news(p,b.name+' grubuna katıldı.')}
+ if(kind==='guild'){b.guild=p.guild;return news(p,b.name+' loncaya katıldı.')}
+ if(kind==='marry'&&wedding(p,b)){p.ring=false;p.spouse=b.id;b.spouse=p.id;fx(p,'ring',3,'#ffdf7d');return news(p,b.name+' ile evlendin!')}
+ if(['quiz','fight','quiz3','fight3'].includes(kind))return arena.start(p,b,kind.replace('3',''),kind.endsWith('3')?3:1)
+}
+
+
+ function connect(p){p.chatAt=0;p.x=clamp(p.x,-limits.x,limits.x);p.z=clamp(p.z,limits.north,limits.south);A.init(p);arena.cancel(p);
+ if(/^bot[0-9]_/.test(p.spouse)){visitors(+p.spouse[3]);const b=P[p.spouse];if(b?.bot){b.spouse=p.id;b.dress=p.dress==='gelinlik'?'smokin':'gelinlik'}}
+ if(p.duel?.startsWith('bot'))p.duel='';
+ P[p.id]=p;active.add(p.id);return p}
  function stop(p){p.target='';p.to=null;p.walk=[0,0];p.run=false}
  function leave(p){arena.leave(p);if(P[p.duel])P[p.duel].duel='';p.duel='';p.invite=null;stop(p);active.delete(p.id)}
  function fx(p,type,val,color,e=null){effects.push({foe:e?{x:e.x,z:e.z}:null,travel:e?(p.c>=2?.21+dist(p,e)*.026:p.c===1?.174:.245):0,owner:p.id,id:seq++,x:p.x,z:p.z,zone:p.zone,type,val,color});if(effects.length>80)effects.shift()}
  const allies=p=>live().filter(a=>a.zone===p.zone&&!a.respawn&&!a.visit&&!arena.inside(a)&&(p===a||p.party&&a.party===p.party&&dist(a,p)<25));
  function reward(p,e){
  const z=zones[p.zone],i=p.zone,stone=e.t==='stone',boss=e.t==='boss';e.dead=boss?35:stone?25:9;e.aggro='';
+ if(stone&&i===0)for(const m of z.m)if(m.guardian===e.id)m.hp=0;
  allies(p).forEach(o=>{
  let q=o.quests[i],k=boss?2:stone?1:0;
  if(o.taken[i]&&!q[3]&&e.t!=='guard')q[k]=Math.min(k?1:5,q[k]+1);
@@ -150,7 +275,11 @@ function world(){
  }
  const cost=n=>[70*(n+1)*(n+1),2+n,chances[n]];
  function act(p,a){
- if(!Array.isArray(a)||p.respawn)return;let [op,b,c]=a;
+ if(!Array.isArray(a))return;let [op,b,c]=a;
+ if(p.respawn&&op!=='cancel'){
+  if(op!=='walk')news(p,'Köye dönünce tekrar dene.');
+  return
+ }
  if(arena.inside(p))return arena.action(p,op,b,c);
  let proof=false;
  if(op==='choice'){
@@ -173,25 +302,26 @@ function world(){
  case 'arena':arena.start(p,null,b,c);break;
  case 'takeQuest':if(!p.taken[i]&&!q[3]&&trial()){p.taken[i]=true;news(p,lands[i][0]+' • Görev alındı.')}break;
  case 'scout':if(!route.stage&&trial()){route.stage=1;news(p,'Üç işaret taşını bul.')}break;
- case 'delivery':if(route.stage===1&&route.visited.length===3&&trial()){route.stage=2;p.gold+=190*(i+1);p.ore+=4;grant(p,A.prize(p,op));news(p,'Haritacı defterini mühürledi. +4 cevher.')}break;
+ case 'delivery':if(questState(p).map&&trial()){route.stage=2;p.gold+=190*(i+1);p.ore+=4;grant(p,A.prize(p,op));news(p,'Haritacı defterini mühürledi. +4 cevher.')}break;
  case 'contract':if(route.hunt<0&&trial()){route.hunt=0;news(p,'Av emri alındı. On yaratık avla.')}break;
- case 'bounty':if(route.hunt>=10&&trial()){route.hunt=-1;route.runs++;p.gold+=80*(i+1);p.ore+=2;grant(p,A.prize(p,op));news(p,'Av emri tamamlandı. +2 cevher.')}break;
+ case 'bounty':if(questState(p).hunt&&trial()){route.hunt=-1;route.runs++;p.gold+=80*(i+1);p.ore+=2;grant(p,A.prize(p,op));news(p,'Av emri tamamlandı. +2 cevher.')}break;
  case 'ally':if(p.lv>=5)p.companion=!p.companion;break;
- case 'letter':if(o&&o!==p&&p.friends.includes(o.id)&&typeof c==='string'&&c.trim()){
+ case 'letter':if(o&&o!==p&&(active.has(b)||o.bot)&&typeof c==='string'&&c.trim()){
+ if(o.bot)replies.push({p,b:o,text:c.slice(0,110),pm:true,at:time+1.7});else news(o,'[Özel] '+p.name+' › '+c.slice(0,110));
  for(const h of [o,p]){h.mail.push(p.name+' → '+o.name+' · '+c.slice(0,110));if(h.mail.length>10)h.mail.shift()}}break;
  case 'split':if(c==='party'&&p.party&&typeof b==='string')for(const h of live())if(h.party===p.party){h.mail.push('[Grup] '+p.name+' › '+b.slice(0,110));if(h.mail.length>10)h.mail.shift()}break;
  case 'trinket':if(Number.isInteger(b)&&b>=0&&b<4&&p.gold>=120*(i+1)&&p.ore>=1){p.charms??=[0,0,0,0];if(p.charms[b]>=9||!trial())return;p.charms[b]++;p.gold-=120*(i+1);p.ore--;news(p,'Aksesuar kuşanıldı.')}break;
 
  case 'walk':stop(p);p.walk=[clamp(Number(b)||0,-1,1),clamp(Number(c)||0,-1,1)];break;
- case 'go':if(Number.isFinite(b)&&Number.isFinite(c)){stop(p);p.to={x:clamp(b,p.visit?-10:-54,p.visit?10:54),z:clamp(c,p.visit?-8:-72,10)}}break;
+ case 'go':if(Number.isFinite(b)&&Number.isFinite(c)){stop(p);p.to={x:clamp(b,p.visit?-10:-limits.x,p.visit?10:limits.x),z:clamp(c,p.visit?-8:limits.north,limits.south)}}break;
  case 'attack':{const e=b?target(p,b):near(p,z.m);if(e){stop(p);p.target=e.id}break}
  case 'skill':if(Number.isInteger(b))cast(p,b);break;
  case 'pot':if((b===0||b===1)&&p.pots[b]&&p.pot<=0){p.pots[b]--;fx(p,'pot',b,b?'#55aaff':'#fa6f61');p.pot=2;let key=b?'mp':'hp';p[key]=Math.min(s[key],p[key]+s[key]*.55)}break;
  case 'pick':collect(p);break;
  case 'travel':travel(p,b);break;
  case 'horse':if(p.lv<25)return news(p,'At 25. seviyede açılır.');p.horse=!p.horse;news(p,p.horse?'Atına bindin.':'Attan indin.');break;
- case 'turn':if(!p.taken[i]||q[3]||q[0]<5||!q[1]||!q[2])return news(p,'Önce bölgedeki görevleri bitir.');
- if(i===9&&(p.lv<99||p.quests.slice(0,9).some(a=>!a[3])))return news(p,'Son çan için önceki dokuz yankı ve 99. seviye gerekiyor.');
+ case 'turn':if(!p.taken[i]||q[3]||!questState(p).complete)return news(p,'Önce bölgedeki görevleri bitir.');
+ if(questState(p).locked)return news(p,'Son çan için önceki dokuz yankı ve 99. seviye gerekiyor.');
  if(!trial())return;q[3]=1;p.gold+=350*(i+1);p.ore+=8;grant(p,A.prize(p));news(p,lands[i][6]);break;
  case 'stat':if(p.points&&[0,1,2].includes(b)){p.s[b]++;p.points--}break;
  case 'rank':if(p.sp&&[0,1,2,3].includes(b)&&p.lv>=[1,4,9,16][b]&&p.ranks[b]<20){p.sp--;p.ranks[b]++}break;
@@ -209,15 +339,17 @@ function world(){
  if(b===2&&p.ring)return;p.gold-=price;if(b<2)p.pots[b]+=5;else if(b===2)p.ring=true;else p.bag.push(gear(b-3,i));break}
  case 'gather':{const npc=people[b];if(![3,4].includes(b)||Math.hypot(p.x-npc[1],p.z-npc[2])>4)return news(p,'Önce noktaya yaklaş.');
  if(p.gather>0)return;p.gather=6;if(b===3){p.pots[0]++;p.gold+=30*(1+i);news(p,'Avını sattın ve bir can iksiri aldın.')}else{p.ore+=3;news(p,'+3 cevher çıkardın.')}break}
- case 'say':if(typeof b==='string'&&b.trim()){chat.push(p.name+' › '+b.slice(0,125));if(chat.length>32)chat.shift()}break;
+ case 'say':if(typeof b==='string'&&b.trim()){sayLine(p.name+' › '+b.slice(0,125));if(time>=(p.chatAt||0)&&b.trim().length>1){p.chatAt=time+9;replies.push({p,b:visitors(i)[(chatter++*3)%8],text:b.slice(0,125),at:time+1.7})}}break;
  case 'guild':if(p.lv>=10&&!p.guild&&clean(b).length>1&&!Object.values(P).some(a=>a.guild===clean(b)))p.guild=clean(b);else news(p,'Benzersiz bir ad ve 10. seviye gerekli.');break;
  case 'un':if(b==='party'||b==='guild')p[b]='';break;
- case 'ask':if(!active.has(b)||o===p||arena.inside(o)||o.visit||!['party','guild','duel','marry','trade','friend','quiz','fight','quiz3','fight3'].includes(c))return;
+ case 'ask':if((!active.has(b)&&!o?.bot)||o===p||arena.inside(o)||o.visit||!['party','guild','duel','marry','trade','friend','quiz','fight','quiz3','fight3'].includes(c))return;
  if(c.startsWith('fight')&&(p.lv<15||o.lv<15))return news(p,'Arena 15. seviyede açılır.');
  if(c==='duel'&&(p.lv<15||o.lv<15||i!==o.zone||p.duel||o.duel))return news(p,'Düello için aynı bölge ve iki tarafta 15. seviye gerekir.');
+ if(o.bot&&c==='marry'&&!o.spouse&&p.lv>=30&&o.lv>=30&&p.ring&&['gelinlik','smokin'].includes(p.dress)){o.wardrobe=['gelinlik','smokin'];o.dress=p.dress==='gelinlik'?'smokin':'gelinlik'}
  if(c==='marry'&&!wedding(p,o))return news(p,'İkiniz de 30. seviye olmalısınız. Bir smokin ve bir gelinlik giyin. Teklif edene alyans gerekli.');
   if(c==='guild'&&!p.guild)return news(p,'Önce bir lonca kur.');
  if(c==='trade'&&(!Number.isInteger(a[3])||!p.bag[a[3]]||!Number.isSafeInteger(a[4])||a[4]<0))return;
+ if(o.bot)return botOffer(p,o,c,a);
  o.invite={from:p.id,kind:c,until:time+35,item:c==='trade'?p.bag[a[3]]:null,price:a[4]||0};news(p,'Teklif gönderildi.');break;
  case 'answer':{const v=p.invite;p.invite=null;if(!v||!b||!active.has(v.from)||v.until<time)return;const u=P[v.from];
  if(arena.inside(u)||u.visit)return;
@@ -232,7 +364,7 @@ function world(){
  for(let a of [u,p]){news(a,'Evlendiniz! Eşine gitmek için G.');fx(a,'ring',3,'#ffdf7d');fx(a,'text','♥','#ffacc7');a.invite=null}
  }
  if(v.kind==='trade'&&u.bag.includes(v.item)&&p.gold>=v.price&&p.bag.length<30){u.gold+=v.price;p.gold-=v.price;p.bag.push(u.bag.splice(u.bag.indexOf(v.item),1)[0])}break}
- case 'spouse':if(active.has(p.spouse)&&!P[p.spouse].visit){const a=P[p.spouse];travel(p,a.zone,a.x+1,a.z)}else news(p,'Eşin çevrimiçi değil.');break;
+ case 'spouse':if((active.has(p.spouse)||P[p.spouse]?.bot)&&!P[p.spouse].visit){const a=P[p.spouse];travel(p,a.zone,a.x+1,a.z)}else news(p,'Eşin çevrimiçi değil.');break;
  case 'list':if(idx&&Number.isSafeInteger(c)&&c>0&&c<1e7)market.push({id:'l'+seq++,owner:p.id,name:p.name,price:c,it:p.bag.splice(b,1)[0]});break;
  case 'take':{const a=market.find(m=>m.id===b);if(!a||p.bag.length>=30)return;if(p.id!==a.owner){if(p.gold<a.price)return news(p,'Altın yetersiz.');p.gold-=a.price;P[a.owner].gold+=a.price}p.bag.push(a.it);market.splice(market.indexOf(a),1);break}
  }
@@ -245,10 +377,11 @@ function world(){
  }
  const d=Math.hypot(x-a.x,z-a.z);if(d<.08)return false;
  a.yaw=Math.atan2(x-a.x,z-a.z);a.run=true;
- a.x=clamp(a.x+Math.sin(a.yaw)*Math.min(d,speed*dt),-54,54);a.z=clamp(a.z+Math.cos(a.yaw)*Math.min(d,speed*dt),-72,10);if(list.length)Object.assign(a,outside(a.x,a.z,list));if(a.visit){a.x=clamp(a.x,-10,10);a.z=clamp(a.z,-8,10)}return true
+ a.x=clamp(a.x+Math.sin(a.yaw)*Math.min(d,speed*dt),-limits.x,limits.x);a.z=clamp(a.z+Math.cos(a.yaw)*Math.min(d,speed*dt),limits.north,limits.south);if(list.length)Object.assign(a,outside(a.x,a.z,list));if(a.visit){a.x=clamp(a.x,-10,10);a.z=clamp(a.z,-8,10)}return true
  }
  function tick(dt){
  time+=dt;arena.tick(dt);const players=live().filter(a=>!arena.inside(a));
+ botTick(players,dt);
  for(const p of players){
  p.run=false;const s=stats(p);
  for(const k of ['cool','buff','pot','act','hit','gather'])p[k]=Math.max(0,(p[k]||0)-dt);
@@ -269,7 +402,7 @@ function world(){
  }
  }
  zones.forEach((z,i)=>{
- const here=players.filter(p=>p.zone===i&&!p.visit);if(!here.length)return;
+ const here=players.filter(p=>p.zone===i&&!p.visit);if(!here.length)return;frontier(z,i,here);
  z.drops=z.drops.filter(d=>(d.life-=dt)>0);
  for(const e of z.m){
  e.run=false;e.hit=Math.max(0,e.hit-dt);e.act=Math.max(0,e.act-dt);e.cd=Math.max(0,e.cd-dt);
@@ -289,18 +422,18 @@ function world(){
  e.cd=1.45;e.act=.45;e.yaw=Math.atan2(p.x-e.x,p.z-e.z);
  let hit=Math.max(4,Math.round(((14+e.lv*2.65)*(e.t==='boss'?2:e.t==='guard'?.6:1)-stats(p).def*.74)*(p.buff?.55:1)));
  p.hp=Math.max(0,p.hp-hit);p.hit=.28;fx(p,'text','−'+hit,'#ff7661');
- if(!p.hp){p.respawn=3;p.horse=false;stop(p);if(p.duel){P[p.duel].duel='';p.duel=''}news(p,'Düştün. Üç saniye sonra köye döneceksin.')}
+ if(!p.hp){arena.cancel(p);p.respawn=3;p.horse=false;stop(p);if(p.duel){P[p.duel].duel='';p.duel=''}news(p,'Düştün. Üç saniye sonra köye döneceksin.')}
  }
  }
  z.m=z.m.filter(m=>m.t!=='guard'||m.hp>0)
  })
  }
  function view(p,last=0){
- const others=live().filter(a=>a!==p&&!arena.inside(a)).map(({id,name,c,lv,x,z,yaw,hp,zone,run,act,horse,guild,party,duel,gear,dress,spouse,charms,companion})=>({id,name,c,lv,x,z,yaw,hp,zone,run,act,horse,guild,party,duel,gear,dress,spouse,charms,companion}));
- return {p,match:arena.view(p),ranking:live().map(a=>[a.name,a.study.crowns,a.study.right]).sort((a,b)=>b[1]-a[1]||b[2]-a[2]).slice(0,10),others,zone:zones[p.zone],chat,market,fx:effects.filter(f=>f.id>last&&f.zone===p.zone),last:seq-1}
+ const others=live().filter(a=>a!==p&&!arena.inside(a)).concat(visitors(p.zone)).map(({id,bot,name,c,lv,x,z,yaw,hp,zone,run,act,horse,guild,party,duel,gear,dress,spouse,charms,companion})=>({id,bot,name,c,lv,x,z,yaw,hp,zone,run,act,horse,guild,party,duel,gear,dress,spouse,charms,companion}));
+ return {p,match:arena.view(p),ranking:live().map(a=>[a.name,a.study.crowns,a.study.right]).sort((a,b)=>b[1]-a[1]||b[2]-a[2]).slice(0,10),others,zone:{m:zones[p.zone].m.filter(e=>!e.sector||dist(e,p)<100||p.target===e.id),drops:zones[p.zone].drops},chat,market,fx:effects.filter(f=>f.id>last&&f.zone===p.zone),last:seq-1}
  }
  return {connect,leave,act,tick,view,P,active,zones,market}
 }
-return {world,roles,lands,people,unlocks,character,grant,stats,min,xp,dist,clamp,clean};
+return {world,limits,waypoints,questState,roles,lands,people,unlocks,character,grant,stats,min,xp,dist,clamp,clean};
 })();
 if(typeof module!=='undefined')module.exports=Marmara;

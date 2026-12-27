@@ -24,3 +24,18 @@ dialog::backdrop{backdrop-filter:blur(3px);background:#03081187}dialog header{ba
 /* ortak dünya */
 .ortak{border:1px solid #c1995566;border-radius:7px;padding:14px 16px;margin-bottom:14px;background:#0a1826}.ortak .kod{display:block;font:bold 40px Georgia;letter-spacing:.14em;color:#ffe0a3;user-select:text;margin:4px 0 10px}#kodForm{display:inline-flex;gap:6px;margin-left:6px}#content #kodYaz{width:150px;max-width:150px;font-size:16px}
 .ortakta #messages{display:block}
+
+#track.ready{border-color:#e7be65;box-shadow:0 0 15px #ffbe4755}
+#track.ready small:last-child,.claimBar strong{color:#ffda88;font-weight:bold}
+.claimBar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;background:#112e2c;border:1px solid #bca168;padding:12px;margin-bottom:14px}
+.claimBar strong{margin-right:auto}
+#content .claimBar button{background:#e6c384;color:#1b1711;border-color:#ffe4ae;font-weight:bold}
+#content .claimBar button:hover{background:#ffe4ae}
+.claimBar small{width:100%;color:#cee6db}
+#content .accepted{color:#8be3bb}
+
+.person small{color:#dbba7e;letter-spacing:1px}.socialGrid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:12px 0}.socialGrid button{min-height:41px}
+#talk,#whisper,#offer{display:flex;gap:5px;align-items:center;margin-top:6px}#talk button{padding:5px 10px}#talk input,#content #note{flex:1;min-width:0;max-width:none}
+#thread{max-height:180px;overflow:auto;overflow-wrap:anywhere}#offer{flex-wrap:wrap}#offer select{background:#15232c;color:#ffe5bc;padding:9px}
+#labels span.bot{font-size:11px;color:#d4efed;background:#0a172a72;border-radius:9px;padding:3px 7px;touch-action:none;user-select:none}
+#feed{overflow-wrap:anywhere}body.temiz #hud,body.temiz #labels{visibility:hidden}

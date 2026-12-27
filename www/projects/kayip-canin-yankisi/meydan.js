@@ -14,7 +14,7 @@ const landmarks=[['Yel Değirmeni','Taş Han','Zeytin Geçidi'],['Mendirek','Gü
 const spots=[[-44,-18],[43,-32],[0,-64]];
 function init(p){
  if(p.pace!==3){p.xp=p.lv===99?0:Math.round(xp(p.lv)*Math.max(0,Math.min(.999,(p.xp||0)/(100+p.lv*15))));p.pace=3}
- p.taken??=p.quests.map(q=>q.some(Boolean));
+ p.taken=p.quests.map((q,i)=>!!p.taken?.[i]||q.some(Boolean));
  p.routes??=p.quests.map(()=>({stage:0,visited:[],hunt:-1,runs:0}));
  p.study??={lv:0,level:'Auto',total:0,right:0,chain:0,best:0,wrong:[],recent:[],day:'',daily:0,streak:0,wins:0,loss:0,draw:0,crowns:0};
  p.friends??=[];p.mail??=[];p.companion??=false;
@@ -59,9 +59,9 @@ function create({P,stop,news,roles,stats,fx}){
  const room={type,size,seats:[],round:0,scores:[0,0],age:0,clock:0,result:null,turn:0,log:[],level:tier(p)};
  for(let side=0;side<2;side++)for(let i=0;i<size;i++){
  const human=!i&&(side?o:p),c=human?human.c:(side*2+i)%4;
- const a={side,id:human?human.id:'a'+side+i,name:human?human.name:['Baran','Selvi','Özge','Yalaz','Uras','Cemre'][side*3+i],c,lv:human?human.lv:p.lv,bot:!human,gear:human?human.gear:p.gear,x:(side?1:-1)*3.2,z:(i===0?0:i===1?-1:1)*2.6,yaw:side?-Math.PI/2:Math.PI/2,hp:100,max:100,cd:0,act:0,run:false,hit:0,walk:[0,0],target:'',spells:[0,0,0,0]};
+ const a={side,id:human?human.id:'a'+side+i,name:human?human.name:['Baran','Selvi','Özge','Yalaz','Uras','Cemre'][side*3+i],c,lv:human?human.lv:p.lv,bot:!human||!!human.bot,gear:human?human.gear:p.gear,x:(side?1:-1)*3.2,z:(i===0?0:i===1?-1:1)*2.6,yaw:side?-Math.PI/2:Math.PI/2,hp:100,max:100,cd:0,act:0,run:false,hit:0,walk:[0,0],target:'',spells:[0,0,0,0]};
  room.seats.push(a);
- if(human){cancel(human);stop(human);human.walk=[0,0];human.invite=null;playing.set(human.id,room)}
+ if(human&&!human.bot){cancel(human);stop(human);human.walk=[0,0];human.invite=null;playing.set(human.id,room)}
  }
  rooms.add(room);if(type==='quiz')next(room)
  }
