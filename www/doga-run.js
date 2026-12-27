@@ -16,10 +16,10 @@
   +'<iframe id="dogaFrame" data-game="'+id+(oda?'/'+oda:'')+'" '+(introVar()&&!oda?'data-intro="1" ':'')+'data-src="'+cerceve(id,oda)+'" title="'+GAMES[id][2]+'" allow="fullscreen; autoplay; vibrate; gamepad" allowfullscreen></iframe><button type="button" id="dogaExit" aria-label="Tam ekrandan çık">✕</button></div>';};
  function intro(son){
   document.getElementById('dogaIntro')?.remove();try{sessionStorage.setItem('doga_intro','1');}catch{}
-  const i=document.createElement('iframe');i.id='dogaIntro';i.title='Speakopat Studios: Bandırma Cinematic Universe (BCU)';i.allow='autoplay';i.src='doga-intro/index.html';
-  let bitti=false;const bit=()=>{if(bitti)return;bitti=true;clearTimeout(tm);window.removeEventListener('message',ms);window.removeEventListener('hashchange',bit);i.remove();document.documentElement.classList.remove('pdf-full');son?.();};
-  const ms=e=>{if(e.source===i.contentWindow&&e.data?.dogaIntro)bit();},tm=setTimeout(bit,22000);
-  window.addEventListener('message',ms);window.addEventListener('hashchange',bit);i.onerror=bit;i.onload=()=>i.contentWindow?.focus();window.SPKKILIT?.cerceve(i);document.documentElement.classList.add('pdf-full');document.body.append(i);
+  const i=document.createElement('iframe');i.id='dogaIntro';i.title='Speakopat Studios';i.allow='autoplay';i.src='doga-intro/index.html';
+  let bitti=false,tm=0;const bit=()=>{if(bitti)return;bitti=true;clearTimeout(tm);window.removeEventListener('message',ms);window.removeEventListener('hashchange',bit);i.remove();document.documentElement.classList.remove('pdf-full');son?.();};
+  const ms=e=>{if(e.source===i.contentWindow&&e.data?.dogaIntro)bit();};tm=setTimeout(bit,25000);
+  window.addEventListener('message',ms);window.addEventListener('hashchange',bit);i.onerror=bit;i.onload=()=>{clearTimeout(tm);tm=setTimeout(bit,20000);i.contentWindow?.focus();};window.SPKKILIT?.cerceve(i);document.documentElement.classList.add('pdf-full');document.body.append(i);
  }
  function mount(){
   const f=document.getElementById('dogaFrame'),b=document.getElementById('dogaFull');if(!f)return;
