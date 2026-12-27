@@ -10,14 +10,45 @@ installVehicles();const mentor=person(1);mentor.root.position.set(-32,0,-63);men
 function progress(){return mainJobs.filter(m=>done.has(m.id)).length}
 function unavailable(id){return lockedReason(id,progress(),en)}
 function notify(t,secs=3){if(typeof sfx==='function'&&clock>0)sfx('note');$('toast').textContent=t;toastTime=secs}
+const defaultHeroState=[
+ {x:-8.4,z:45,yaw:0,room:-1},
+ {x:6.4,z:-12.75,yaw:-pi/2,room:-1},
+ {x:54.4,z:-66.75,yaw:-pi/2,room:-1}
+];
+const heroState=defaultHeroState.map((d,i)=>{
+ const s=saveData.heroState?.[i];
+ return s&&Number.isFinite(s.x)&&Number.isFinite(s.z)?{x:s.x,z:s.z,yaw:s.yaw||0,room:Number.isInteger(s.room)?s.room:-1}:{...d}
+});
 function save(){
- try{localStorage.setItem(storageKey,JSON.stringify({career,mouseGain,touch:window.touchSetting?.(),properties:[...titleDeeds],voice:narration,alerts:soundAlerts,done:[...done],taken:[...taken],hero,look,en,funds,stash,home:room===0||saveData.home}));return true}
+ if(actor){
+  const cur=here();
+  heroState[hero]={x:cur.x,z:cur.z,yaw:ride?ride.a:actor.rotation.y,room}
+ }
+ try{localStorage.setItem(storageKey,JSON.stringify({career,mouseGain,touch:window.touchSetting?.(),properties:[...titleDeeds],voice:narration,alerts:soundAlerts,done:[...done],taken:[...taken],hero,heroState,look,en,funds,stash,home:room===0||saveData.home}));return true}
  catch{notify(say('Kayıt yazılamadı','Save failed'));return false}
 }
-function swap(id){
+function swap(id,keepSpot=false){
  if(typeof resetActions==="function")resetActions();
- let prev=actor;prev.visible=false;hero=id;player=models[id===0&&look?2+look:id];actor=player.root;
- actor.position.copy(prev.position);actor.rotation.copy(prev.rotation);actor.visible=!ride;
+ const changing=id!==hero&&!keepSpot;
+ let prev=actor,prevPos=prev.position.clone(),prevRot=prev.rotation.y;
+ if(changing){
+  let outPos=here().clone(),outYaw=ride?ride.a:prev.rotation.y;
+  if(ride){
+   let side=[-1,1].find(s=>{let dp=doorPoint(ride,s);return canStand(dp.x,dp.z)});
+   if(side)outPos.copy(doorPoint(ride,side));
+   ride.v=0;if(!ride.kind)handlingReset(ride);ride=null
+  }
+  heroState[hero]={x:outPos.x,z:outPos.z,yaw:outYaw,room};
+ }
+ prev.visible=false;hero=id;player=models[id===0&&look?2+look:id];actor=player.root;
+ if(changing){
+  const st=heroState[id]||defaultHeroState[id];
+  room=st.room;actor.position.set(st.x,0,st.z);actor.rotation.set(0,st.yaw||0,0);
+  camYaw=st.yaw||0;orbitTime=0;jumpV=0;
+ }else{
+  actor.position.copy(prevPos);actor.rotation.y=prevRot;
+ }
+ actor.visible=!ride;
  mentor.root.visible=id!==1&&(progress()===0||job?.id===0)
 }
 function switchHero(){
@@ -379,7 +410,7 @@ onkeydown=e=>{
  if(k==='KeyK'&&room===0&&save())notify(say('İlerleme kaydedildi','Progress saved'));
  if(k==='KeyV'&&room===0&&hero===0){look=(look+1)%3;swap(0);save()}
  if(k==='Space'&&!ride&&!swim&&(aiming||keys.KeyC)){selectWeapon('KeyZ');return}
- if(k==='Space'&&!ride&&actor.position.y===0){jumpV=4.85;if(typeof playJump==='function')playJump()}
+ if(k==='Space'&&!ride&&actor.position.y<=.06){jumpV=4.95;if(typeof playJump==='function')playJump()}
  if(k==="KeyT")radioNext();if(k==='KeyH')garageTune();if(k==='Delete'&&!job)waypoint=null;
  if(k==='KeyN'&&!job)startJob(mainJobs[progress()]);
  if(k==='KeyJ'&&!job){let list=sides();startJob(list[sideIndex++%list.length])}

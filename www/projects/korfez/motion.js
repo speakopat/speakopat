@@ -119,6 +119,7 @@ function applyFall(m){
  }
  boneDirection(bind.neck,bind.Head,dir(1,2),.8)
 }
+let airBlend=0,landSquash=0,prevAirY=0;
 function actPose(m,dt){
  let {bind:b,pivot}=m.rig,is=m===player;
  if(m.rag){applyFall(m);return}
@@ -128,27 +129,63 @@ function actPose(m,dt){
  let lead=f?.which===1?-1:1,guard=m.guard||f||is&&aiming&&!weapon;
  if(is&&roll)return;
  let spine=b.Spine02||b.Spine,neck=b.neck||b.Head;
- if(spine)spine.rotation.x+=.014*sin(t)+.23*st;
+ if(spine)spine.rotation.x+=.016*sin(t)+.23*st;
  if(neck){neck.rotation.y+=.052*sin(t*.73);neck.rotation.x+=.018*cos(t)+.21*st}
  if(is&&ride&&['moto','bike'].includes(ride.kind))guard=false;
- if(is&&!ride&&!board&&!swim&&actor.position.y>.01){b.LeftUpLeg.rotation.x-=.53;b.RightLeg.rotation.x+=.82}
+ // Smooth jump arc & landing absorption
+ if(is&&!ride&&!board&&!swim){
+  const inAir=actor.position.y>.03;
+  if(prevAirY>.12&&!inAir)landSquash=.85;
+  prevAirY=actor.position.y;
+  airBlend=lerp(airBlend,inAir?1:0,1-Math.exp(-dt*16));
+  landSquash=max(0,landSquash-dt*5.5);
+  if(airBlend>.02){
+   const rise=clamp(jumpV/4.8,-1,1);
+   if(spine)spine.rotation.x+=(.16+.12*max(0,rise))*airBlend;
+   if(b.LeftUpLeg)b.LeftUpLeg.rotation.x-=(.52+.28*max(0,rise))*airBlend;
+   if(b.LeftLeg)b.LeftLeg.rotation.x+=(.78+.38*max(0,rise))*airBlend;
+   if(b.RightUpLeg)b.RightUpLeg.rotation.x-=(.22-.18*min(0,rise))*airBlend;
+   if(b.RightLeg)b.RightLeg.rotation.x+=(.55+.2*max(0,rise))*airBlend;
+  }
+ }
+ // 3-hit melee combo torso follow-through
  if(f){
-  let turn=lead*(.64*hit-.22*sin(pi*phase));spine.rotation.y+=turn;
-  pivot.position.z-=.22*hit;pivot.rotation.x-=.12*hit;
+  let turnAmt=lead*((f.which===2?.82:.64)*hit-.24*sin(pi*phase));
+  if(spine)spine.rotation.y+=turnAmt;
+  if(b.Spine&&b.Spine!==spine)b.Spine.rotation.y+=turnAmt*.45;
+  pivot.position.z-=.20*hit;pivot.rotation.x-=(f.which===2?.16:.11)*hit;
+ }
+ // Smooth guard transition & swimming strokes + flutter-kick
+ m.rig.guardMix=lerp(m.rig.guardMix||0,guard&&!st&&(!is||!weapon)?1:0,1-Math.exp(-dt*13));
+ const gm=m.rig.guardMix;
+ const swimMoving=is&&swim&&(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD);
+ if(is&&swim){
+  const kick=sin(clock*(swimMoving?9:3))*(swimMoving?.34:.1);
+  if(b.LeftUpLeg)b.LeftUpLeg.rotation.x+=kick;
+  if(b.RightUpLeg)b.RightUpLeg.rotation.x-=kick;
+  if(b.LeftLeg)b.LeftLeg.rotation.x+=max(0,-kick)*.8+.15;
+  if(b.RightLeg)b.RightLeg.rotation.x+=max(0,kick)*.8+.15;
  }
  for(let s of [-1,1]){
   let k=s===1?'Right':'Left',u=b[k+'Arm'],l=b[k+'ForeArm'],h=b[k+'Hand'];
   let world=(x,y,z)=>new V(s*x,y,-z).applyAxisAngle(vecUp,m.root.rotation.y);
   if(is&&swim){
-   let a=clock*4+s*1.571;boneDirection(u,l,world(.35,cos(a),sin(a)),1);boneDirection(l,h,world(.19,cos(a-.7),sin(a-.7)),1)
+   let a=clock*(swimMoving?4.2:1.9)+(swimMoving?s*1.571:0);
+   let reach=swimMoving?1:.45;
+   boneDirection(u,l,world(.38,cos(a)*reach,sin(a)*reach),1);
+   boneDirection(l,h,world(.22,cos(a-.65)*reach,sin(a-.65)*reach),1)
   }else if(is&&board){
    let q=sin(pi*clamp01(board.t));boneDirection(u,l,world(.15,-.55,.88),q);boneDirection(l,h,world(.15,.07,1),q)
   }else if(is&&ride?.kind&&m.root.visible){
    boneDirection(u,l,world(.07,-.87,.53),1);boneDirection(l,h,world(.03,-.24,1),1)
-  }else if(guard&&!st&&(!is||!weapon)){
+  }else if(is&&airBlend>.05&&!weapon){
+   const lift=clamp(jumpV/4.8,-1,1);
+   boneDirection(u,l,world(.32,-.45+.38*lift,.28),airBlend*.75);
+   boneDirection(l,h,world(.18,-.15+.45*lift,.52),airBlend*.75)
+  }else if(gm>.02){
    let w=s===lead?hit:0,hook=f?.which===2&&s===lead?.67*sin(pi*phase):0;
-   boneDirection(u,l,world(.19+hook,-.82+.9*w,.47+.53*w),1);
-   boneDirection(l,h,world(-.21-.73*hook,.92-.85*w,.42+.58*w),1)
+   boneDirection(u,l,world(.19+hook,-.82+.9*w,.47+.53*w),gm);
+   boneDirection(l,h,world(-.21-.73*hook,.92-.85*w,.42+.58*w),gm)
   }
  }
 }

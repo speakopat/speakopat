@@ -111,29 +111,53 @@ function animateCast(dt){
    walk.time=a.rig.phase*walkClip.duration;run.time=a.rig.phase*runClip.duration;mixer.update(0)
   }
   if(main||a.rag||a.fight||a.stagger||speed<.19)a.rig.original=Object.values(bind).map(b=>[b,b.quaternion.clone()]);
-  if(motion<.055&&main&&!swim&&!a.rag)restLimbs(a,clock*1.65);
-  pivot.rotation.set(-.53*reach,0,0);pivot.position.y=-.18*crouch;
-  if(isPlayer&&roll>0){pivot.rotation.x=a.body.rotation.x;pivot.position.y=a.body.position.y;pivot.position.z=a.body.position.z}
-  else pivot.position.z=0;
-  if(crouch>0){for(let s of ['Left','Right']){
-   if(bind[s+'UpLeg'])bind[s+'UpLeg'].rotation.x-=.57*crouch;
-   if(bind[s+'Leg'])bind[s+'Leg'].rotation.x+=1.04*crouch
-  }}
+  const idleBlend=clamp(1-motion*3.5,0,1);
+  if(idleBlend>.01&&main&&!swim&&!a.rag&&!(isPlayer&&roll>0))restLimbs(a,clock*1.65,idleBlend);
+  pivot.rotation.set(-.53*reach,0,0);
+  const squat=isPlayer&&typeof landSquash==='number'?landSquash:0;
+  const totalCrouch=clamp(crouch+squat*.55,0,1.25);
+  pivot.position.y=-.25*totalCrouch;
+  if(isPlayer&&roll>0){
+   const rp=1-roll/.65,tuck=sin(pi*rp);
+   pivot.rotation.x=a.body.rotation.x;pivot.position.y=a.body.position.y-.22*tuck;pivot.position.z=a.body.position.z;
+   if(bind.Spine)bind.Spine.rotation.x+=.52*tuck;
+   if(bind.Spine02)bind.Spine02.rotation.x+=.45*tuck;
+   for(let s of ['Left','Right']){
+    if(bind[s+'UpLeg'])bind[s+'UpLeg'].rotation.x-=1.15*tuck;
+    if(bind[s+'Leg'])bind[s+'Leg'].rotation.x+=1.85*tuck;
+    if(bind[s+'Arm'])bind[s+'Arm'].rotation.x-=.85*tuck;
+    if(bind[s+'ForeArm'])bind[s+'ForeArm'].rotation.x-=1.1*tuck
+   }
+  }else pivot.position.z=0;
+  if(totalCrouch>0&&!(isPlayer&&roll>0)){
+   if(bind.Spine)bind.Spine.rotation.x+=.24*totalCrouch;
+   if(bind.Spine02)bind.Spine02.rotation.x+=.12*totalCrouch;
+   for(let s of ['Left','Right']){
+    if(bind[s+'UpLeg'])bind[s+'UpLeg'].rotation.x-=.68*totalCrouch;
+    if(bind[s+'Leg'])bind[s+'Leg'].rotation.x+=1.22*totalCrouch
+   }
+  }
   if(isPlayer&&board){entryPose(a,board);continue}
   if(a.rig.inCar){seatedPose(a);continue}
   if(isPlayer&&ride&&['moto','bike'].includes(ride.kind)){riderPose(a,ride);continue}
   directionalSteps(a,dt,motion);actPose(a,dt);if(a.sidearm)hostilePose(a,bind);
   if(a.rag){if(a.rag.time>=3)a.rag.settled=true;continue}
-  if(isPlayer&&!ride&&!swim&&weapon){
+  if(isPlayer&&!ride&&!swim&&!(roll>0)&&weapon){
    const f=new V(-sin(actor.rotation.y),0,-cos(actor.rotation.y)),raised=aiming||fire||cool>0;
-   if(raised&&weapon>1){
-    boneDirection(bind.LeftArm,bind.LeftForeArm,f.clone().setY(-.67),.96);
-    boneDirection(bind.LeftForeArm,bind.LeftHand,f.clone().add(new V(cos(actor.rotation.y),.47,-sin(actor.rotation.y))),.97)
+   a.rig.aimMix=lerp(a.rig.aimMix||0,raised?1:0,1-Math.exp(-dt*14));
+   a.rig.relMix=lerp(a.rig.relMix||0,reload?1:0,1-Math.exp(-dt*14));
+   const am=a.rig.aimMix,rm=a.rig.relMix;
+   if(bind.Spine02)bind.Spine02.rotation.y+=.22*am;
+   if(am>.05&&weapon>1){
+    boneDirection(bind.LeftArm,bind.LeftForeArm,f.clone().setY(-.62),.96*am);
+    boneDirection(bind.LeftForeArm,bind.LeftHand,f.clone().add(new V(cos(actor.rotation.y)*.82,.42,-sin(actor.rotation.y)*.82)),.97*am)
    }
    const arm=bind.RightArm,fore=bind.RightForeArm,palm=bind.RightHand;
-   boneDirection(arm,fore,f.clone().setY(reload?-1.06:raised?-.21:-1.55),1);
-   boneDirection(fore,palm,f.clone().setY(reload?.62:raised?.065+barrelKick*.19-tiltOffset:-.38),1);
-   if(weapon&&palm){palm.getWorldPosition(item.position);item.position.addScaledVector(f,.083);item.position.y+=.018}
+   const armY=lerp(lerp(-1.48,-.20,am),-1.05,rm);
+   const foreY=lerp(lerp(-.36,.06+barrelKick*.18-tiltOffset,am),.60,rm);
+   boneDirection(arm,fore,f.clone().setY(armY),.85+.15*max(am,rm));
+   boneDirection(fore,palm,f.clone().setY(foreY),.85+.15*max(am,rm));
+   if(weapon&&palm){palm.getWorldPosition(item.position);item.position.addScaledVector(f,.075);item.position.y+=.016}
   }
  }
 }
@@ -160,7 +184,7 @@ function makeIdle(clip){
  });
  return new T.AnimationClip('rest',1,tracks)
 }
-function restLimbs(a,phase){
+function restLimbs(a,phase,blend=1){
  let {bind,root}=a.rig;
  const f=new V(0,0,1).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()));
  let right=new V(1,0,0).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()));
@@ -168,13 +192,13 @@ function restLimbs(a,phase){
   let k=s<0?'Right':'Left';
   let u=bind[k+'UpLeg'],v=bind[k+'Leg'],foot=bind[k+'Foot'];
   if(u&&v&&foot){
-   boneDirection(u,v,new V(0,-1,0).addScaledVector(right,s*.054).addScaledVector(f,.077),.97);
-   boneDirection(v,foot,new V(0,-1,0).addScaledVector(right,s*.038).addScaledVector(f,-.094),.98);
-   boneDirection(foot,bind[k+'ToeBase'],f.clone().addScaledVector(right,.072*s).setY(-.36),.82)
+   boneDirection(u,v,new V(0,-1,0).addScaledVector(right,s*.054).addScaledVector(f,.077),.97*blend);
+   boneDirection(v,foot,new V(0,-1,0).addScaledVector(right,s*.038).addScaledVector(f,-.094),.98*blend);
+   boneDirection(foot,bind[k+'ToeBase'],f.clone().addScaledVector(right,.072*s).setY(-.36),.82*blend)
   }
   let arm=bind[k+'Arm'],fore=bind[k+'ForeArm'],hand=bind[k+'Hand'];
-  boneDirection(arm,fore,new V(0,-1,0).addScaledVector(right,s*.146).addScaledVector(f,-.1+.017*sin(phase)),.95);
-  boneDirection(fore,hand,new V(0,-1,0).addScaledVector(right,s*.04).addScaledVector(f,.204+.02*cos(phase)),.96)
+  boneDirection(arm,fore,new V(0,-1,0).addScaledVector(right,s*.146).addScaledVector(f,-.1+.017*sin(phase)),.95*blend);
+  boneDirection(fore,hand,new V(0,-1,0).addScaledVector(right,s*.04).addScaledVector(f,.204+.02*cos(phase)),.96*blend)
  }
 }
 
