@@ -9,8 +9,8 @@ const names={r:'Arena',l:'Akademi',v:'Seferler',c:'Kahraman',i:'Çanta',k:'Becer
 const asks={quiz:'Gramer 1×1',quiz3:'Gramer 3×3',fight:'PvP 1×1',fight3:'PvP 3×3',friend:'Arkadaş ol',party:'Grup',guild:'Lonca',duel:'Düello',marry:'Evlilik',trade:'Takas'};
 const titles=['Usta','Yolcu','Avcı','Kâhin'];
 const A=Meydan;
-const activities={trinket:'Kuyumcu',takeQuest:'Görevi al',turn:'Yankıyı kurtar',scout:'Haritacıya yardım et',delivery:'Raporu teslim et',contract:'Av emrini al',bounty:'Av emrini teslim et',forge:'Örs başında',practice:'Gramer talimi',review:'Yanlışlarım'};
-let seenTest=0,lastRoom=0,seenSide='',inMatch=false,quizStamp='',lastFx=0;
+const activities={trinket:'Kuyumcu',takeQuest:'Görevi al',turn:'Yankıyı kurtar',scout:'Haritacıya yardım et',delivery:'Raporu teslim et',contract:'Av emrini al',bounty:'Av emrini teslim et',jobTake:'Görevi al',jobTurn:'Görevi teslim et',forge:'Örs başında',practice:'Gramer talimi',review:'Yanlışlarım'};
+let seenTest=0,lastRoom=0,seenSide='',inMatch=false,quizStamp='',lastFx=0,seenJobs=null,jobTab='open',jobAll=false;
 function questionBody(t,answer,option){
  const letters=['A','B','C','D'];
  return '<div class="exam"><div class="eyebrow">'+esc(t.lv)+'　 •　 '+(answer?esc(t.topic):'İNGİLİZCE DİLBİLGİSİ')+'</div><h2 lang="en">'+esc(t.prompt)+'</h2><div class="answers">'+t.items.map((x,j)=>{
@@ -86,10 +86,12 @@ function liveScene(d){
 function questions(k){
  const t=p.test||p.feedback;if(!t)return '';
  const response=p.test?null:p.feedback;
- $('heading').textContent=activities[t.op];
+ const job=(t.op==='jobTake'||t.op==='jobTurn')?Marmara.jobs[t.slot]:null;
+ $('heading').textContent=(activities[t.op]||'Soru')+(job?' · '+job.title:'');
  let h=questionBody(t,response);
  if(!response)return h+'<p>Devam etmek için doğru yanıtı seç. Yanlış cevapta malzeme harcanmaz.</p>';
- if(response.ok&&['takeQuest','contract','scout'].includes(t.op))h+='<p class="accepted">✓ Görev alındı. '+({takeQuest:'Geri dön ve ilk eksik hedef için Bul düğmesine bas.',contract:'Avla ile normal yaratıkları takip et.',scout:'Keşif noktalarının adlarına tıklayarak yola çık.'})[t.op]+'</p>';
+ if(response.ok&&['takeQuest','contract','scout','jobTake'].includes(t.op))h+='<p class="accepted">✓ Görev alındı. '+({takeQuest:'Geri dön ve ilk eksik hedef için Bul düğmesine bas.',contract:'Avla ile normal yaratıkları takip et.',scout:'Keşif noktalarının adlarına tıklayarak yola çık.',jobTake:'Hedefe hemen yönelmek için aşağıdan devam et.'})[t.op]+'</p>';
+ if(response.ok&&t.op==='jobTake'&&job)h+=btn('Hedefe git',()=>{send('cancel');jobGo(job,p.jobs?.[job.index]||{stage:1,n:0})});
  if(!response.ok)h+=btn('Yeni soruyla tekrar dene',()=>send(t.op,t.slot));
  if(t.op==='practice'||t.op==='review')h+=btn('Sonraki soru',()=>send(t.op==='review'&&p.study.wrong.length?'review':'practice'));
  return h+btn('Geri dön',()=>send('cancel'))
@@ -105,11 +107,101 @@ function extras(i){
  return h
 }
 function seek(t){
+ if(t==='guard'){
+  const g=view.zone.m.filter(a=>a.t==='guard'&&a.hp>0).sort((a,b)=>dist(p,a)-dist(p,b))[0];
+  if(g){close();send('attack',g.id);return}
+  const st=view.zone.m.filter(a=>a.t==='stone'&&a.hp>0).sort((a,b)=>p.zone===0?a.lv-b.lv:dist(p,a)-dist(p,b))[0];
+  if(st){close();send('attack',st.id);notify('Muhafız uyandırmak için Yankı Taşına vur.');return}
+ }
  const matches=view.zone.m.filter(a=>a.t===t);
  const m=matches.filter(a=>a.hp>0).sort((a,b)=>p.zone===0&&t==='stone'?a.lv-b.lv:dist(p,a)-dist(p,b))[0];
- if(!m){$('recent').textContent='Hedef yaklaşık '+Math.ceil(Math.min(...matches.map(a=>a.dead)))+' saniye sonra geri dönecek.';notify($('recent').textContent);close();return}
+ if(!m){const wait=matches.length?Math.ceil(Math.min(...matches.map(a=>a.dead))):10,msg='Hedef yaklaşık '+wait+' saniye sonra geri dönecek.';if($('recent'))$('recent').textContent=msg;notify(msg);close();return}
  close();send('attack',m.id);
  if(p.zone===0&&t!=='mob')notify('1 • Beceri     5 • Can iksiri')
+}
+function jobActionLabel(job,st){
+ if(job.type==='visit')return 'Konuma git';
+ if(job.type==='route')return 'Git • '+(job.pts[st.n]?.[2]||'Durak');
+ if(job.type==='fish')return Math.hypot(p.x-people[3][1],p.z-people[3][2])<=4?'Olta at':'Balıkçıya git';
+ if(job.type==='mine')return Math.hypot(p.x-people[4][1],p.z-people[4][2])<=4?'Maden çıkar':'Ocağa git';
+ if(job.type==='mob')return 'Avla • Yaban Domuzu';
+ if(job.type==='stone')return 'Bul • Yankı Taşı';
+ if(job.type==='guard')return 'Bul • Muhafız';
+ if(job.type==='boss')return 'Bul • Bekçi';
+ if(job.type==='skill')return job.slot===2||(job.slot===1&&p.c===3)?'Kullan • '+(job.slot+1)+'. Beceri':'Hedef bul ('+(job.slot+1)+')';
+ if(job.type==='loot')return 'Ganimet bul';
+ if(job.type==='buy')return 'Tüccarı aç';
+ if(job.type==='grammar')return 'Talime başla';
+ return 'Git'
+}
+function jobObjText(job,st){
+ if(job.type==='route'&&st?.stage===1&&st.n<job.need)return 'Sıradaki durak: '+(job.pts[st.n]?.[2]||'');
+ return job.obj
+}
+function jobGo(job,st){
+ if(!job||!st||p.zone!==0||p.visit)return;
+ if(job.type==='visit'){close();send('go',job.x,job.z);return notify(job.title+' • Konuma gidiliyor.')}
+ if(job.type==='route'){const pt=job.pts[st.n];if(pt){close();send('go',pt[0],pt[1]);notify(job.title+' • '+pt[2]+' noktasına gidiliyor.')}return}
+ if(job.type==='fish'){const a=people[3];close();if(Math.hypot(p.x-a[1],p.z-a[2])<=4)send('gather',3);else{send('go',a[1],a[2]);notify('Balıkçıya varınca F ile avlan.')}return}
+ if(job.type==='mine'){const a=people[4];close();if(Math.hypot(p.x-a[1],p.z-a[2])<=4)send('gather',4);else{send('go',a[1],a[2]);notify('Ocağa varınca F ile cevher çıkar.')}return}
+ if(job.type==='mob'||job.type==='stone'||job.type==='guard'||job.type==='boss')return seek(job.type);
+ if(job.type==='skill'){
+  if(job.slot===2||(job.slot===1&&p.c===3)){close();return send('skill',job.slot)}
+  seek('mob');return notify((job.slot+1)+' tuşuyla becerini düşmana isabet ettir.')
+ }
+ if(job.type==='loot'){
+  const drops=view.zone.drops.filter(a=>a.owner===p.id||a.life<30).sort((a,b)=>dist(a,p)-dist(b,p));
+  if(drops[0]){close();if(dist(drops[0],p)<8)send('pick');else{send('go',drops[0].x,drops[0].z);notify('Ganimete yaklaşınca F ile topla.')}return}
+  seek('mob');return notify('Düşman yenip düşen ganimeti F ile topla.')
+ }
+ if(job.type==='buy')return open('t');
+ if(job.type==='grammar')return send('practice')
+}
+function edincikJobsHtml(){
+ const list=Marmara.jobs,prog=p.jobs||[];
+ const doneList=list.filter(j=>prog[j.index]?.stage===2);
+ const activeList=list.filter(j=>prog[j.index]?.stage===1).sort((a,b)=>(prog[b.index].n>=b.need)-(prog[a.index].n>=a.need)||b.lv-a.lv||a.index-b.index);
+ const availList=list.filter(j=>prog[j.index]?.stage===0&&p.lv>=j.lv).sort((a,b)=>b.lv-a.lv||a.index-b.index);
+ const nextLv=list.find(j=>j.lv>p.lv)?.lv||0;
+ const nextJobs=nextLv?list.filter(j=>j.lv===nextLv):[];
+ let h='<div class="jobBox"><div class="jobHead"><div><h3>Edincik Hikâye Görevleri</h3><small>Derya’nın kıyı izi · '+doneList.length+'/'+list.length+' tamamlandı</small></div><div class="jobTabs">';
+ h+=btn('↓ Ana görev · Haydar',()=>$('haydarMain')?.scrollIntoView({behavior:'smooth',block:'start'}));
+ h+='<span class="'+(jobTab==='open'?'onTab':'')+'">'+btn((jobTab==='open'?'◆ ':'')+'Açık & Aktif ('+(activeList.length+availList.length)+')',()=>{jobTab='open';refresh()})+'</span>';
+ h+='<span class="'+(jobTab==='done'?'onTab':'')+'">'+btn((jobTab==='done'?'◆ ':'')+'Tamamlanan ('+doneList.length+')',()=>{jobTab='done';refresh()})+'</span>';
+ h+='</div></div>';
+ if(jobTab==='done'){
+  if(!doneList.length)h+='<p class="jobEmpty">Henüz tamamlanan Edincik görevi yok. Açık & Aktif sekmesinden görev kabul et.</p>';
+  for(const j of doneList)h+='<div class="jobCard isDone"><div class="jobTop"><span class="jobLv">Sv. '+j.lv+'</span><strong>'+esc(j.title)+'</strong><span class="jobProg">✓ Bitti</span></div><p class="jobStory">'+esc(j.story)+'</p></div>';
+ }else{
+  const allOpen=[...activeList,...availList],cap=Math.max(activeList.length+2,6),shown=jobAll?allOpen:allOpen.slice(0,cap),hidden=allOpen.length-shown.length;
+  if(!shown.length)h+='<p class="jobEmpty">'+(nextLv?'Bu seviyedeki tüm Edincik görevleri tamamlandı.':'Edincik’teki 20 hikâye görevinin tamamı bitti!')+'</p>';
+  for(const j of shown){
+   const st=prog[j.index]||{stage:0,n:0},ready=st.stage===1&&st.n>=j.need,rw=Marmara.jobReward(p,j);
+   const rewardLine=(rw.xp?'+'+rw.xp+' TP · ':'')+'+'+rw.gold+' altın · +'+rw.ore+' cevher'+(rw.hp+rw.mp?' · +'+(rw.hp+rw.mp)+' iksir':'');
+   const action=st.stage===0?btn('Kabul et',()=>send('jobTake',j.index)):ready?btn('Teslim et',()=>send('jobTurn',j.index)):btn(jobActionLabel(j,st),()=>jobGo(j,st));
+   h+='<div class="jobCard '+(ready?'isReady':st.stage===1?'isActive':'')+'"><div class="jobTop"><span class="jobLv">Sv. '+j.lv+'</span><strong>'+esc(j.title)+'</strong><span class="jobProg">'+(ready?'✓ Hazır':st.stage===1?st.n+'/'+j.need:'Açık')+'</span></div><p class="jobStory">'+esc(j.story)+'</p><div class="jobFoot"><div class="jobMeta"><span>'+esc(jobObjText(j,st))+'</span><small>'+rewardLine+'</small></div><div class="jobAct'+(ready?' jobTurnBtn':'')+'">'+action+'</div></div></div>';
+  }
+  if(hidden>0)h+=btn('Diğer '+hidden+' açık görevi göster',()=>{jobAll=true;refresh()});
+  else if(jobAll&&allOpen.length>cap)h+=btn('Listeyi daralt',()=>{jobAll=false;refresh()});
+  if(nextLv)h+='<div class="jobNext"><strong>Sonraki açılış · Sv. '+nextLv+'</strong><span>'+nextJobs.map(j=>esc(j.title)).join(' · ')+'</span></div>';
+ }
+ return h+'</div>'
+}
+function trackAction(){
+ if(p.visit||p.respawn)return '';
+ const st=Marmara.questState(p),i=p.zone,q=p.quests[i],l=lands[i];
+ if(st.main||st.map||st.hunt||st.jobs.length)return '<div class="trackAct"><button class="trackBtn readyBtn" data-track="claim">✓ Teslim et</button></div>';
+ if(i===0&&Array.isArray(p.jobs)){
+  const actJob=Marmara.jobs.find(j=>p.jobs[j.index]?.stage===1&&p.jobs[j.index].n<j.need);
+  if(actJob)return '<div class="trackAct"><button class="trackBtn" data-track="job:'+actJob.index+'">▶ '+esc(jobActionLabel(actJob,p.jobs[actJob.index]))+'</button></div>';
+  const openJob=Marmara.jobs.find(j=>p.jobs[j.index]?.stage===0&&p.lv>=j.lv);
+  if(openJob)return '<div class="trackAct"><button class="trackBtn" data-track="open">✦ Görev seç [J]</button></div>';
+ }
+ if(p.taken[i]&&!q[3]){
+  const miss=q[0]<5?['mob',l[2]]:q[1]<1?['stone','Yankı Taşı']:q[2]<1?['boss',l[3]]:null;
+  if(miss)return '<div class="trackAct"><button class="trackBtn" data-track="seek:'+miss[0]+'">▶ '+esc(miss[1])+'</button></div>';
+ }
+ return ''
 }
 function trinkets(){
  let h='<h3>Kuyumcu</h3><p>Her kademe '+120*(p.zone+1)+' altın ve 1 cevher. Aksesuarlar doğrudan kuşanılır.</p>';
@@ -125,7 +217,7 @@ $('winter').onclick=async()=>{
  $('winter').disabled=$('play').disabled=true;$('winter').textContent='Meydan hazırlanıyor…';
  try{
  scene??=await sahne($('world'),$('labels'),pick);
- tourG=Marmara.world();tour=tourG.connect(Marmara.character('guest','Gezgin',choice));tourG.act(tour,['winter']);
+ tourG=Marmara.world();tour=tourG.connect(Marmara.character('guest','Gezgin',choice,heroChoice));tourG.act(tour,['winter']);
  $('preview').hidden=false;$('start').hidden=true;keys={};move='0,0';prev=performance.now();
  requestAnimationFrame(explore)
  }catch(e){fail(e.message);console.error(e)}
@@ -147,6 +239,7 @@ function choose(i){
  $('desc').innerHTML='<h2>'+roles[i][0]+'</h2><p>'+roles[i][1]+'</p><small>'+roles[i][3]+'  ·  '+roles[i].slice(4,6).join('  ·  ')+'</small>'
 }
 choose(0);$('heroes').onclick=e=>{let b=e.target.closest('button');if(b)choose(+b.dataset.hero)};
+let heroChoice=-1;if(window.KadroUI)KadroUI.bindLogin({get:()=>heroChoice,set:idx=>{heroChoice=idx},role:()=>roles[choice][0]});
 const davet=/[#&]kod=(\d{6})\b/.exec(location.hash)?.[1]||'';let katilinca=davet;
 $('connection').textContent=davet?'●  '+davet+' kodlu dünyaya katılacaksın':'✦  Arkadaşlarınla oyna: oyuna gir, Topluluk’u aç';
 async function list(){
@@ -265,7 +358,7 @@ async function begin(old){
  try{
  initAudio();
  scene??=await sahne($('world'),$('labels'),pick);
- p=old?Ortak.sade(old):Marmara.character('p'+Date.now(),$('name').value,choice);kimlik=p.id;G.connect(p);apply(G.view(p));save();
+ p=old?Ortak.sade(old):Marmara.character('p'+Date.now(),$('name').value,choice,heroChoice);kimlik=p.id;G.connect(p);apply(G.view(p));save();
  $('start').hidden=true;$('hud').hidden=false;
  $('tools').innerHTML=Object.entries(names).map(([k,n])=>'<button data-menu="'+k+'">'+n+' <small>'+k.toUpperCase()+'</small></button>').join('');
  $('tools').onclick=e=>{document.body.classList.remove('menude');let b=e.target.closest('button');if(b)shortcut(b.dataset.menu)};
@@ -282,10 +375,11 @@ async function begin(old){
 let journalStamp='',readyStamp='';
 function updateJournal(){
  const i=p.zone,u=p.routes[i],q=p.quests[i],st=Marmara.questState(p);
- const stamp=[i,p.visit,p.taken[i],...q,u.stage,u.visited.join(),u.hunt,u.runs,p.lv,!!p.respawn].join('|');
+ const jStamp=Array.isArray(p.jobs)?p.jobs.map(x=>x.stage+'.'+x.n).join(','):'';
+ const stamp=[i,p.visit,p.taken[i],...q,u.stage,u.visited.join(),u.hunt,u.runs,p.lv,!!p.respawn,jStamp].join('|');
  if(stamp===journalStamp)return;
  const was=journalStamp;journalStamp=stamp;
- const ready=p.visit?'':[st.main?'Ana görev':'',st.map?'Keşif':'',st.hunt?'Av emri':''].filter(Boolean).join(' · ');
+ const ready=p.visit?'':[st.main?'Ana görev':'',st.map?'Keşif':'',st.hunt?'Av emri':'',st.jobs.length?st.jobs.length+' Edincik görevi':''].filter(Boolean).join(' · ');
  if(ready&&ready!==readyStamp)notify(ready+' teslim edilmeye hazır. J ile ödülünü al.');
  readyStamp=ready;
  if(was&&!p.respawn)save();
@@ -299,6 +393,17 @@ function apply(d){
  const side=p.routes.reduce((sum,a)=>sum+a.runs+(a.stage===2?1:0),0);
  if(seenSide!==''&&side>seenSide){if(mode==='j'&&$('panel').open)close();announce('quest',lands[p.zone][0],p.logs.at(-1))}
  seenSide=side;
+ if(Array.isArray(p.jobs)){
+  if(seenJobs){
+   const fin=Marmara.jobs.find((j,idx)=>p.jobs[idx]?.stage===2&&seenJobs[idx]!==2);
+   if(fin){if(mode==='j'&&$('panel').open)close();announce('quest',fin.title,p.logs.at(-1)||'Edincik görevi tamamlandı')}
+  }
+  seenJobs=p.jobs.map(x=>x.stage);
+ }
+ if(p.test&&p.test.key!==seenTest){
+  seenTest=p.test.key;
+  if(!$('panel').open&&!inMatch){if(!mode)mode='j';refresh();$('panel').showModal()}
+ }
  events(d);
  let m=p.logs.at(-1);if(notice!==m&&(!m?.startsWith('[Özel] ')||sesli(m.slice(7)))){notice=m;notify(m)}
  updateJournal();mailWatch()
@@ -400,13 +505,17 @@ function pick(id,x,z,context=false){
  if(!id)return send('go',x,z);
  if(id[0]==='n'){let j=+id[1];if(j>=3)npcLine(j);if(j<3)return open(['j','u','t'][j]);
  const a=people[j];if(Math.hypot(p.x-a[1],p.z-a[2])>4){send('go',a[1],a[2]);notify('Yaklaşınca F ile etkileş.')}else send('gather',j);return}
- if(id[0]==='d'){let a=view.zone.drops.find(a=>a.id===id);if(a&&dist(a,p)>5)return send('go',a.x,a.z);return send('pick')}
+ if(id[0]==='d'){let a=view.zone.drops.find(a=>a.id===id);if(a&&dist(a,p)>7.5){send('go',a.x,a.z);return notify('Ganimete gidiliyor…')}return send('pick')}
  if(view.others.some(a=>a.id===id)&&p.duel!==id)return inspectPlayer(id);
  send('attack',id)
 }
 function interact(){
- if(view.zone.drops.some(a=>dist(a,p)<6))return send('pick');
- const n=people.map ((a,i)=>[Math.hypot(a[1]-p.x,a[2]-p.z),i]).sort((a,b)=>a[0]-b[0])[0];if(n[0]<4.4)return pick('n'+n[1]);notify('Bir ganimete, kişiye veya kaynağa yaklaş.')
+ const drops=view.zone.drops.filter(a=>a.owner===p.id||a.life<30).sort((a,b)=>dist(a,p)-dist(b,p));
+ if(drops[0]&&dist(drops[0],p)<8)return send('pick');
+ const n=people.map((a,i)=>[Math.hypot(a[1]-p.x,a[2]-p.z),i]).sort((a,b)=>a[0]-b[0])[0];
+ if(n[0]<4.4)return pick('n'+n[1]);
+ if(drops[0]&&dist(drops[0],p)<18){send('go',drops[0].x,drops[0].z);return notify('Ganimete gidiliyor, yaklaşınca F ile al.')}
+ notify('Bir ganimete, kişiye veya kaynağa yaklaş.')
 }
 function shortcut(k){
  if(p.visit&&['r','t','g','u'].includes(k))return notify('Önce M ile bölgene dön.');if(inMatch&&k!==' '&&!(k>0&&k<=4))return;if(k==='v')return academy('Seferler');
@@ -415,7 +524,7 @@ function shortcut(k){
 }
 onkeydown=e=>{
  if(tour){if(e.key==='Escape')$('back').click();else keys[e.key.toLowerCase()]=1;return}
- if(!p||$('panel').open||Akademi.active)return;
+ if(!p||$('panel').open||Akademi.active||window.KadroUI?.isOpen())return;
  if(e.target.tagName==='INPUT'){if(e.key==='Escape')e.target.blur();return}
  const k=e.code==='KeyI'?'i':e.key.toLowerCase();if(e.key==='Enter'){e.preventDefault();$('msg').focus();return}
  if(k===' ')e.preventDefault();if(k==='escape'){document.body.classList.remove('temiz','menude','sohbette');send('walk',0,0)}
@@ -428,7 +537,7 @@ let prev=0,uiTime=0;
 function frame(t){
  if(Akademi.active){prev=t;requestAnimationFrame(frame);return}
  let dt=Math.min(.16,(t-prev)/1000);prev=t;let x=0,z=0;
- if(!$('panel').open&&document.activeElement.tagName!=='INPUT'){
+ if(!$('panel').open&&!window.KadroUI?.isOpen()&&document.activeElement.tagName!=='INPUT'){
  let a=(keys.d||keys.arrowright||0)-(keys.a||keys.arrowleft||0)||Dokun.x,b=(keys.s||keys.arrowdown||0)-(keys.w||keys.arrowup||0)||Dokun.z,s=Math.sin(scene.yaw),c=Math.cos(scene.yaw);x=Math.round((a*c+b*s)*100)/100;z=Math.round((b*c-a*s)*100)/100}
  if(move!==x+','+z){move=x+','+z;send('walk',x,z)}
  if(!konuk()){if(!on())G.tick(dt);apply(G.view(p,last));if(on())tazele()}
@@ -439,8 +548,21 @@ const meter=(v,m,c)=>'<div class="meter"><i style="background:'+c+';width:'+Math
 const put=(id,html)=>{let e=$(id);if(e._v!==html){e.innerHTML=html;e._v=html}};
 function tracking(){
  if(p.visit)return progress();
- const r=p.routes[p.zone],st=Marmara.questState(p);
- const rows=[st.main?'✓ Ana görev hazır':progress()];
+ const i=p.zone,r=p.routes[i],st=Marmara.questState(p);
+ const rows=[];
+ if(i===0&&Array.isArray(p.jobs)){
+  const act=Marmara.jobs.filter(j=>p.jobs[j.index]?.stage===1).sort((a,b)=>(p.jobs[b.index].n>=b.need)-(p.jobs[a.index].n>=a.need)||a.index-b.index);
+  for(const j of act.slice(0,2)){
+   const s=p.jobs[j.index],ok=s.n>=j.need;
+   rows.push(ok?'✓ '+esc(j.title):esc(j.title)+' · '+s.n+'/'+j.need);
+  }
+  if(act.length>2)rows.push('+'+(act.length-2)+' aktif görev daha');
+  if(!act.length){
+   const avail=Marmara.jobs.filter(j=>p.jobs[j.index]?.stage===0&&p.lv>=j.lv).length;
+   if(avail)rows.push('✦ '+avail+' açık Edincik görevi');
+  }
+ }
+ rows.push(st.main?'✓ Ana görev hazır':progress());
  if(r.stage===1)rows.push(st.map?'✓ Keşif hazır':'Keşif · '+r.visited.length+'/3');
  if(r.hunt>=0)rows.push(st.hunt?'✓ Av emri hazır':'Av emri · '+r.hunt+'/10');
  return rows.join('<br>')
@@ -451,6 +573,7 @@ function claimBar(){
  if(st.main)actions+=btn('Yankıyı kurtar',()=>send('turn'));
  if(st.map)actions+=btn('Raporu teslim et',()=>send('delivery'));
  if(st.hunt)actions+=btn('Emri teslim et',()=>send('bounty'));
+ for(const idx of st.jobs||[])actions+=btn('Teslim et • '+Marmara.jobs[idx].title,()=>send('jobTurn',idx));
  return actions?'<div class="claimBar"><strong>✓ Teslime hazır</strong>'+actions+'<small>Ödül için son soruyu doğru yanıtla. Görevi buradan teslim edebilirsin.</small></div>':''
 }
 function progress(){
@@ -461,7 +584,7 @@ function hud(){
  const s=stats(p),l=lands[p.zone];
  put('player','<b>'+esc(p.name)+' · '+p.lv+'</b> <small style="float:right">'+p.gold+' altın</small>'+meter(p.hp,s.hp,'#b82e24')+meter(p.mp,s.mp,'#2374bb')+meter(p.lv===99?xp(99):p.xp,xp(p.lv),'#9d7520'));
  put('region',l[0]+' · '+Math.round(p.x)+', '+Math.round(-p.z));$('track').classList.toggle('ready',!!readyStamp);
- put('track','<small>◆  '+l[1]+'</small><p>'+tracking()+'</p><small>'+(readyStamp?'Ödülünü al':'Görevleri aç')+'  [J]</small>');
+ put('track','<small>◆  '+l[1]+'</small><p>'+tracking()+'</p>'+trackAction()+'<small>'+(readyStamp?'Ödülünü al':'Görevleri aç')+'  [J]</small>');
  put('feed',[...p.logs.filter(m=>!m.startsWith('[Özel] ')||sesli(m.slice(7))).slice(-2),...view.chat.filter(sesli).slice(-3)].map(esc).join('<br>'));
 
  const e=view.zone.m.find(m=>m.id===p.target&&m.hp>0);
@@ -473,12 +596,34 @@ function hud(){
  r.strokeStyle='#f8e3af55';r.beginPath();r.moveTo(88-p.x*1.08,0);r.lineTo(88-p.x*1.08,144);r.stroke();
  function dot(x,z,c,w){r.fillStyle=c;r.beginPath();r.arc(88+(x-p.x)*1.08,72+(z-p.z)*1.08,w,0,Math.PI*2);r.fill()}
  A.spots.forEach(([x,z],j)=>dot(x,z,p.routes[p.zone].visited.includes(j)?'#5dffab':'#f1e2af',3.8));
+ if(p.zone===0&&Array.isArray(p.jobs)){
+  for(const j of Marmara.jobs){
+   const st=p.jobs[j.index];if(!st||st.stage!==1||st.n>=j.need)continue;
+   if(j.type==='visit')dot(j.x,j.z,'#8cffb8',4.2);
+   else if(j.type==='route'&&j.pts[st.n])dot(j.pts[st.n][0],j.pts[st.n][1],'#8cffb8',4.2);
+  }
+ }
+ for(const d of view.zone.drops)dot(d.x,d.z,'#ffe175',2.8);
  for(const a of people)dot(a[1],a[2],'#ffd363',2.7);
  for(const a of view.zone.m)if(a.hp>0)dot(a.x,a.z,a.t==='stone'?'#64faff':a.t==='boss'?'#ff47c5':'#ff7862',a.t==='mob'?2:4);
  for(const a of view.others)if(a.zone===p.zone)dot(a.x,a.z,'#7affe3',3);
  dot(p.x,p.z,'#171714',5);dot(p.x,p.z,'white',3.6)
 }
-$('track').onclick=()=>open('j');$('mapbox').onclick=()=>open('m');
+$('track').onclick=e=>{
+ const b=e.target.closest('[data-track]');
+ if(!b)return open('j');
+ e.stopPropagation();
+ const act=b.dataset.track;
+ if(act==='open')return open('j');
+ if(act==='claim'){
+  const st=Marmara.questState(p);
+  if(st.jobs.length===1&&!st.main&&!st.map&&!st.hunt){mode='j';send('jobTurn',st.jobs[0]);return}
+  if(st.main&&!st.jobs.length&&!st.map&&!st.hunt){mode='j';send('turn');return}
+  return open('j');
+ }
+ if(act.startsWith('job:')){const idx=+act.slice(4),j=Marmara.jobs[idx];if(j&&p.jobs?.[idx]?.stage===1)return jobGo(j,p.jobs[idx]);return open('j')}
+ if(act.startsWith('seek:'))return seek(act.slice(5));
+};$('mapbox').onclick=()=>open('m');
 function item(a){return lands[a.tier][0]+' '+(a.slot?'Zırhı':roles[p.c][3])+' +'+a.plus}
 let handlers=[];
 function btn(label,cb,disabled=false){let i=handlers.push(cb)-1;return '<button data-id="'+i+'" '+(disabled?'disabled':'')+'>'+label+'</button>'}
@@ -495,8 +640,7 @@ function refresh(){
  }$('panel').className=(p.test||p.feedback)?'testPane':['m','i','r','l','j'].includes(k)?'wide':'';
  if(p.test||p.feedback){$('content').innerHTML=questions(k)+'<p>'+esc(p.test?'':p.logs.at(-1)||'')+'</p>';$('panel').scrollTop=0;return}
  if(k==='person')h=visitorPanel();
- if(k==='c'){
- h='<h2>'+esc(p.name)+' · '+r[0]+' · Sv. '+p.lv+'</h2>'+gold+'<p>Saldırı '+s.atk+' • Savunma '+Math.round(s.def)+' • Kritik %'+Math.round(s.crit*100)+'</p><h3>Özellikler · '+p.points+' puan</h3>';
+ if(k==='c'){h='<h2>'+esc(p.name)+' · '+r[0]+' · Sv. '+p.lv+'</h2>'+gold+'<p>Saldırı '+s.atk+' • Savunma '+Math.round(s.def)+' • Kritik %'+Math.round(s.crit*100)+'</p>'+(window.KadroUI?KadroUI.panelBlock(p.hero??-1,r[0],btn,idx=>{p.hero=idx;send('hero',idx);if($('panel').open&&mode==='c')refresh()}):'')+'<h3>Özellikler · '+p.points+' puan</h3>';
  h+='<p>Sonraki seviye • '+(p.lv===99?'En yüksek düzey':p.xp.toLocaleString('tr-TR')+' / '+xp(p.lv).toLocaleString('tr-TR')+' TP • kendi seviyende yaklaşık '+Math.ceil((xp(p.lv)-p.xp)/100)+' av kaldı.')+'</p>'+btn(p.companion?'Yoldaşı uğurla':'Yoldaş çağır • Sv. 5',()=>send('ally'),p.lv<5)+'<p>Bozkurt, yaratıklara verdiğin hasarı %12 artırır.</p>';
  ['Güç','Dayanıklılık','Çeviklik'].forEach((n,j)=>h+=row(n+' '+p.s[j],btn('+',()=>send('stat',j),!p.points)));
  h+='<h3>Seviye ödülleri</h3>'+unlocks.map(([lv,t])=>row((lv<=p.lv?'◆ ':'◇ ')+lv+' · '+t)).join('')
@@ -517,7 +661,7 @@ function refresh(){
  }
  if(k==='j'&&p.respawn){h='<p>Köye dönünce görevlerin burada görünecek.</p>'}else if(k==='j'&&p.visit){h='<h3>Erdek Kış Meydanı</h3><p>Bu alanda gezebilir ve ışıklandırmayı değiştirebilirsin. Av bölgesi 40. seviyede açılır.</p>'+btn('Bölgeme dön',()=>{send('travel',p.back);close()})}else if(k==='j'){
  const state=Marmara.questState(p);
- h=claimBar()+'<h3>'+l[0]+' · '+l[4]+'</h3><p>'+l[5]+'</p>'+progress()+'<p></p>';
+ h=claimBar()+(i===0?edincikJobsHtml():'')+'<h3 id="haydarMain">'+l[0]+' · '+l[4]+'</h3><p>'+l[5]+'</p>'+progress()+'<p></p>';
  if(!p.taken[i])h+=btn('Görevi al',()=>send('takeQuest'))+'<p>Görevi aldığında av sayacı başlar. Ana ödül '+A.prize(p)+' TP.</p>';
  else if(!q[3]){
  const missing=[];

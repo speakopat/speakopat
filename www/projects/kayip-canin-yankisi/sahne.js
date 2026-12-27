@@ -10,6 +10,7 @@ async function atlas(src){
  const im=new Image();im.src=src;await im.decode();
  return [0,1,2,3].map(i=>{let c=document.createElement('canvas');c.width=c.height=512;let w=im.width/2,h=im.height/2;c.getContext('2d').drawImage(im,i%2*w+3,(i>>1)*h+3,w-6,h-6,0,0,512,512);let m=new T.CanvasTexture(c);m.colorSpace=T.SRGBColorSpace;m.wrapS=m.wrapT=T.RepeatWrapping;m.anisotropy=8;return m})
 }
+if(typeof KADRO!=='undefined'&&KADRO.ready)await KADRO.ready;
 const [[stone,grass,tile,plaster],leaves]=await Promise.all([atlas(B105_ATLAS),atlas(KORU)]);
 const [timber,silk,mail,water]=await atlas(IPEK);const wellWater=water.clone();wellWater.repeat.set(1.2,1.2);wellWater.needsUpdate=true;water.repeat.set(28,18);
 const geo={},mats={};
@@ -557,7 +558,7 @@ function build(i){
  a.count=n;env.add(a)}
  }
 }
-function appearance(a){return JSON.stringify([a.c,a.dress,a.gear,a.charms,!!a.spouse])}
+function appearance(a){return JSON.stringify([a.c,a.dress,a.gear,a.charms,!!a.spouse,a.hero??-1])}
 // Anatomical profiles use half width, half depth, and sagittal offset in world units.
 // Reflections: narrow warm key and broad cool skylight for brushed metal.
 const pixels=new Uint8Array(256*128*4);
@@ -682,8 +683,11 @@ function avatar(c,plus=0,npc=false,look={}){
  const outfit=look.dress,bride=outfit==='gelinlik',suit=outfit==='smokin',armed=!outfit&&!npc,female=c%2;
  const wt=look.gear?.[0].tier||0,at=look.gear?.[1].tier||0,ap=look.gear?.[1].plus||0;
  const root=group(scene),body=group(root),pelvis=group(body,0,1.02),torso=group(pelvis,0,.095),head=group(torso,0,.596,.039);
- const skin=mat([0xb97754,0xeab595,0xb57456,0xe2ad88][c]),hair=mat([0x563930,0x45323a,0xd1d4de,0xa37154][c],locks);
- const cloth=mat(look.t?0x59232a:[0xa73822,0x4967ac,0x9039a9,0x15a8a3][c],silk),dark=mat(0x29252b,hide),leather=mat(0xc69570,hide);
+ const heroIdx=!look.t&&!npc&&Number.isInteger(look.hero)&&look.hero>=0?look.hero:-1;
+ const heroData=heroIdx>=0&&typeof KADRO!=='undefined'?KADRO.get(heroIdx):null;
+ const heroGeom=heroData?KADRO.geometry(heroIdx,T):null;
+ const skin=mat(heroData?.neck||[0xb97754,0xeab595,0xb57456,0xe2ad88][c]),hair=mat([0x563930,0x45323a,0xd1d4de,0xa37154][c],locks);
+ const cloth=mat(look.t?0x59232a:heroData?.col||[0xa73822,0x4967ac,0x9039a9,0x15a8a3][c],silk),dark=mat(0x29252b,hide),leather=mat(0xc69570,hide);
  const trim=mat(look.t?0x988473:at?shades[at]:0xd3a15d,null,.55,.065+ap*.022),plate=mat(0xd6e4fc,scales,.36,.009),
  chest=mat(look.t?0x867c8c:at?shades[at]:[0xf0efee,0xadcaff,0xd6bbf7,0x8deee7][c],breast,.26,.004),gem=mat(roles[c][2],null,.2,.55);
  const ivory=mat(0xfffaf3,null,0,.12),black=mat(0x171a23),lapel=mat(0x343742,null,.25),lace=mat(0xffedc7,null,.15,.16);
@@ -771,11 +775,13 @@ function avatar(c,plus=0,npc=false,look={}){
    lock(head,trim,[[sign*.09,.184,0],[sign*.168,.228,-.034],[sign*.182,.316,-.103],[sign*.145,.391,-.174]],.047)
   }
   bar(head,trim,[0,.212,.132],[0,.015,.114],.022,.24)
- }else sculpt(head,c,skin,hair,female);
+ }else if(!heroGeom)sculpt(head,c,skin,hair,female);
  if(armed&&look.charms?.[0]){
-  shell(head,plate,[[.202,.143,.154],[.26,.14,.149],[.305,.109,.132],[.345,.002,.004]]);
-  shell(head,trim,[[.198,.145,.159],[.215,.145,.159]]);
-  box(head,gem,0,.21,.159,.04,.04,.016).rotation.z=PI/4
+  const helm=heroGeom&&heroData?.c&&heroData.c[0]>.13?group(head):head;
+  if(helm!==head){const hs=Math.min(1.22,heroData.c[0]/.125);helm.scale.set(hs,1,hs)}
+  shell(helm,plate,[[.202,.143,.154],[.26,.14,.149],[.305,.109,.132],[.345,.002,.004]]);
+  shell(helm,trim,[[.198,.145,.159],[.215,.145,.159]]);
+  box(helm,gem,0,.21,.159,.04,.04,.016).rotation.z=PI/4
  }
  if(armed&&look.charms?.[3]){
   for(let sign of [-1,1])bar(chestpiece,brass,[sign*.11,.54,.113],[0,.34,.193],.008);
@@ -791,6 +797,7 @@ function avatar(c,plus=0,npc=false,look={}){
   shell(chestpiece,trim,[[.511,.18,.16],[.519,.18,.16]]);
  }
  batch(head);batch(chestpiece);batch(belt);
+ if(heroGeom){const hm=new T.Mesh(heroGeom,KADRO.material(T,reflections,!!heroData.ds));hm.castShadow=hm.receiveShadow=true;head.add(hm)}
  for(let i=0;i<2;i++){
   const s=i?1:-1,arm=group(torso,s*width,.47),elbow=group(arm,0,-.322),hand=group(elbow,0,-.286),leg=group(pelvis,s*(bride?.076:.105),0),shin=group(leg,0,-.488),foot=group(shin,0,-.431);
   arms.push(arm);legs.push(leg);feet.push(shin);boots.push(foot);elbows.push(elbow);hands.push(hand);

@@ -22,15 +22,23 @@ const lands=[
 const unlocks=[[1,'İlk beceri ve taş avı'],[4,'İkinci beceri'],[5,'Yol arkadaşı'],[9,'Üçüncü beceri'],[10,'Lonca kurma ve Bandırma'],[15,'Karşılıklı düello'],[16,'Dördüncü beceri'],[25,'At çağırma'],[30,'Evlilik ve eşe ışınlanma'],[99,'Son çanı çalma']];
 const wedding=(p,o)=>p.ring&&p.lv>=30&&o.lv>=30&&!p.spouse&&!o.spouse&&
  ((p.dress==='smokin'&&o.dress==='gelinlik')||(o.dress==='smokin'&&p.dress==='gelinlik'))&&p.wardrobe?.includes(p.dress)&&o.wardrobe?.includes(o.dress);
-const chances=[100,92,83,73,62,51,40,30,20], min=i=>i?i*10:1, xp=A.xp;
+const chances=[100,92,83,73,62,51,40,30,20], min=i=>i?i*10:1, xp=A.xp, jobs=A.jobs;
+function jobReward(p,job){
+ const lv=Math.max(1,Math.min(99,p?.lv||1));
+ return {xp:lv>=99?0:Math.round(xp(Math.min(lv,job.lv))*job.xpRate),gold:job.gold,ore:job.ore,hp:job.hp||0,mp:job.mp||0}
+}
+function jobReady(p,idx){
+ const job=jobs[idx],st=p?.jobs?.[idx];
+ return !!(p&&p.zone===0&&!p.visit&&job&&st&&st.stage===1&&st.n>=job.need)
+}
 const people=[['Rehber',-3,-3],['Demirci',5,-2],['Tüccar',-6,1],['Balıkçı',-9,9],['Ocak',9,6]];
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z), clamp=(x,a,b)=>Math.max(a,Math.min(x,b)),clean=(s,n=16)=>String(s||'').replace(/[^\p{L}\d _-]/gu,'').trim().slice(0,n);
 const stats=p=>({hp:280+12*(p.charms?.[3]||0)+32*p.lv+15*p.s[1]+(p.gear[1].tier+1)*(42+12*p.gear[1].plus),mp:100+p.lv*4,
  atk:Math.round((26+p.lv*3.6+p.s[0]*2+(p.gear[0].tier+1)*13)*(1+.11*p.gear[0].plus)),def:2*(p.charms?.[0]||0)+p.lv+(p.gear[1].tier+1)*(4+p.gear[1].plus*1.2),crit:.08+.006*(p.charms?.[2]||0)+p.s[2]*.004+(p.c===1?.12:0)});
 const news=(p,m)=>{p.logs.push(m);if(p.logs.length>8)p.logs.shift()};
 const gear=(slot,tier=0,plus=0)=>({slot,tier,plus});
-function character(id,name,c){
- const p={pace:3,id,name:clean(name)||'Gezgin',c:roles[c]&&Number.isInteger(c)?c:0,lv:1,xp:0,zone:0,x:0,z:3,yaw:Math.PI,gold:160,ore:2,pots:[12,8],s:[0,0,0],points:0,ranks:[1,1,1,1],sp:0,
+function character(id,name,c,hero=-1){
+ const p={pace:3,id,name:clean(name)||'Gezgin',c:roles[c]&&Number.isInteger(c)?c:0,hero:Number.isInteger(hero)&&hero>=0&&hero<65?hero:-1,lv:1,xp:0,zone:0,x:0,z:3,yaw:Math.PI,gold:160,ore:2,pots:[12,8],s:[0,0,0],points:0,ranks:[1,1,1,1],sp:0,
  gear:[gear(0),gear(1)],bag:[],quests:lands.map(()=>[0,0,0,0]),horse:false,logs:[],ring:false,wardrobe:[],dress:'',spouse:'',guild:'',party:'',duel:'',cd:[0,0,0,0],cool:0,buff:0,pot:0,respawn:0,target:'',to:null,walk:[0,0],hit:0,act:0,run:false,invite:null};
  A.init(p);Object.assign(p,{hp:stats(p).hp,mp:stats(p).mp});news(p,'Haydar seni çeşmede bekliyor. Görev günlüğü için J.');return p;
 }
@@ -67,7 +75,8 @@ function questState(p){
  const i=p.zone,q=p.quests[i],route=p.routes[i];
  const complete=q[0]>=5&&q[1]>=1&&q[2]>=1;
  const locked=i===9&&(p.lv<99||p.quests.slice(0,9).some(a=>!a[3]));
- return {complete,locked,main:!!(p.taken[i]&&!q[3]&&complete&&!locked),map:route.stage===1&&route.visited.length===3,hunt:route.hunt>=10}
+ const readyJobs=i===0&&!p.visit&&Array.isArray(p.jobs)?jobs.filter(j=>jobReady(p,j.index)).map(j=>j.index):[];
+ return {complete,locked,main:!!(p.taken[i]&&!q[3]&&complete&&!locked),map:route.stage===1&&route.visited.length===3,hunt:route.hunt>=10,jobs:readyJobs}
 }
 const limits={x:1056,north:-2102,south:10};
 function waypoints(i){
@@ -202,7 +211,7 @@ function botOffer(p,b,kind,a){
 }
 
 
- function connect(p){p.chatAt=0;p.x=clamp(p.x,-limits.x,limits.x);p.z=clamp(p.z,limits.north,limits.south);A.init(p);arena.cancel(p);
+ function connect(p){p.hero=Number.isInteger(p.hero)&&p.hero>=0&&p.hero<65?p.hero:-1;p.chatAt=0;p.x=clamp(p.x,-limits.x,limits.x);p.z=clamp(p.z,limits.north,limits.south);A.init(p);arena.cancel(p);
  if(/^bot[0-9]_/.test(p.spouse)){visitors(+p.spouse[3]);const b=P[p.spouse];if(b?.bot){b.spouse=p.id;b.dress=p.dress==='gelinlik'?'smokin':'gelinlik'}}
  if(p.duel?.startsWith('bot'))p.duel='';
  P[p.id]=p;active.add(p.id);return p}
@@ -210,6 +219,18 @@ function botOffer(p,b,kind,a){
  function leave(p){arena.leave(p);if(P[p.duel])P[p.duel].duel='';p.duel='';p.invite=null;stop(p);active.delete(p.id)}
  function fx(p,type,val,color,e=null){effects.push({foe:e?{x:e.x,z:e.z}:null,travel:e?(p.c>=2?.21+dist(p,e)*.026:p.c===1?.174:.245):0,owner:p.id,id:seq++,x:p.x,z:p.z,zone:p.zone,type,val,color});if(effects.length>80)effects.shift()}
  const allies=p=>live().filter(a=>a.zone===p.zone&&!a.respawn&&!a.visit&&!arena.inside(a)&&(p===a||p.party&&a.party===p.party&&dist(a,p)<25));
+ function jobStep(p,type,meta){
+ if(!p||p.bot||p.zone!==0||p.visit||p.respawn||!Array.isArray(p.jobs))return;
+ for(const job of jobs){
+  const st=p.jobs[job.index];
+  if(!st||st.stage!==1||st.n>=job.need||job.type!==type)continue;
+  if(type==='skill'&&job.slot!==meta)continue;
+  if(type==='buy'&&job.item==='pot'&&meta!==0&&meta!==1)continue;
+  st.n=Math.min(job.need,st.n+1);
+  if(st.n>=job.need){news(p,'✓ '+job.title+' hazır! Teslim için J.');fx(p,'ring',2,'#75f7d8')}
+  else news(p,job.title+' · '+st.n+'/'+job.need);
+ }
+ }
  function reward(p,e){
  const z=zones[p.zone],i=p.zone,stone=e.t==='stone',boss=e.t==='boss';e.dead=boss?35:stone?25:9;e.aggro='';
  if(stone&&i===0)for(const m of z.m)if(m.guardian===e.id)m.hp=0;
@@ -217,12 +238,14 @@ function botOffer(p,b,kind,a){
  let q=o.quests[i],k=boss?2:stone?1:0;
  if(o.taken[i]&&!q[3]&&e.t!=='guard')q[k]=Math.min(k?1:5,q[k]+1);
  let route=o.routes[i];if(e.t==='mob'&&route.hunt>=0)route.hunt=Math.min(10,route.hunt+1);
+ jobStep(o,e.t);
  const value=Math.round(A.hunt(o,e)*(o===p?1:.82)*(allies(p).length>1?1.12:1));grant(o,value);
  if(o.lv<99)fx(o,'text','+'+value+' TP','#9bffd3');
  });
  const g=Math.round((12+e.lv*2)*(stone?6:boss?9:1));p.gold+=g;
- if(stone||boss||Math.random()<.24){
- const drop={id:'d'+seq++,x:e.x,z:e.z,owner:p.id,life:50,ore:stone?5:boss?3:1,item:(stone||boss||Math.random()<.3)?gear(Math.random()<.5?0:1,i,boss?2:Math.random()<.25?1:0):null};z.drops.push(drop);
+ const needLoot=i===0&&Array.isArray(p.jobs)&&p.jobs.some((st,idx)=>st.stage===1&&jobs[idx].type==='loot'&&st.n<jobs[idx].need);
+ if(stone||boss||Math.random()<(needLoot?.55:.3)){
+ const drop={id:'d'+seq++,x:e.x,z:e.z,owner:p.id,life:75,ore:stone?5:boss?3:1,item:(stone||boss||Math.random()<.3)?gear(Math.random()<.5?0:1,i,boss?2:Math.random()<.25?1:0):null};z.drops.push(drop);
  news(p,'Ganimet düştü. Yaklaş ve F ile al.')}
  fx(p,'text','+'+g+' altın','#ffdd70');
  }
@@ -232,9 +255,13 @@ function botOffer(p,b,kind,a){
  const amount=Math.max(1,Math.round(n*(crit?1.75:1)*(.92+.16*Math.random())));
  e.hp=Math.max(0,e.hp-amount);e.hit=.16;fx({...e,zone:p.zone},'text',amount+(crit?'!':''),crit?'#ffd257':'#fff1d0');
  if(e.t==='stone'){
+  let spawned=null;
   while(e.hp>0&&e.wave<3&&e.hp/e.max<=.75-.25*e.wave){
     e.wave++;news(p,'Taş çatladı. Muhafızlar uyandı!');
-    for(let k=0;k<2;k++){let a=k*Math.PI+e.wave;spawn(p.zone,'guard',e.x+Math.cos(a)*3,e.z+Math.sin(a)*3,e.lv,e.id).aggro=p.id}
+    for(let k=0;k<2;k++){let a=k*Math.PI+e.wave;const g=spawn(p.zone,'guard',e.x+Math.cos(a)*3,e.z+Math.sin(a)*3,e.lv,e.id);g.aggro=p.id;if(!spawned)spawned=g}
+  }
+  if(spawned&&p.zone===0&&!p.visit&&p.target===e.id&&Array.isArray(p.jobs)&&jobs.some(j=>j.type==='guard'&&p.jobs[j.index]?.stage===1&&p.jobs[j.index].n<j.need)){
+    p.target=spawned.id;news(p,'Hedef uyanan muhafıza çevrildi!');
   }
  }else if(e.t)e.aggro=p.id;
  if(e.hp<=0){
@@ -254,13 +281,15 @@ function botOffer(p,b,kind,a){
  if(friendly){for(const a of (c===3||c===0?allies(p):[p])){
  if(k===2)a.buff=7+rank*1.6;
  else a.hp=Math.min(stats(a).hp,a.hp+stats(a).hp*.38*rank)
- }return}
+ }jobStep(p,'skill',k);return}
  p.yaw=Math.atan2(e.x-p.x,e.z-p.z);
  if(c<=1&&dist(e,p)>3){Object.assign(p,outside(e.x-1.6*Math.sin(p.yaw),e.z-1.6*Math.cos(p.yaw),obstacles(p.zone)))}
  fx(p,'ring',k,roles[c][2],e);
  const dmg=stats(p).atk*rank*[1.85,2.45,0,3.6][k]*(c===1?1.14:1);
  const targets=e.t&&(k===3||c===0||c===3)?z.m.filter(m=>m.hp>0&&dist(m,e)<(k===3?6:3.5)):[e];
- for(const a of targets){damage(p,a,dmg,k);if(a.t){if(c===1&&k===1)a.poison=4;if(c===3||k===3)a.slow=3}}
+ let landed=false;
+ for(const a of targets){if(a.hp>0){if(a.t)landed=true;damage(p,a,dmg,k);if(a.t){if(c===1&&k===1)a.poison=4;if(c===3||k===3)a.slow=3}}}
+ if(landed)jobStep(p,'skill',k);
  if(c===2&&k===1)p.hp=Math.min(stats(p).hp,p.hp+dmg*.5);
  }
  function travel(p,i,x=0,z=3){
@@ -268,10 +297,10 @@ function botOffer(p,b,kind,a){
  arena.cancel(p);stop(p);p.visit=false;p.zone=i;p.x=x;p.z=i===4&&z===3?7.6:z;news(p,lands[i][0]+' • '+lands[i][1])
  }
  function collect(p){
- const z=zones[p.zone],d=z.drops.find(a=>dist(a,p)<6&&(a.owner===p.id||a.life<30));
+ const z=zones[p.zone],d=z.drops.filter(a=>dist(a,p)<8&&(a.owner===p.id||a.life<30)).sort((a,b)=>dist(a,p)-dist(b,p))[0];
  if(!d)return news(p,'Yakında toplayabileceğin ganimet yok.');
  if(d.item&&p.bag.length>=30)return news(p,'Çantanda yer aç.');
- fx(p,'loot',0,'#ffcc75');z.drops.splice(z.drops.indexOf(d),1);p.ore+=d.ore;if(d.item)p.bag.push(d.item);news(p,'+'+d.ore+' cevher'+(d.item?' ve yeni ekipman':''))
+ fx(p,'loot',0,'#ffcc75');z.drops.splice(z.drops.indexOf(d),1);p.ore+=d.ore;if(d.item)p.bag.push(d.item);news(p,'+'+d.ore+' cevher'+(d.item?' ve yeni ekipman':''));jobStep(p,'loot')
  }
  const cost=n=>[70*(n+1)*(n+1),2+n,chances[n]];
  function act(p,a){
@@ -294,17 +323,24 @@ function botOffer(p,b,kind,a){
   if(!p.visit){p.back=p.zone;stop(p);arena.cancel(p);p.zone=4;p.x=0;p.z=7.6;p.yaw=Math.PI;p.visit=true;news(p,'Erdek Kış Meydanı • Ziyaretçi • M ile geri dön.')}
   return
  }
- if(p.visit&&!['walk','go','travel','say','cancel','practice','review','choice','level','wear','horse','ally','letter','split'].includes(op))return news(p,'Meydan ziyareti • M ile bölgenize dönün.');
+ if(p.visit&&!['walk','go','travel','say','cancel','practice','review','choice','level','wear','horse','ally','letter','split','hero'].includes(op))return news(p,'Meydan ziyareti • M ile bölgenize dönün.');
  const trial=()=>{if(proof)return true;arena.ask(p,op,b);return false};
  switch(op){
  case 'level': if([...A.levels,'Auto'].includes(b)){arena.cancel(p);p.study.level=b}break;
- case 'practice':case 'review':if(!proof)arena.ask(p,op);break;
+ case 'practice':case 'review':if(!proof)arena.ask(p,op);else jobStep(p,'grammar');break;
  case 'arena':arena.start(p,null,b,c);break;
  case 'takeQuest':if(!p.taken[i]&&!q[3]&&trial()){p.taken[i]=true;news(p,lands[i][0]+' • Görev alındı.')}break;
  case 'scout':if(!route.stage&&trial()){route.stage=1;news(p,'Üç işaret taşını bul.')}break;
  case 'delivery':if(questState(p).map&&trial()){route.stage=2;p.gold+=190*(i+1);p.ore+=4;grant(p,A.prize(p,op));news(p,'Haritacı defterini mühürledi. +4 cevher.')}break;
  case 'contract':if(route.hunt<0&&trial()){route.hunt=0;news(p,'Av emri alındı. On yaratık avla.')}break;
  case 'bounty':if(questState(p).hunt&&trial()){route.hunt=-1;route.runs++;p.gold+=80*(i+1);p.ore+=2;grant(p,A.prize(p,op));news(p,'Av emri tamamlandı. +2 cevher.')}break;
+ case 'jobTake':{if(!Number.isInteger(b)||b<0||b>=jobs.length)return;if(i!==0||p.visit)return news(p,'Bu görev yalnızca Edincik’te alınır.');
+ const job=jobs[b],st=p.jobs?.[b];if(!st||st.stage!==0)return;if(p.lv<job.lv)return news(p,'Bu görev '+job.lv+'. seviyede açılır.');
+ if(!trial())return;st.stage=1;st.n=0;news(p,'Edincik · '+job.title+' alındı.');break}
+ case 'jobTurn':{if(!Number.isInteger(b)||b<0||b>=jobs.length)return;if(i!==0||p.visit)return news(p,'Bu görev Edincik’te teslim edilir.');
+ const job=jobs[b],st=p.jobs?.[b];if(!st||st.stage!==1||st.n<job.need)return news(p,'Önce görev hedefini tamamla.');
+ if(!trial())return;st.stage=2;st.n=job.need;const rw=jobReward(p,job);p.gold+=rw.gold;p.ore+=rw.ore;if(rw.hp)p.pots[0]+=rw.hp;if(rw.mp)p.pots[1]+=rw.mp;grant(p,rw.xp);
+ fx(p,'ring',2,'#75f7d8');news(p,job.title+' · +'+rw.gold+' altın, +'+rw.ore+' cevher'+(rw.hp+rw.mp?', +'+(rw.hp+rw.mp)+' iksir':'')+(rw.xp?', +'+rw.xp+' TP':''));break}
  case 'ally':if(p.lv>=5)p.companion=!p.companion;break;
  case 'letter':if(o&&o!==p&&(active.has(b)||o.bot)&&typeof c==='string'&&c.trim()){
  if(o.bot)replies.push({p,b:o,text:c.slice(0,110),pm:true,at:time+1.7});else news(o,'[Özel] '+p.name+' › '+c.slice(0,110));
@@ -314,7 +350,7 @@ function botOffer(p,b,kind,a){
 
  case 'walk':stop(p);p.walk=[clamp(Number(b)||0,-1,1),clamp(Number(c)||0,-1,1)];break;
  case 'go':if(Number.isFinite(b)&&Number.isFinite(c)){stop(p);p.to={x:clamp(b,p.visit?-10:-limits.x,p.visit?10:limits.x),z:clamp(c,p.visit?-8:limits.north,limits.south)}}break;
- case 'attack':{const e=b?target(p,b):near(p,z.m);if(e){stop(p);p.target=e.id}break}
+ case 'attack':{const e=b?target(p,b):near(p,z.m.filter(m=>dist(p,m)<=24));if(e){stop(p);p.target=e.id}else if(!b)news(p,'Yakında düşman yok. Önce yaklaş veya J’den hedef seç.');break}
  case 'skill':if(Number.isInteger(b))cast(p,b);break;
  case 'pot':if((b===0||b===1)&&p.pots[b]&&p.pot<=0){p.pots[b]--;fx(p,'pot',b,b?'#55aaff':'#fa6f61');p.pot=2;let key=b?'mp':'hp';p[key]=Math.min(s[key],p[key]+s[key]*.55)}break;
  case 'pick':collect(p);break;
@@ -334,11 +370,12 @@ function botOffer(p,b,kind,a){
  if(!price||p.wardrobe.includes(b))return;
  if(p.gold<price)return news(p,'Altın yetersiz.');
  p.gold-=price;p.wardrobe.push(b);news(p,'Yeni kıyafet çantanda. Giymek için I.');break}
+ case 'hero':{const h=b===-1?-1:Number.isInteger(b)&&b>=0&&b<65?b:null;if(h!==null){p.hero=h;news(p,h<0?'Varsayılan sınıf yüzüne dönüldü.':'Kahraman görünümü güncellendi.')}break}
  case 'wear':if(b===''||p.wardrobe?.includes(b)){p.dress=b;news(p,b?'Düğün kıyafetin üzerinde.':'Zırhın yeniden görünüyor.')}break;
  case 'buy':{let price=[30,25,1200,230*(1+i),230*(1+i)][b];if(!Number.isInteger(b)||!price||p.gold<price||p.bag.length>=30)return news(p,'Altını ve çantanı kontrol et.');
- if(b===2&&p.ring)return;p.gold-=price;if(b<2)p.pots[b]+=5;else if(b===2)p.ring=true;else p.bag.push(gear(b-3,i));break}
+ if(b===2&&p.ring)return;p.gold-=price;if(b<2)p.pots[b]+=5;else if(b===2)p.ring=true;else p.bag.push(gear(b-3,i));jobStep(p,'buy',b);break}
  case 'gather':{const npc=people[b];if(![3,4].includes(b)||Math.hypot(p.x-npc[1],p.z-npc[2])>4)return news(p,'Önce noktaya yaklaş.');
- if(p.gather>0)return;p.gather=6;if(b===3){p.pots[0]++;p.gold+=30*(1+i);news(p,'Avını sattın ve bir can iksiri aldın.')}else{p.ore+=3;news(p,'+3 cevher çıkardın.')}break}
+ if(p.gather>0)return;p.gather=6;if(b===3){p.pots[0]++;p.gold+=30*(1+i);news(p,'Avını sattın ve bir can iksiri aldın.');jobStep(p,'fish')}else{p.ore+=3;news(p,'+3 cevher çıkardın.');jobStep(p,'mine')}break}
  case 'say':if(typeof b==='string'&&b.trim()){sayLine(p.name+' › '+b.slice(0,125));if(time>=(p.chatAt||0)&&b.trim().length>1){p.chatAt=time+9;replies.push({p,b:visitors(i)[(chatter++*3)%8],text:b.slice(0,125),at:time+1.7})}}break;
  case 'guild':if(p.lv>=10&&!p.guild&&clean(b).length>1&&!Object.values(P).some(a=>a.guild===clean(b)))p.guild=clean(b);else news(p,'Benzersiz bir ad ve 10. seviye gerekli.');break;
  case 'un':if(b==='party'||b==='guild')p[b]='';break;
@@ -392,6 +429,17 @@ function botOffer(p,b,kind,a){
  const route=p.routes[p.zone];if(route.stage===1)A.spots.forEach(([x,z],j)=>{
   if(!route.visited.includes(j)&&Math.hypot(p.x-x,p.z-z)<3.4){route.visited.push(j);news(p,A.landmarks[p.zone][j]+' • '+route.visited.length+'/3');fx(p,'ring',2,'#68fdd5')}
  });
+ if(p.zone===0&&!p.visit&&Array.isArray(p.jobs)){
+  for(const job of jobs){
+   const st=p.jobs[job.index];if(!st||st.stage!==1||st.n>=job.need)continue;
+   if(job.type==='visit'){
+    if(Math.hypot(p.x-job.x,p.z-job.z)<(job.r||4.5)){st.n=job.need;news(p,'✓ '+job.title+' hazır! Teslim için J.');fx(p,'ring',2,'#75f7d8')}
+   }else if(job.type==='route'){
+    const pt=job.pts[st.n];
+    if(pt&&Math.hypot(p.x-pt[0],p.z-pt[1])<4.5){st.n++;if(st.n>=job.need){news(p,'✓ '+job.title+' hazır! Teslim için J.');fx(p,'ring',2,'#75f7d8')}else{news(p,job.title+' · '+pt[2]+' ('+st.n+'/'+job.need+')');fx(p,'ring',2,'#68fdd5')}}
+   }
+  }
+ }
  if(p.walk[0]||p.walk[1])move(p,p.x+p.walk[0]*2,p.z+p.walk[1]*2,speed,dt);
  else if(p.to){if(!move(p,p.to.x,p.to.z,speed,dt))p.to=null}
  else if(p.target){
@@ -429,11 +477,11 @@ function botOffer(p,b,kind,a){
  })
  }
  function view(p,last=0){
- const others=live().filter(a=>a!==p&&!arena.inside(a)).concat(visitors(p.zone)).map(({id,bot,name,c,lv,x,z,yaw,hp,zone,run,act,horse,guild,party,duel,gear,dress,spouse,charms,companion})=>({id,bot,name,c,lv,x,z,yaw,hp,zone,run,act,horse,guild,party,duel,gear,dress,spouse,charms,companion}));
+ const others=live().filter(a=>a!==p&&!arena.inside(a)).concat(visitors(p.zone)).map(({id,bot,name,c,lv,x,z,yaw,hp,zone,run,act,horse,guild,party,duel,gear,dress,spouse,charms,companion,hero})=>({id,bot,name,c,lv,x,z,yaw,hp,zone,run,act,horse,guild,party,duel,gear,dress,spouse,charms,companion,hero}));
  return {p,match:arena.view(p),ranking:live().map(a=>[a.name,a.study.crowns,a.study.right]).sort((a,b)=>b[1]-a[1]||b[2]-a[2]).slice(0,10),others,zone:{m:zones[p.zone].m.filter(e=>!e.sector||dist(e,p)<100||p.target===e.id),drops:zones[p.zone].drops},chat,market,fx:effects.filter(f=>f.id>last&&f.zone===p.zone),last:seq-1}
  }
  return {connect,leave,act,tick,view,P,active,zones,market}
 }
-return {world,limits,waypoints,questState,roles,lands,people,unlocks,character,grant,stats,min,xp,dist,clamp,clean};
+return {world,limits,waypoints,questState,jobs,jobReward,jobReady,roles,lands,people,unlocks,character,grant,stats,min,xp,dist,clamp,clean};
 })();
 if(typeof module!=='undefined')module.exports=Marmara;

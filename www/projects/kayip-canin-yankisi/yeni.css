@@ -39,3 +39,34 @@ dialog::backdrop{backdrop-filter:blur(3px);background:#03081187}dialog header{ba
 #thread{max-height:180px;overflow:auto;overflow-wrap:anywhere}#offer{flex-wrap:wrap}#offer select{background:#15232c;color:#ffe5bc;padding:9px}
 #labels span.bot{font-size:11px;color:#d4efed;background:#0a172a72;border-radius:9px;padding:3px 7px;touch-action:none;user-select:none}
 #feed{overflow-wrap:anywhere}body.temiz #hud,body.temiz #labels{visibility:hidden}
+/* edincik-jobs */
+.jobBox{border:1px solid #c1995559;border-radius:8px;padding:12px 14px;margin-bottom:16px;background:linear-gradient(155deg,#102330,#0a151e)}
+.jobHead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.jobHead h3{margin:0}
+.jobTabs{display:flex;gap:6px;flex-wrap:wrap}
+#content .jobTabs button{margin:0;padding:6px 11px;font-size:12px;border-radius:16px}
+.jobTabs .onTab button{background:#e6c384;color:#1b1711;border-color:#ffe4ae;font-weight:bold}
+.jobCard{border:1px solid #86735b59;border-radius:6px;padding:10px 12px;margin-bottom:8px;background:#132430}
+.jobCard.isActive{border-color:#5ec4b688;background:#112932}
+.jobCard.isReady{border-color:#e7be65;background:#14312d;box-shadow:0 0 12px #ffbe4730}
+.jobCard.isDone{opacity:.82;background:#0e1c24}
+.jobTop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.jobTop strong{margin-right:auto;color:#ffebbf;font-weight:600}
+.jobLv{font-size:11px;padding:2px 7px;border-radius:10px;background:#0b1620;border:1px solid #c1995577;color:#f4cf87}
+.jobProg{font-size:12px;font-weight:600;color:#8be3bb}
+.jobCard.isReady .jobProg{color:#ffda88}
+#content .jobStory{margin:6px 0 8px;font-size:13px;line-height:1.45;color:#d6e2e4}
+.jobFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.jobMeta{display:flex;flex-direction:column;gap:2px;min-width:160px;flex:1}
+.jobMeta span{font-size:12px;color:#b8d7dd}
+#content .jobMeta small{font-size:11px;color:#d7b87f}
+#content .jobAct button{margin:0;white-space:nowrap}
+#content .jobTurnBtn button{background:#e6c384;color:#1b1711;border-color:#ffe4ae;font-weight:bold}
+#content .jobTurnBtn button:hover{background:#ffe4ae}
+.jobNext{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:6px;border:1px dashed #c1995559;background:#0c1923;font-size:12px;color:#c3d3d7;margin-top:6px}
+.jobNext strong{color:#f5d79e}
+.jobEmpty{font-size:13px;color:#b7c9ce}
+.trackAct{margin-top:7px;display:flex;gap:4px}
+.trackBtn{width:100%;padding:5px 8px;font-size:12px;border-radius:4px;border-color:#6bc6b8;background:linear-gradient(#1c4146,#102329);color:#e6fff9;font-weight:600}
+.trackBtn.readyBtn{background:linear-gradient(#f0ca7d,#c38c38);border-color:#ffe7b0;color:#1d150b}
+.dokun .trackBtn{min-height:36px;font-size:12px}

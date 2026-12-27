@@ -12,12 +12,40 @@ const tier=p=>levels.includes(p.study.level)?p.study.level:levels[p.lv<11?0:p.lv
 const bucket=levels.map(l=>bank.flatMap(([lev],i)=>lev===l?[i]:[]));
 const landmarks=[['Yel Değirmeni','Taş Han','Zeytin Geçidi'],['Mendirek','Gümrük Kulesi','Kuşaklı Han'],['Turna İskelesi','Sazlık Gözcüsü','Kuş Halkası'],['Şifa Pınarı','Kervan Köprüsü','Çınarlı Han'],['Fener Tepesi','Korsan İskelesi','Mermer Sarnıç'],['Tuz Kuyusu','Yitik Kervan','Kum Saati'],['Hadrian Sütunları','Agora','Batı Kapısı'],['Kestane Ocağı','Orman Gözcüsü','Sisli Geçit'],['Çan Kulesi','Yazıhane','Kemerli Avlu'],['Son Nöbet','Yankı Sütunu','Onuncu Kapı']];
 const spots=[[-44,-18],[43,-32],[0,-64]];
+const jobs=[
+ {index:0,lv:1,title:'Çeşmedeki Fısıltı',type:'visit',need:1,x:-14,z:-9,r:4.5,gold:45,ore:1,hp:2,mp:1,xpRate:.032,story:'Haydar, Derya’nın çeşmeden gelen sesinin eski kuyu taşından yankılandığını söylüyor. Köyün kuzeyindeki taş yığınına yürü ve izi yokla.',obj:'Kuzeydeki Eski Kuyu Taşına git'},
+ {index:1,lv:1,title:'Kıyıdaki Ağ',type:'fish',need:1,gold:50,ore:1,hp:2,mp:1,xpRate:.034,story:'Balıkçı, fırtına gecesi Derya’nın bakır düğmesinin ağlara takıldığını hatırlıyor. İskeleden bir kez olta atıp kıyı akıntısını yokla.',obj:'Balıkçıda avlan (F)'},
+ {index:2,lv:2,title:'Zeytinlikte İlk İz',type:'mob',need:3,gold:65,ore:1,hp:2,mp:1,xpRate:.038,story:'Zeytinliğin girişindeki yaban domuzları Derya’nın bıraktığı kurdeleyi çiğnemiş. Üç yaban domuzu temizleyip patikayı aç.',obj:'Yaban Domuzu avla'},
+ {index:3,lv:2,title:'Ocak Damarı',type:'mine',need:1,gold:60,ore:2,hp:1,mp:1,xpRate:.035,story:'Demirci, Derya’nın çatlak düdüğünün Edincik bakırından döküldüğünü söylüyor. Kıyı ocağından cevher çıkar.',obj:'Ocakta maden çıkar (F)'},
+ {index:4,lv:3,title:'Yol Azığı',type:'buy',item:'pot',need:1,gold:75,ore:1,hp:2,mp:2,xpRate:.032,story:'Tüccar, Derya’nın o gece yola çıkarken yanına iksir almadığını anlatıyor. Aynı hataya düşme; Tüccardan iksir tedarik et.',obj:'Tüccardan can veya ruh iksiri al'},
+ {index:5,lv:3,title:'İlk Darbe Talimi',type:'skill',slot:0,need:3,gold:80,ore:2,hp:2,mp:2,xpRate:.04,story:'Zeytinlik derinleştikçe sıradan vuruşlar yetmez. Derya’nın izini koruyan düşmanlara ilk becerini (1) üç kez isabet ettir.',obj:'1. beceriyle düşmana isabet ettir'},
+ {index:6,lv:4,title:'Kayıp Seyir Notu',type:'grammar',need:2,gold:90,ore:2,hp:1,mp:2,xpRate:.036,story:'Derya’nın defterinden kopan iki kâğıtta İngilizce denizcilik notları var. Gramer taliminde iki soruyu doğru çözüp notları aç.',obj:'Gramer taliminde doğru yanıt ver'},
+ {index:7,lv:4,title:'Topraktan Kalan',type:'loot',need:1,gold:95,ore:2,hp:2,mp:1,xpRate:.038,story:'Zeytinlikteki çatışmalardan sonra toprakta bakır kırıntıları parlıyor. Düşen bir ganimete yaklaşıp F ile topla.',obj:'Düşen ganimet topla (F)'},
+ {index:8,lv:5,title:'Üç Kıyı Noktası',type:'route',need:3,pts:[[-9,9,'Balıkçı İskelesi'],[9,6,'Bakır Ocağı'],[-3,-3,'Haydar’ın Çeşmesi']],gold:110,ore:2,hp:2,mp:2,xpRate:.04,story:'Derya’nın son akşamı köyde hangi sırayla dolaştığını çıkaralım. Önce iskeleye, sonra ocağa, ardından Haydar’ın çeşmesine uğra.',obj:'Sırayla uğra: İskele → Ocak → Çeşme'},
+ {index:9,lv:5,title:'Çatlak Yankı Taşı',type:'stone',need:1,gold:125,ore:3,hp:3,mp:2,xpRate:.046,story:'Zeytinliğin batısındaki Yankı Taşı gece boyunca uğuldamış. Taşı parçalayıp içinde hapsolan sesi serbest bırak.',obj:'Yankı Taşı kır'},
+ {index:10,lv:6,title:'Uyanan Muhafızlar',type:'guard',need:2,gold:135,ore:3,hp:3,mp:2,xpRate:.045,story:'Yankı Taşları çatladığında eski muhafızlar uyanıyor. Bir taşa vurup muhafızları uyandır ve ikisini alt et.',obj:'Taş Muhafızı yen'},
+ {index:11,lv:6,title:'Ustalık Vuruşu',type:'skill',slot:1,need:3,gold:130,ore:2,hp:2,mp:3,xpRate:.04,story:'İkinci becerin artık elinde. Zeytinlik avında ikinci becerini (2) üç kez başarıyla kullan.',obj:'2. beceriyi başarıyla kullan'},
+ {index:12,lv:7,title:'Değirmen Sırtı',type:'visit',need:1,x:-36,z:-22,r:5,gold:145,ore:2,hp:2,mp:2,xpRate:.036,story:'Haydar, Derya’nın rüzgârı dinlemek için sık sık batı sırtındaki değirmen yoluna çıktığını hatırladı. O noktayı yokla.',obj:'Batı Değirmen Sırtına git'},
+ {index:13,lv:7,title:'Kuzey Sürüsü',type:'mob',need:5,gold:155,ore:3,hp:3,mp:2,xpRate:.044,story:'Kuzey yamaçlarındaki domuz sürüsü Bandırma’ya giden patikayı tutmuş. Beş yaban domuzu avlayarak yolu aç.',obj:'Yaban Domuzu avla'},
+ {index:14,lv:8,title:'Kıyıdan Madene Rapor',type:'route',need:3,pts:[[-24,-18,'Batı Zeytinliği'],[24,-22,'Doğu Taşlığı'],[5,-2,'Demirci Tezgâhı']],gold:175,ore:3,hp:3,mp:2,xpRate:.042,story:'Batı ve doğu taşlıklarındaki yankı izlerini sırayla incele, ardından bulguları Demirciye ulaştır.',obj:'Sırayla gez: Batı → Doğu → Demirci'},
+ {index:15,lv:8,title:'İmbat’ın Ganimeti',type:'loot',need:2,gold:170,ore:3,hp:3,mp:2,xpRate:.042,story:'Taş kırıntıları arasında Derya’nın teknesi İmbat’a ait iki bakır parça parlıyor. İki ganimet topla.',obj:'Ganimet topla (F)'},
+ {index:16,lv:9,title:'Zeytinlik Bekçisinin Sırrı',type:'boss',need:1,gold:210,ore:4,hp:4,mp:3,xpRate:.048,story:'Kuzeydeki Zeytinlik Bekçisi, Derya’nın düdüğünü saklayan koruyucu. Onu alt et ve kuzey yolundaki gölgeyi dağıt.',obj:'Zeytinlik Bekçisini yen'},
+ {index:17,lv:9,title:'Kıyıdaki Çifte Hazırlık',type:'skill',slot:2,need:2,gold:190,ore:3,hp:2,mp:4,xpRate:.038,story:'Dokuzuncu seviyede koruyucu üçüncü becerin açıldı. Bandırma öncesi üçüncü becerini (3) iki kez etkinleştirip hazırlığını sına.',obj:'3. beceriyi kullan'},
+ {index:18,lv:10,title:'Bandırma’ya Mektup',type:'grammar',need:3,gold:220,ore:3,hp:3,mp:3,xpRate:.04,story:'Haydar’ın Kaptan Salih’e yollayacağı notta eski liman terimleri geçiyor. Gramer taliminde üç soruyu doğru yanıtla.',obj:'Gramer taliminde doğru yanıt ver'},
+ {index:19,lv:10,title:'İmbat’a Veda',type:'route',need:3,pts:[[0,-44,'Kuzey Gözcü Taşı'],[-9,9,'Edincik İskelesi'],[-3,-3,'Haydar’ın Yanı']],gold:240,ore:4,hp:4,mp:4,xpRate:.048,story:'Bandırma’ya geçmeden önce kuzey gözcü taşından körfeze bak, iskeleye in ve Haydar’a son selamı ver.',obj:'Sırayla gez: Kuzey Taşı → İskele → Haydar'}
+];
 function init(p){
  if(p.pace!==3){p.xp=p.lv===99?0:Math.round(xp(p.lv)*Math.max(0,Math.min(.999,(p.xp||0)/(100+p.lv*15))));p.pace=3}
  p.taken=p.quests.map((q,i)=>!!p.taken?.[i]||q.some(Boolean));
  p.routes??=p.quests.map(()=>({stage:0,visited:[],hunt:-1,runs:0}));
  p.study??={lv:0,level:'Auto',total:0,right:0,chain:0,best:0,wrong:[],recent:[],day:'',daily:0,streak:0,wins:0,loss:0,draw:0,crowns:0};
- p.friends??=[];p.mail??=[];p.companion??=false;
+ p.friends??=[];p.mail??=[];p.companion??=false;p.hero=Number.isInteger(p.hero)&&p.hero>=0&&p.hero<65?p.hero:-1;
+ p.jobs=jobs.map((j,idx)=>{
+  const u=Array.isArray(p.jobs)?p.jobs[idx]:null;
+  const stage=Number.isInteger(u?.stage)&&u.stage>=0&&u.stage<=2?u.stage:0;
+  const n=stage===2?j.need:stage===1&&Number.isInteger(u?.n)?Math.max(0,Math.min(j.need,u.n)):0;
+  return {stage,n}
+ });
 }
 const pick=arr=>arr[Math.floor(Math.random()*arr.length)];
 let uid=Date.now();
@@ -44,7 +72,7 @@ function create({P,stop,news,roles,stats,fx}){
  function ask(p,op,slot){
  const old=requests.get(p.id);if(old&&old.op===op&&old.slot===slot&&old.zone===p.zone&&op!=='practice'&&op!=='review')return;
  const q=question(p,op==='review');requests.set(p.id,{q,op,slot,zone:p.zone,item:op==='forge'?p.gear[slot]:null,plus:p.gear[slot]?.plus});
- p.test={...q.public,op};p.feedback=null;
+ p.test={...q.public,op,slot};p.feedback=null;
  }
  function respond(p,key,n){
  const r=requests.get(p.id);if(!r||key!==r.q.public.key||!Number.isInteger(n)||n<0||n>3)return;
@@ -59,7 +87,7 @@ function create({P,stop,news,roles,stats,fx}){
  const room={type,size,seats:[],round:0,scores:[0,0],age:0,clock:0,result:null,turn:0,log:[],level:tier(p)};
  for(let side=0;side<2;side++)for(let i=0;i<size;i++){
  const human=!i&&(side?o:p),c=human?human.c:(side*2+i)%4;
- const a={side,id:human?human.id:'a'+side+i,name:human?human.name:['Baran','Selvi','Özge','Yalaz','Uras','Cemre'][side*3+i],c,lv:human?human.lv:p.lv,bot:!human||!!human.bot,gear:human?human.gear:p.gear,x:(side?1:-1)*3.2,z:(i===0?0:i===1?-1:1)*2.6,yaw:side?-Math.PI/2:Math.PI/2,hp:100,max:100,cd:0,act:0,run:false,hit:0,walk:[0,0],target:'',spells:[0,0,0,0]};
+ const a={side,id:human?human.id:'a'+side+i,name:human?human.name:['Baran','Selvi','Özge','Yalaz','Uras','Cemre'][side*3+i],c,hero:human&&Number.isInteger(human.hero)?human.hero:-1,lv:human?human.lv:p.lv,bot:!human||!!human.bot,gear:human?human.gear:p.gear,x:(side?1:-1)*3.2,z:(i===0?0:i===1?-1:1)*2.6,yaw:side?-Math.PI/2:Math.PI/2,hp:100,max:100,cd:0,act:0,run:false,hit:0,walk:[0,0],target:'',spells:[0,0,0,0]};
  room.seats.push(a);
  if(human&&!human.bot){cancel(human);stop(human);human.walk=[0,0];human.invite=null;playing.set(human.id,room)}
  }
@@ -154,7 +182,7 @@ function create({P,stop,news,roles,stats,fx}){
  }
  return {ask,cancel,respond,start,leave,tick,action,view,inside:p=>playing.has(p.id)}
 }
-return {init,levels,kills,xp,hunt,prize,tier,landmarks,spots,create,count:bank.length}
+return {init,levels,kills,xp,hunt,prize,tier,landmarks,spots,jobs,create,count:bank.length}
 })();
 if(typeof module!=='undefined')module.exports=Meydan;
 
