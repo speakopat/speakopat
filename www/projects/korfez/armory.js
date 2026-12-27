@@ -7,8 +7,47 @@ const gunShopPos=[42,24];
 
 // Build Silahçı (Gun Shop) storefront marker on Erdek shopping street
 const gunShopSign=sign(scene,'Silahçı',gunShopPos[0]-.64,2.3,gunShopPos[1],2.6,.59,'#ffae52',pi/2);
-const gunShopRing=mesh(scene,new T.RingGeometry(1.22,1.36,36),new T.MeshBasicMaterial({color:0xff9c3b,side:T.DoubleSide}),gunShopPos[0],.065,gunShopPos[1]);
+const gunShopRing=mesh(scene,new T.RingGeometry(1.22,1.38,36),new T.MeshBasicMaterial({color:0xff9c3b,side:T.DoubleSide}),gunShopPos[0],.065,gunShopPos[1]);
 gunShopRing.rotation.x=-pi/2;
+const gunShopLamp=glow(scene,gunShopPos[0]-.5,2.5,gunShopPos[1],0xffaa44,2.2,.75);
+
+// Dynamic combat visual FX: muzzle flash point light & impact sparks
+const muzzleLight=new T.PointLight(0xffb454,0,11,1.6);
+scene.add(muzzleLight);
+let muzzleGlowTime=0;
+const sparkGeo=new T.BoxGeometry(.055,.055,.16);
+const sparkMat=new T.MeshBasicMaterial({color:0xffdd88,transparent:true,opacity:.95});
+const sparks=Array.from({length:18},()=>{
+ const m=new T.Mesh(sparkGeo,sparkMat.clone());m.visible=false;scene.add(m);
+ return {m,v:new V(),life:0}
+});
+let sparkIdx=0;
+function triggerMuzzleLight(p){
+ if(low)return;
+ muzzleLight.position.copy(p);muzzleLight.intensity=18;muzzleGlowTime=.065
+}
+function sparkBurst(p,count=6){
+ for(let i=0;i<count;i++){
+  const s=sparks[sparkIdx++%sparks.length];
+  s.m.position.copy(p);s.m.visible=true;s.life=.24+rnd()*.16;
+  const a=rnd()*TAU,spd=2.5+rnd()*5.2;
+  s.v.set(cos(a)*spd,1.4+rnd()*3.6,sin(a)*spd);
+  s.m.material.opacity=.95;s.m.rotation.set(rnd()*3,a,0)
+ }
+}
+function updateCombatFX(dt){
+ if(muzzleGlowTime>0){
+  muzzleGlowTime=max(0,muzzleGlowTime-dt);
+  muzzleLight.intensity=muzzleGlowTime>0?18*(muzzleGlowTime/.065):0
+ }
+ for(let s of sparks){
+  if(s.life<=0)continue;
+  s.life-=dt;
+  if(s.life<=0){s.m.visible=false;continue}
+  s.v.y-=14*dt;s.m.position.addScaledVector(s.v,dt);
+  s.m.material.opacity=clamp(s.life*3.5,0,1)
+ }
+}
 
 // World pickups: weapons (unlock permanently + full ammo) and armor/health kits (respawn in 120s)
 const worldPickups=[
@@ -34,9 +73,11 @@ for(let pk of worldPickups){
   box(g,0x64f0ff,0,.02,0,.22,.08,.2);
   box(g,0x64f0ff,0,.02,0,.08,.22,.2);
  }
- const ring=mesh(g,new T.TorusGeometry(.42,.035,7,20),new T.MeshBasicMaterial({color:col}),0,-.65,0);
+ const ring=mesh(g,new T.TorusGeometry(.46,.038,8,24),new T.MeshBasicMaterial({color:col}),0,-.68,0);
  ring.rotation.x=pi/2;
- glow(g,0,0,0,col,1.15);
+ const beam=mesh(g,new T.CylinderGeometry(.24,.36,2.1,14,1,true),new T.MeshBasicMaterial({color:col,transparent:true,opacity:.16,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}),0,.22,0);
+ pk.ring=ring;pk.beam=beam;
+ glow(g,0,0,0,col,1.35);
  pk.mesh=g;
 }
 
@@ -97,6 +138,8 @@ function openGunShop(){
 }
 
 function updatePickups(dt){
+ updateCombatFX(dt);
+ gunShopRing.scale.setScalar(1+.04*sin(clock*3.2));
  const p=here();
  for(let pk of worldPickups){
   if(pk.respawn>0)pk.respawn=max(0,pk.respawn-dt);
@@ -105,6 +148,7 @@ function updatePickups(dt){
   if(!pk.mesh.visible)continue;
   pk.mesh.rotation.y=clock*1.8;
   pk.mesh.position.y=.92+.1*sin(clock*3+pk.x);
+  if(pk.ring)pk.ring.scale.setScalar(1+.08*sin(clock*4+pk.z));
   if(!ride&&!board&&dist(p,pk.mesh.position)<1.35){
    if(pk.kind==='weapon'){
     const isNew=!weaponUnlocked(pk.id);

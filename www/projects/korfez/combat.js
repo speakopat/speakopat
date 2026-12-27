@@ -77,8 +77,10 @@ function shoot(){
   let dir=new V(-sin(a)*cos(t),sin(t),-cos(a)*cos(t)),{p,hit}=rayImpact(origin,dir,spec.range);
   let carPoint=hitRunner(origin,dir,spec.range);if(carPoint&&!hit){chaseDamage(spec.damage);p=carPoint}
   if(hit){if(encounter.includes(hit)&&!hitTimer)career.hits++;strikeHit(hit,a,spec.damage*(p.y>1.52?2:1),4.15);hitTimer=.17}
+  else if(typeof sparkBurst==='function'&&i===0)sparkBurst(p,4);
   let l=rays[i];l.geometry.setFromPoints([origin.clone().addScaledVector(dir,.58),p]);l.visible=true;l.material.opacity=.83
  }
+ if(typeof triggerMuzzleLight==='function')triggerMuzzleLight(origin);
  barrelKick=weapon===3?1:.59;if(typeof playGunshot==='function')playGunshot(weapon>=4?2:weapon);else{impact(.82);sound(weapon===3?55:90,.117)}
  if(!chase&&!encounter.length&&!heat)alertPolice()
 }
@@ -94,10 +96,13 @@ function combatUpdate(dt){
   item.rotation.x=reload?-.68:aiming||fire||cool>0?barrelKick*.19-tiltOffset:-1.27
  }
 }
+let sprintFov=0;
 function aimView(dt){
  shoulder=lerp(shoulder,!ride&&!board&&!swim&&!roll&&aiming&&weapon?1:0,1-Math.exp(-dt*15));
  if(shoulder<.001)shoulder=0;
- camera.fov=60-shoulder*(weapon===5?40:14);camera.updateProjectionMatrix()
+ const sprinting=!ride&&!board&&!swim&&!aiming&&walkSpeed>4.6;
+ sprintFov=lerp(sprintFov,sprinting?4.5:0,1-Math.exp(-dt*6));
+ camera.fov=60+sprintFov-shoulder*(weapon===5?40:14);camera.updateProjectionMatrix()
 }
 function shoulderView(){
  if(!shoulder)return;

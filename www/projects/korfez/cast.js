@@ -114,7 +114,8 @@ function animateCast(dt){
   }
   if(main||a.rag||a.fight||a.stagger||speed<.19)a.rig.original=Object.values(bind).map(b=>[b,b.quaternion.clone()]);
   const idleBlend=clamp(1-motion*3.5,0,1);
-  if(idleBlend>.01&&main&&!swim&&!a.rag&&!(isPlayer&&roll>0))restLimbs(a,clock*1.65,idleBlend);
+  if(idleBlend>.01&&!swim&&!a.rag&&!(isPlayer&&roll>0))restLimbs(a,clock*1.65,idleBlend*(main?1:.75));
+  if(sprint>.05&&!swim&&!a.rag&&!(isPlayer&&roll>0)&&bind.Spine)bind.Spine.rotation.x+=.13*sprint;
   pivot.rotation.set(-.53*reach,0,0);
   const squat=isPlayer&&typeof landSquash==='number'?landSquash:0;
   const totalCrouch=clamp(crouch+squat*.55,0,1.25);
