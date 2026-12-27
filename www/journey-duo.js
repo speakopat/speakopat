@@ -3,12 +3,13 @@
 function shuffle(a,r=Math.random){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function rounds(sections,lang,s,u,n,r=Math.random){
  const sec=sections[s];if(!sec)return [];
+ const transLang=lang==='tr'?'en':'tr';
  const pool=(u<0?sec.units:[sec.units[u]]).filter(Boolean).flatMap(x=>x.pairs);
- const unique=[...new Map(pool.map(p=>[p[lang],p])).values()],translations=[...new Set(unique.map(p=>p.tr))];
+ const unique=[...new Map(pool.map(p=>[p[lang],p])).values()],translations=[...new Set(unique.map(p=>p[transLang]))];
  if(translations.length<2)return [];
  return shuffle(unique,r).slice(0,n).map(p=>{
-  const wrong=shuffle(translations.filter(t=>t!==p.tr),r).slice(0,3),options=shuffle([p.tr,...wrong],r);
-  return {target:p[lang],options,correct:options.indexOf(p.tr)};
+  const wrong=shuffle(translations.filter(t=>t!==p[transLang]),r).slice(0,3),options=shuffle([p[transLang],...wrong],r);
+  return {target:p[lang],options,correct:options.indexOf(p[transLang])};
  });
 }
 function points(correct,elapsed,limit=20000){return correct?100+Math.max(0,Math.round(50*(1-Math.max(0,Math.min(limit,elapsed))/limit))):0;}
@@ -21,13 +22,13 @@ function create({app,sections,lang,esc}){
  '<label>Bölüm <select id="jd-s">'+sections.map((s,i)=>'<option value="'+i+'">'+esc(s.level)+' · '+(s.part+1)+'</option>').join('')+'</select></label>'+
  '<label>Ünite <select id="jd-u"></select></label><label>Soru sayısı <select id="jd-n"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label>'+
  '<button class="btn" data-jd="start">Yarışı başlat</button><p id="jd-msg" role="status"></p></div></div>';}
- function units(){const s=+document.getElementById('jd-s').value;document.getElementById('jd-u').innerHTML='<option value="-1">Tüm bölüm</option>'+sections[s].units.map((u,i)=>'<option value="'+i+'">'+(i+1)+' · '+esc(u.title[lang])+'</option>').join('');}
+ function units(){const s=+document.getElementById('jd-s').value,sec=sections[s]||sections[0];document.getElementById('jd-u').innerHTML='<option value="-1">'+(lang==='tr'?'Whole section':'Tüm bölüm')+'</option>'+sec.units.map((u,i)=>'<option value="'+i+'">'+(i+1)+' · '+esc(u.title[lang])+'</option>').join('');}
  function render(){
   if(!game){app.innerHTML=setup();units();document.getElementById('jd-s').onchange=units;return;}
   if(game.i>=game.qs.length){stop();app.innerHTML='<div class="j-wrap"><h1>Yarış tamamlandı</h1><div class="qcard">'+game.names.map((n,i)=>'<p><b>'+esc(n)+'</b> · '+game.scores[i]+' puan</p>').join('')+'<h2>'+esc(game.scores[0]===game.scores[1]?'Berabere':game.names[game.scores[0]>game.scores[1]?0:1])+'</h2></div><button class="btn" data-jd="restart">Yeniden oyna</button> '+link+'</div>';return;}
   const q=game.qs[game.i],finished=game.picks.every(x=>x!==null)||Date.now()>=deadline;
   app.innerHTML='<div class="j-wrap"><div class="j-summary"><b>Two Player · '+(game.i+1)+' / '+game.qs.length+'</b><span id="jd-time"></span></div>'+
-   '<h2>'+esc(q.target)+'</h2><p>Türkçe karşılığını seçin.</p><div class="jd-split">'+game.names.map((name,p)=>'<section class="qcard jd-panel"><h2>'+esc(name)+'</h2><b>'+game.scores[p]+' puan</b>'+
+   '<h2>'+esc(q.target)+'</h2><p>'+(lang==='tr'?'Choose the English meaning.':'Türkçe karşılığını seçin.')+'</p><div class="jd-split">'+game.names.map((name,p)=>'<section class="qcard jd-panel"><h2>'+esc(name)+'</h2><b>'+game.scores[p]+' puan</b>'+
    game.options[p].map((o,i)=>'<button class="btn alt jd-option" data-jd-player="'+p+'" data-jd-option="'+i+'" '+(game.picks[p]!==null||finished?'disabled':'')+'>'+esc(o)+'</button>').join('')+
    (game.picks[p]!==null?'<p role="status">Cevap kilitlendi.</p>':'')+'</section>').join('')+'</div>'+
    (finished?'<div class="qcard" role="status"><b>Doğru cevap · '+esc(q.options[q.correct])+'</b>'+game.names.map((n,p)=>'<p>'+esc(n)+' · +'+game.gains[p]+'</p>').join('')+'<button class="btn" data-jd="next">Devam</button></div>':'')+'<p>'+link+'</p></div>';

@@ -62,7 +62,8 @@ function complete(p,s,u,l,sections,award=true){
  return true;
 }
 function makeQuestion(pair,lang,type,all,ref,random=Math.random){
- const target=pair[lang],translation=pair.tr;
+ const transLang=lang==='tr'?'en':'tr';
+ const target=pair[lang],translation=pair[transLang];
  const words=target.split(/\s+/);
  if(type==='build'&&words.length<3)type='words';
  if(type==='build')return {type,ref,target,translation,tiles:shuffle(words.map((text,i)=>({text,i})),random)};
@@ -70,10 +71,10 @@ function makeQuestion(pair,lang,type,all,ref,random=Math.random){
  const wrong=[],seen=new Set([norm(translation)]),start=Math.floor(random()*all.length);
  // Sample a small pool of distractors instead of shuffling the entire course.
  for(let n=0;n<all.length&&wrong.length<12;n++){
-  const t=all[(start+n*97)%all.length].tr,k=norm(t);
+  const t=all[(start+n*97)%all.length][transLang],k=norm(t);
   if(!seen.has(k)){seen.add(k);wrong.push(t);}
  }
- if(wrong.length<3)for(const p of all){const k=norm(p.tr);if(!seen.has(k)){seen.add(k);wrong.push(p.tr);}if(wrong.length>=3)break;}
+ if(wrong.length<3)for(const p of all){const k=norm(p[transLang]);if(!seen.has(k)){seen.add(k);wrong.push(p[transLang]);}if(wrong.length>=3)break;}
  const options=shuffle([translation,...shuffle(wrong,random).slice(0,3)],random);
  return {type:type==='listen'?'listen':'words',ref,target,translation,options};
 }
@@ -116,7 +117,10 @@ function create({app,store,esc,lang,speak,addXP,track,sections,startSound,questi
  const save=()=>store.set(storageKey,p);
  const go=path=>{location.hash='#journey'+(path?'/'+path:'');};
  const link=(label,path,cls='btn alt')=>'<a class="'+cls+'" href="#journey'+(path?'/'+path:'')+'">'+esc(label)+'</a>';
- const unitTitle=u=>u.title[lang];
+ const transLang=lang==='tr'?'en':'tr',enUI=lang==='tr';
+ const uiLabels=enUI?{words:'Words',listen:'Listening',build:'Build sentences',speak:'Speaking',checkpoint:'Unit checkpoint'}:labels;
+ const unitTitle=u=>enUI?u.title.en+' ('+u.title.tr+')':u.title[lang];
+ const unitGram=u=>enUI?(u.grammar.tr||u.grammar.en):u.grammar[lang];
  const count=s=>p.done.filter(k=>k.startsWith(s+'/')).length;
  const total=s=>sections[s].units.length*lessonTypes.length;
  const current=()=>{
@@ -131,32 +135,32 @@ function create({app,store,esc,lang,speak,addXP,track,sections,startSound,questi
  }
  function home(s,page=0){
   const sec=sections[s],next=current();
-  return '<div class="j-wrap"><h1>🧭 Journey</h1><p class="muted">Bölümler, üniteler ve kısa derslerle '+(lang==='it'?'İtalyanca':'İngilizce')+' öğren.</p>'+
-   '<div class="j-summary"><b>'+p.done.length+' ders tamamlandı</b><span>⭐ '+p.xp+' Journey XP</span></div>'+
+  return '<div class="j-wrap"><h1>🧭 Journey</h1><p class="muted">'+(enUI?'Learn Turkish step by step with 10 sections, units, and bite-sized lessons (in English).':'Bölümler, üniteler ve kısa derslerle '+(lang==='it'?'İtalyanca':'İngilizce')+' öğren.')+'</p>'+
+   '<div class="j-summary"><b>'+p.done.length+(enUI?' lessons completed':' ders tamamlandı')+'</b><span>⭐ '+p.xp+' Journey XP</span></div>'+
    '<div class="row jd-actions"><a class="btn alt" href="#jduo">👥 Two Player</a><a class="btn alt" href="#jlive">📱 Live Code</a></div>'+
-   (next?link('Öğrenmeye devam et',next,'btn'):'<p>Yol tamamlandı!</p>')+' '+link('Hata tekrarı','review')+' '+link('Daily Refresh','daily')+
-   '<h2>Bölümler</h2>'+sectionMenu(s)+'<h2>Bölüm '+(s+1)+' · '+esc(sec.level)+' · '+(sec.part+1)+'</h2>'+
-   (!p.admitted.includes(s)?'<p>Bu bölüm kilitli. Önceki bölümü tamamla veya seviye testini geç.</p>'+link('Seviye testi','place/'+s,'btn'):'')+
-   (p.admitted.includes(s)?link('Bölüm tekrarı','refresh/'+s,'btn alt'):'')+
-   sec.units.slice(page*24,page*24+24).map((u,j)=>'<article class="j-unit"><h3>Ünite '+(page*24+j+1)+' · '+esc(unitTitle(u))+'</h3><p>'+esc(u.grammar[lang])+'</p>'+
-    link('Üniteyi aç','unit/'+s+'/'+(page*24+j),'btn sm')+'</article>').join('')+
-   '<div class="row">'+(page>0?link('Önceki sayfa','section/'+s+'/'+(page-1)):'')+
-   ((page+1)*24<sec.units.length?link('Sonraki sayfa','section/'+s+'/'+(page+1)):'')+'</div></div>';
+   (next?link(enUI?'Continue learning':'Öğrenmeye devam et',next,'btn'):'<p>'+(enUI?'Journey complete!':'Yol tamamlandı!')+'</p>')+' '+link(enUI?'Review mistakes':'Hata tekrarı','review')+' '+link('Daily Refresh','daily')+
+   '<h2>'+(enUI?'Sections':'Bölümler')+'</h2>'+sectionMenu(s)+'<h2>'+(enUI?'Section ':'Bölüm ')+(s+1)+' · '+esc(sec.level)+' · '+(sec.part+1)+'</h2>'+
+   (!p.admitted.includes(s)?'<p>'+(enUI?'This section is locked. Complete the previous section or pass the placement test.':'Bu bölüm kilitli. Önceki bölümü tamamla veya seviye testini geç.')+'</p>'+link(enUI?'Placement test':'Seviye testi','place/'+s,'btn'):'')+
+   (p.admitted.includes(s)?link(enUI?'Section refresh':'Bölüm tekrarı','refresh/'+s,'btn alt'):'')+
+   sec.units.slice(page*24,page*24+24).map((u,j)=>'<article class="j-unit"><h3>'+(enUI?'Unit ':'Ünite ')+(page*24+j+1)+' · '+esc(unitTitle(u))+'</h3><p>'+esc(unitGram(u))+'</p>'+
+    link(enUI?'Open unit':'Üniteyi aç','unit/'+s+'/'+(page*24+j),'btn sm')+'</article>').join('')+
+   '<div class="row">'+(page>0?link(enUI?'Previous page':'Önceki sayfa','section/'+s+'/'+(page-1)):'')+
+   ((page+1)*24<sec.units.length?link(enUI?'Next page':'Sonraki sayfa','section/'+s+'/'+(page+1)):'')+'</div></div>';
  }
  function unitView(s,u){
   const unit=sections[s]?.units[u];if(!unit)return home(0);
-  return '<div class="j-wrap">'+link('Bölüme dön','section/'+s)+' <h1>Ünite '+(u+1)+' · '+esc(unitTitle(unit))+'</h1>'+
-   '<p class="muted">'+esc(unit.grammar[lang])+'</p>'+link('Ünite rehberi','guide/'+s+'/'+u,'btn sm')+
+  return '<div class="j-wrap">'+link(enUI?'Back to section':'Bölüme dön','section/'+s)+' <h1>'+(enUI?'Unit ':'Ünite ')+(u+1)+' · '+esc(unitTitle(unit))+'</h1>'+
+   '<p class="muted">'+esc(unitGram(unit))+'</p>'+link(enUI?'Unit guide':'Ünite rehberi','guide/'+s+'/'+u,'btn sm')+
    '<div class="j-path">'+lessonTypes.map((type,l)=>{
     const done=p.done.includes(key(s,u,l)),open=accessible(p,s,u,l,sections);
-    return open?link((done?'✓ ':'▶ ')+labels[type],'lesson/'+key(s,u,l),'j-node '+(done?'done':'')):'<div class="j-node locked">🔒 '+labels[type]+'</div>';
+    return open?link((done?'✓ ':'▶ ')+uiLabels[type],'lesson/'+key(s,u,l),'j-node '+(done?'done':'')):'<div class="j-node locked">🔒 '+uiLabels[type]+'</div>';
    }).join('')+'</div></div>';
  }
  function guide(s,u){
   const unit=sections[s]?.units[u];if(!unit)return home(0);
-  return '<div class="j-wrap">'+link('Üniteye dön','unit/'+s+'/'+u)+'<h1>Ünite rehberi · '+esc(unitTitle(unit))+'</h1><p>'+esc(unit.grammar[lang])+'</p>'+
-   (unit.notes?'<section class="qcard"><h2>Nasıl kullanılır?</h2><p>'+esc(unit.notes[lang])+'</p></section>':'')+
-   unit.pairs.map((x,i)=>'<div class="j-pair"><b>'+esc(x[lang])+'</b><span>'+esc(x.tr)+'</span><button class="btn sm alt" data-j-audio="guide" data-j-index="'+i+'" data-j-s="'+s+'" data-j-u="'+u+'">🔊</button></div>').join('')+'</div>';
+  return '<div class="j-wrap">'+link(enUI?'Back to unit':'Üniteye dön','unit/'+s+'/'+u)+'<h1>'+(enUI?'Unit guide · ':'Ünite rehberi · ')+esc(unitTitle(unit))+'</h1><p>'+esc(unitGram(unit))+'</p>'+
+   (unit.notes&&unit.notes[lang]?'<section class="qcard"><h2>'+(enUI?'How it works':'Nasıl kullanılır?')+'</h2><p>'+esc(unit.notes[lang])+'</p></section>':'')+
+   unit.pairs.map((x,i)=>'<div class="j-pair"><b>'+esc(x[lang])+'</b><span>'+esc(x[transLang])+'</span><button class="btn sm alt" data-j-audio="guide" data-j-index="'+i+'" data-j-s="'+s+'" data-j-u="'+u+'">🔊</button></div>').join('')+'</div>';
  }
  function review(){
   const refs=p.mistakes.filter(k=>{const [s,u,i]=k.split('/').map(Number);return !!sections[s]?.units[u]?.pairs[i];}).slice(-QUESTION_COUNT);
@@ -168,7 +172,7 @@ function create({app,store,esc,lang,speak,addXP,track,sections,startSound,questi
   if(!active||active.answered)return;
   const q=active.questions[active.i];if(!q||!['listen','speak'].includes(q.type))return;
   if(remember){active.textKinds=[...new Set([...(active.textKinds||[]),kind])];}
-  const pair={[lang]:q.target,tr:q.translation};
+  const pair={[lang]:q.target,[transLang]:q.translation};
   const all=sections.flatMap(s=>s.units.flatMap(u=>u.pairs));
   active.questions[active.i]=makeQuestion(pair,lang,kind==='speak'?'build':'words',all,q.ref);
   stopMic();active.tiles=[];
@@ -188,19 +192,19 @@ function create({app,store,esc,lang,speak,addXP,track,sections,startSound,questi
   if(active.textKinds?.includes(q.type)){replaceText(q.type,false);q=active.questions[active.i];}
   let body='';
   if(q.type==='words'||q.type==='listen'){
-   body=(q.type==='listen'?'<p>Sesi dinle ve doğru anlamı seç.</p><button class="btn" data-j-action="audio">🔊 Dinle</button>':'<p>Bu ifadenin Türkçe anlamını seç.</p><h2>'+esc(q.target)+'</h2>')+
+   body=(q.type==='listen'?'<p>'+(enUI?'Listen and choose the English meaning.':'Sesi dinle ve doğru anlamı seç.')+'</p><button class="btn" data-j-action="audio">🔊 '+(enUI?'Listen':'Dinle')+'</button>':'<p>'+(enUI?'Choose the English meaning of this Turkish phrase.':'Bu ifadenin Türkçe anlamını seç.')+'</p><h2>'+esc(q.target)+'</h2>')+
     '<div class="j-options">'+q.options.map((x,i)=>'<button class="btn alt" data-j-option="'+i+'" '+(active.answered?'disabled':'')+'>'+esc(x)+'</button>').join('')+'</div>';
   }else if(q.type==='build'){
-   body='<p>Türkçe cümleyi hedef dilde kur.</p><h2>'+esc(q.translation)+'</h2><div class="j-tiles">'+q.tiles.map((x,i)=>'<button class="btn alt" data-j-tile="'+i+'" '+(active.tiles.includes(i)||active.answered?'disabled':'')+'>'+esc(x.text)+'</button>').join('')+'</div>'+
-    '<p class="j-built">'+esc(active.tiles.map(i=>q.tiles[i].text).join(' ')||'Kelimeleri seç')+'</p>'+
-    '<button class="btn sm alt" data-j-action="clear" '+(active.answered?'disabled':'')+'>Temizle</button> <button class="btn" data-j-action="check" '+(active.answered||!active.tiles.length?'disabled':'')+'>Kontrol et</button>';
+   body='<p>'+(enUI?'Build the Turkish sentence.':'Türkçe cümleyi hedef dilde kur.')+'</p><h2>'+esc(q.translation)+'</h2><div class="j-tiles">'+q.tiles.map((x,i)=>'<button class="btn alt" data-j-tile="'+i+'" '+(active.tiles.includes(i)||active.answered?'disabled':'')+'>'+esc(x.text)+'</button>').join('')+'</div>'+
+    '<p class="j-built">'+esc(active.tiles.map(i=>q.tiles[i].text).join(' ')||(enUI?'Tap words to build':'Kelimeleri seç'))+'</p>'+
+    '<button class="btn sm alt" data-j-action="clear" '+(active.answered?'disabled':'')+'>'+(enUI?'Clear':'Temizle')+'</button> <button class="btn" data-j-action="check" '+(active.answered||!active.tiles.length?'disabled':'')+'>'+(enUI?'Check':'Kontrol et')+'</button>';
   }else{
-   body='<p>Dinle ve cümleyi sesli söyle.</p><h2>'+esc(q.target)+'</h2><p>'+esc(q.translation)+'</p>'+
-    '<button class="btn alt" data-j-action="audio">🔊 Dinle</button> '+
+   body='<p>'+(enUI?'Listen and say the Turkish sentence aloud.':'Dinle ve cümleyi sesli söyle.')+'</p><h2>'+esc(q.target)+'</h2><p>'+esc(q.translation)+'</p>'+
+    '<button class="btn alt" data-j-action="audio">🔊 '+(enUI?'Listen':'Dinle')+'</button> '+
     (window.SPKSPEECH?window.SPKSPEECH.widget(q.target,'read',{hideSkip:true}):'')+
-    '<button class="btn" data-j-action="self" '+(active.answered?'disabled':'')+'>Söyledim</button><p id="j-mic-status" class="muted"></p>';
+    '<button class="btn" data-j-action="self" '+(active.answered?'disabled':'')+'>'+(enUI?'I said it':'Söyledim')+'</button><p id="j-mic-status" class="muted"></p>';
   }
-  return '<div class="j-wrap"><div class="j-summary"><b>'+(active.placement?'Seviye testi':active.daily?'Daily Refresh':active.refresh?'Bölüm tekrarı':active.review?'Hata tekrarı':labels[lessonTypes[active.l]])+'</b><span>'+(active.i+1)+' / '+active.questions.length+'</span></div>'+
+  return '<div class="j-wrap"><div class="j-summary"><b>'+(active.placement?(enUI?'Placement test':'Seviye testi'):active.daily?'Daily Refresh':active.refresh?(enUI?'Section refresh':'Bölüm tekrarı'):active.review?(enUI?'Mistake review':'Hata tekrarı'):uiLabels[lessonTypes[active.l]])+'</b><span>'+(active.i+1)+' / '+active.questions.length+'</span></div>'+
    '<progress max="'+active.questions.length+'" value="'+(active.i+(active.answered?1:0))+'"></progress><div class="j-question">'+body+'</div>'+
    (active.answered?'<div class="j-feedback" role="status"><b>'+(active.skippedCurrent?'Atlandı':active.ok?'Doğru!':'Tekrar gözden geçir.')+'</b>'+(active.speechHtml||'')+'<p>'+esc(q.target)+' · '+esc(q.translation)+'</p><button class="btn" data-j-action="next">Devam</button></div>':'')+
    '<p>'+(!active.answered&&(q.type==='listen'||q.type==='speak')?
@@ -257,7 +261,7 @@ function create({app,store,esc,lang,speak,addXP,track,sections,startSound,questi
    case 'self':answer(true);break;
    case 'mic':{
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR||!q)break;
-    stopMic();recognizer=new SR();recognizer.lang=lang==='it'?'it-IT':'en-GB';recognizer.interimResults=false;
+    stopMic();recognizer=new SR();recognizer.lang=lang==='it'?'it-IT':lang==='tr'?'tr-TR':'en-GB';recognizer.interimResults=false;
     const status=document.getElementById('j-mic-status');if(status)status.textContent='Dinleniyor…';
     recognizer.onresult=ev=>{const text=ev.results[0][0].transcript;if(norm(text)===norm(q.target))answer(true);else if(status)status.textContent='Algılanan: '+text+' · Yeniden dene veya Söyledim seç.';};
     recognizer.onerror=()=>{if(status)status.textContent='Mikrofon kullanılamıyor. Söyledim seçeneğini kullanabilirsin.';};

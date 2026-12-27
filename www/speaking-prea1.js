@@ -17,24 +17,14 @@ Vestiti|Di che colore è la maglia?~Hai un cappello?~Le scarpe sono nere?~È una
 Sport|Ti piace il calcio?~Sai nuotare?~Sai correre?~Ti piace il tennis?~Hai una palla?~Sai andare in bici?~Ti piace il basket?~Giochi a calcio?
 Musica|Ti piace cantare?~Sai cantare?~Ti piace la musica?~È un piano?~Sai suonare il piano?~Ti piace ballare?~È una chitarra?~Sai ballare?
 Giorni|Che giorno è oggi?~Oggi è lunedì?~Che giorno è domani?~Dopo lunedì viene martedì?~Oggi vai a scuola?~Che giorno viene dopo venerdì?~È mattina o sera?~È domenica oggi?`,
-de:
-`Sich vorstellen|Wie heißt du?~Wie alt bist du?~Woher kommst du?~Wie geht es dir?~Hast du einen Freund?~Wie heißt dein Freund?
-Farben|Welche Farbe ist das?~Ist es rot oder blau?~Was ist deine Lieblingsfarbe?~Welche Farbe hat deine Tasche?~Ist der Schnee weiß?
-Tiere|Magst du Katzen?~Hast du einen Hund?~Welches Tier ist das?~Magst du Hunde oder Katzen?~Kann ein Fisch schwimmen?
-Essen|Magst du Äpfel?~Was ist dein Lieblingsessen?~Magst du Pizza?~Trinkst du Wasser oder Milch?~Magst du Brot?
-Schule|Was ist in deiner Tasche?~Hast du einen Stift?~Welche Farbe hat das Buch?~Magst du die Schule?`,
-es:
-`Presentarse|¿Cómo te llamas?~¿Cuántos años tienes?~¿De dónde eres?~¿Cómo estás?~¿Tienes un amigo?~¿Cómo se llama tu amigo?
-Colores|¿De qué color es esto?~¿Es rojo o azul?~¿Cuál es tu color favorito?~¿De qué color es tu mochila?~¿Es blanca la nieve?
-Animales|¿Te gustan los gatos?~¿Tienes un perro?~¿Qué animal es este?~¿Te gustan los perros o los gatos?
-Comida|¿Te gustan las manzanas?~¿Cuál es tu comida favorita?~¿Te gusta la pizza?~¿Bebes agua o leche?
-Escuela|¿Qué hay en tu mochila?~¿Tienes un bolígrafo?~¿De qué color es el libro?~¿Te gusta la escuela?`,
 tr:
-`Tanışma (Greetings)|Adın ne?~Kaç yaşındasın?~Nerelisin?~Nasılsın?~İyi misin?~Türkçe öğreniyor musun?
-Renkler (Colours)|Bu ne renk?~Kırmızı mı mavi mi?~En sevdiğin renk ne?~Çantan ne renk?~Kar beyaz mı?
-Hayvanlar (Animals)|Kedileri sever misin?~Köpeğin var mı?~Bu hangi hayvan?~Balık yüzebilir mi?
-Yemek (Food)|Elma sever misin?~En sevdiğin yemek ne?~Çay mı kahve mi içersin?~Su ister misin?
-Okul (School)|Çantanda ne var?~Kalemin var mı?~Kitap ne renk?~Okulu sever misin?`};
+`Tanışma (Greetings)|Adın ne?~Kaç yaşındasın?~Nerelisin?~Nasılsın?~İyi misin?~Türkçe öğreniyor musun?~Bir arkadaşın var mı?~Arkadaşının adı ne?
+Renkler (Colours)|Bu ne renk?~Kırmızı mı mavi mi?~En sevdiğin renk ne?~Çantan ne renk?~Kar beyaz mı?~Gökyüzü ne renk?
+Hayvanlar (Animals)|Kedileri sever misin?~Köpeğin var mı?~Bu hangi hayvan?~Köpek büyük mü küçük mü?~Balık yüzebilir mi?~Kuş ne renk?
+Aile (Family)|Kız kardeşin var mı?~Erkek kardeşin var mı?~Ailende kaç kişi var?~Annenin adı ne?~Babanın adı ne?
+Yemek (Food)|Elma sever misin?~En sevdiğin yemek ne?~Çay mı kahve mi içersin?~Su ister misin?~Ekmek sever misin?~Muz ne renk?
+Okul (School)|Çantanda ne var?~Kalemin var mı?~Kitap ne renk?~Okulu sever misin?~Sıra nerede?
+Hava (Weather)|Bugün hava sıcak mı?~Bugün hava soğuk mu?~Güneş var mı?~Yağmur yağıyor mu?~Şemsiyen var mı?`};
 function rows(lang){return (banks[lang]||banks.it).split('\n').map(line=>{const [t,qs]=line.split('|');return {t,qs:qs.split('~')};});}
 function apply(items,lang){
  const clean=items.filter(x=>x.lv!=='Pre-A1'),topics=rows(lang);

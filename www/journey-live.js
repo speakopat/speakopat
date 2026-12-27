@@ -9,7 +9,7 @@ export function journeySound(previous,pin,game,host,choice){
 }
 export function createJourneyLive({context,esc:E,store}){
  let pin='',plan=null,profile=null,off=null,timer=null,epoch=0,lastSound='',choices=new Map();
- const root=()=>document.getElementById('jlive-root'),ctx=()=>context(),sec=()=>window.SPKJOURNEYSECTIONS||[],lang=()=>window.SPKLANG==='it'?'it':'en';
+ const root=()=>document.getElementById('jlive-root'),ctx=()=>context(),sec=()=>window.SPKJOURNEYSECTIONS||[],lang=()=>['it','tr'].includes(window.SPKLANG)?window.SPKLANG:'en';
  const key=()=> 'jlive-plan-'+ctx().me.uid;
  const game=(f,p)=>f.doc(f.db,'journeyGames',p),ans=(f,p,id)=>f.doc(f.db,'journeyGames',p,'answers',id);
  function stop(){epoch++;off?.();off=null;clearInterval(timer);lastSound='';choices.clear();}

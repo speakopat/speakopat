@@ -217,7 +217,7 @@
         }
       }
     }
-    if (out.length < 400 && lang === 'it' && italian) {
+    if (out.length < 400 && (lang === 'it' || lang === 'tr') && italian) {
       for (const q of shuffle(italian.make(topic.id), random)) { add(q); if (out.length >= 400) break; }
     }
     // Konunun kendi cümleleri önce gelir; genel üreteç kalanı tamamlar.

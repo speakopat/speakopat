@@ -12,7 +12,7 @@ const scores=()=>store.get('scores',{});
 const topicById=id=>{for(const u of U.concat(LU))for(const t of u.topics)if(t.id===id)return [u,t];return [];};
 const unitPct=u=>{const s=scores();const d=u.topics.map(t=>s[t.id]||0);return Math.round(d.reduce((a,b)=>a+b,0)/u.topics.length)};
 const sayBtn=t=>`<button class="say" data-say="${esc(t)}" aria-label="Listen"><svg><use href="#spk"/></svg></button>`;
-const TTS_MAP={en:'en-GB',it:'it-IT',de:'de-DE',es:'es-ES',tr:'tr-TR'};
+const TTS_MAP={en:'en-GB',it:'it-IT',tr:'tr-TR'};
 function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=TTS_MAP[window.SPKLANG||'en']||'en-GB';u.rate=.92;speechSynthesis.speak(u)}catch(e){}}
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 let timerId=null;
@@ -702,7 +702,7 @@ const SYM=['tʃ','dʒ','eɪ','aɪ','ɔɪ','aʊ','əʊ','ɪə','eə','ʊə','iː'
 const toks=ipa=>{const s=String(ipa).replace(/[\/ˈˌ]/g,'');const out=[];let i=0;while(i<s.length){const two=s.slice(i,i+2);if(SYM.includes(two)){out.push(two);i+=2}else{if(s[i]!=='ː')out.push(s[i]);i++}}return out};
 const hasS=(ipa,sym)=>toks(ipa).includes(sym);
 const snd=n=>SNDS.find(x=>x.n===+n);
-const KIND=(()=>{const n=k=>(PH.sounds||[]).filter(x=>x.k===k).length;const L=window.SPKLANG||'en';return L==='it'?{c:`Consonanti (${n('c')})`,v:`Vocali (${n('v')})`,d:`Suoni speciali: gl, gn, sc, doppie (${n('d')})`}:L==='de'?{c:`Konsonanten (${n('c')})`,v:`Vokale & Umlaute (${n('v')})`,d:`Diphthonge: ei, au, eu (${n('d')})`}:L==='es'?{c:`Consonantes (${n('c')})`,v:`Vocales (${n('v')})`,d:`Sonidos especiales: ñ, rr, j, z (${n('d')})`}:L==='tr'?{c:`Consonants (${n('c')})`,v:`Vowels: a, e, ı, i, o, ö, u, ü (${n('v')})`,d:`Special: ğ (${n('d')})`}:{c:`Consonants (${n('c')})`,v:`Vowels (${n('v')})`,d:`Diphthongs (${n('d')})`}})();
+const KIND=(()=>{const n=k=>(PH.sounds||[]).filter(x=>x.k===k).length;const L=window.SPKLANG||'en';return L==='it'?{c:`Consonanti (${n('c')})`,v:`Vocali (${n('v')})`,d:`Suoni speciali: gl, gn, sc, doppie (${n('d')})`}:L==='tr'?{c:`Consonants (${n('c')})`,v:`Vowels: a, e, ı, i, o, ö, u, ü (${n('v')})`,d:`Special: ğ (${n('d')})`}:{c:`Consonants (${n('c')})`,v:`Vowels (${n('v')})`,d:`Diphthongs (${n('d')})`}})();
 
 /* ---------- speech recognition & scoring ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition||window.SPKMOBILESPEECH?.available();
@@ -1565,7 +1565,7 @@ const _tpX=topic;topic=function(id){let h=_tpX.apply(this,arguments);const [u,t]
 /* GRAMX END */
 /* ROLEX START */
 /* ROLEX: Speak → Role-play (real-life dialogues), Drama scenes, Learn → Reading. Data: SPK.roles, SPK.drama, SPK.reading. */
-(function(){const RL=SPK.roles||[],DR=[...(SPK.drama||[]),...SPKDRAMASTUDIO.create()],RD=[...(SPK.reading||[]),...((window.SPKLANG||'en')==='en'&&window.SPKMYTH?SPKMYTH.readings(SPKMYTH.parse(SPKMYTHTEXT)):[]),...SPKREADMORE.build(window.SPKLANG||'en'),...SPKREADPAIRED.build(window.SPKLANG||'en'),...SPKREADINTEREST.build(window.SPKLANG||'en'),...((window.SPKLANG||'en')==='en'?SPKATATURK.lessons.map(l=>({id:'ataturk-read-'+l.id,lv:l.id<7?'B1':'B2',title:l.title,topic:'Turkish history · Atatürk',text:l.paragraphs.join('\n\n'),source:l.source,gl:[],talk:[],q:SPKATATURK.questions(l).map(q=>['mc',q.q,q.options,q.correct,q.explanation])})):[])];if(!RL.length&&!DR.length&&!RD.length)return;
+(function(){const _L=window.SPKLANG||'en',RL=SPK.roles||[],DR=[...(SPK.drama||[]),...(_L==='en'?SPKDRAMASTUDIO.create():[])],RD=[...(SPK.reading||[]),...(_L==='en'&&window.SPKMYTH?SPKMYTH.readings(SPKMYTH.parse(SPKMYTHTEXT)):[]),...(_L==='en'||_L==='it'?SPKREADMORE.build(_L):[]),...(_L==='en'||_L==='it'?SPKREADPAIRED.build(_L):[]),...(_L==='en'||_L==='it'?SPKREADINTEREST.build(_L):[]),...(_L==='en'?SPKATATURK.lessons.map(l=>({id:'ataturk-read-'+l.id,lv:l.id<7?'B1':'B2',title:l.title,topic:'Turkish history · Atatürk',text:l.paragraphs.join('\n\n'),source:l.source,gl:[],talk:[],q:SPKATATURK.questions(l).map(q=>['mc',q.q,q.options,q.correct,q.explanation])})):[])];if(!RL.length&&!DR.length&&!RD.length)return;
 const rp=a=>a[Math.floor(Math.random()*a.length)];
 const LVO=l=>LVS.indexOf(l);
 const RS=store.get('rolest',{cat:'all',lv:'all',dcat:'all',rlv:'all'});const rsave=()=>store.set('rolest',RS);
@@ -1684,13 +1684,11 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 })();
 /* ROLEX END */
 /* LANGX START */
-/* Language switch: English / Italiano / Deutsch / Español / Türkçe (EN). */
+/* Language switch: English / Italiano / Türkçe (EN). */
 const LANG=window.SPKLANG||'en',IT=LANG==='it';
 const LANG_META={
  en:{brand:'English',title:'Speakopat English',label:'🇬🇧 EN'},
  it:{brand:'Italiano',title:'Speakopat Italiano',label:'🇮🇹 IT'},
- de:{brand:'Deutsch',title:'Speakopat Deutsch',label:'🇩🇪 DE'},
- es:{brand:'Español',title:'Speakopat Español',label:'🇪🇸 ES'},
  tr:{brand:'Türkçe (EN)',title:'Speakopat Turkish (for Foreigners)',label:'🇹🇷 TR (EN)'}
 };
 function setLang(l){store.set('lang',l);location.hash='#home';location.reload()}
@@ -1700,9 +1698,7 @@ function setLang(l){store.set('lang',l);location.hash='#home';location.reload()}
   document.getElementById('langsw').addEventListener('change',e=>setLang(e.target.value))}}
 const LXR_BY_LANG={
  it:[[/Learn English with Speakopat/g,'Impara l\'italiano con Speakopat'],[/Grade 11 grammar in 12 units/g,'Italian grammar in 11 units (A1–C2)'],[/Excellence Grade 11 kitabındaki 12 ünite/g,'A1\'den C2\'ye 11 İtalyanca gramer ünitesi'],[/, Cambridge sınav seviyelerine göre: Starters, Movers, Flyers, Key \(KET\), Preliminary \(PET\), First \(FCE\), Advanced \(CAE\), Proficiency \(CPE\)\./g,', seviyelere göre (CILS / CELI A1–C2).'],[/\("I think it's… because…"\)/g,'("Secondo me è… perché…")'],[/İngilizcenin 45 sesi \(Ozan hocanın IPA tablosu\)/g,'İtalyancanın sesleri (ünlüler, ünsüzler, gl, gn, sc, çift ünsüzler)'],[/İngiliz ve Amerikan edebiyatı, Türk edebiyatı \(İngilizce anlatmayı öğren\)/g,'İtalyan edebiyatı (Dante\'den Calvino\'ya)'],[/🇹🇷↔🇬🇧/g,'🇹🇷↔🇮🇹'],[/YDS, YDT \(YKS Dil\), Cambridge ve IELTS/g,'CILS, CELI, PLIDA ve YDS İtalyanca'],[/Exams: YDS · YDT · Cambridge · IELTS/g,'Esami: CILS · CELI · PLIDA · YDS'],[/İngilizcede/g,'İtalyancada'],[/İngilizcenin/g,'İtalyancanın'],[/İngilizceyi/g,'İtalyancayı'],[/Speakopat English/g,'Speakopat Italiano'],[/Cambridge vocabulary/g,'Vocabulary by level'],[/Vocabulary practice: Cambridge/g,'Vocabulary practice'],[/Grammar \(Excellence units\)/g,'Grammar units'],[/Excellence Grade 11/g,'Speakopat Italiano'],[/English/g,'Italian'],[/İngilizce/g,'İtalyanca'],[/İngiliz/g,'İtalyan'],[/Pre-A1'den C2'ye/g,"A1'den C2'ye"]],
- de:[[/Learn English with Speakopat/g,'Lerne Deutsch mit Speakopat'],[/Grade 11 grammar in 12 units/g,'Almanca grameri 8 ünitede (A1–C2), Türkçe açıklamalarla'],[/Excellence Grade 11 kitabındaki 12 ünite/g,'A1\'den C2\'ye 8 Almanca gramer ünitesi'],[/, Cambridge sınav seviyelerine göre: Starters, Movers, Flyers, Key \(KET\), Preliminary \(PET\), First \(FCE\), Advanced \(CAE\), Proficiency \(CPE\)\./g,', seviyelere göre (Goethe / Telc / TestDaF A1–C2).'],[/\("I think it's… because…"\)/g,'("Ich finde, dass… weil…")'],[/İngilizcenin 45 sesi \(Ozan hocanın IPA tablosu\)/g,'Almancanın sesleri (Umlaut ä/ö/ü, ich/ach-Laut, sch, z=ts, çift ünlüler)'],[/İngiliz ve Amerikan edebiyatı, Türk edebiyatı \(İngilizce anlatmayı öğren\)/g,'Alman edebiyatı (Goethe\'den Kafka ve Özdamar\'a)'],[/🇹🇷↔🇬🇧/g,'🇹🇷↔🇩🇪'],[/YDS, YDT \(YKS Dil\), Cambridge ve IELTS/g,'Goethe-Zertifikat, Telc, TestDaF ve YDS Almanca'],[/Exams: YDS · YDT · Cambridge · IELTS/g,'Prüfungen: Goethe · Telc · TestDaF · YDS'],[/İngilizcede/g,'Almancada'],[/İngilizcenin/g,'Almancanın'],[/İngilizceyi/g,'Almancayı'],[/Speakopat English/g,'Speakopat Deutsch'],[/Cambridge vocabulary/g,'Vocabulary by level'],[/Vocabulary practice: Cambridge/g,'Vocabulary practice'],[/Grammar \(Excellence units\)/g,'Grammar units'],[/Excellence Grade 11/g,'Speakopat Deutsch'],[/English/g,'German'],[/İngilizce/g,'Almanca'],[/İngiliz/g,'Alman']],
- es:[[/Learn English with Speakopat/g,'Aprende español con Speakopat'],[/Grade 11 grammar in 12 units/g,'İspanyolca grameri 8 ünitede (A1–C2), Türkçe açıklamalarla'],[/Excellence Grade 11 kitabındaki 12 ünite/g,'A1\'den C2\'ye 8 İspanyolca gramer ünitesi'],[/, Cambridge sınav seviyelerine göre: Starters, Movers, Flyers, Key \(KET\), Preliminary \(PET\), First \(FCE\), Advanced \(CAE\), Proficiency \(CPE\)\./g,', seviyelere göre (DELE / SIELE A1–C2).'],[/\("I think it's… because…"\)/g,'("Creo que… porque…")'],[/İngilizcenin 45 sesi \(Ozan hocanın IPA tablosu\)/g,'İspanyolcanın sesleri (5 saf ünlü, ñ, rr, j, c/z, ll)'],[/İngiliz ve Amerikan edebiyatı, Türk edebiyatı \(İngilizce anlatmayı öğren\)/g,'İspanyol ve Latin Amerika edebiyatı (Cervantes\'ten García Márquez\'e)'],[/🇹🇷↔🇬🇧/g,'🇹🇷↔🇪🇸'],[/YDS, YDT \(YKS Dil\), Cambridge ve IELTS/g,'DELE, SIELE ve YDS İspanyolca'],[/Exams: YDS · YDT · Cambridge · IELTS/g,'Exámenes: DELE · SIELE · YDS'],[/İngilizcede/g,'İspanyolcada'],[/İngilizcenin/g,'İspanyolcanın'],[/İngilizceyi/g,'İspanyolcayı'],[/Speakopat English/g,'Speakopat Español'],[/Cambridge vocabulary/g,'Vocabulary by level'],[/Vocabulary practice: Cambridge/g,'Vocabulary practice'],[/Grammar \(Excellence units\)/g,'Grammar units'],[/Excellence Grade 11/g,'Speakopat Español'],[/English/g,'Spanish'],[/İngilizce/g,'İspanyolca'],[/İngiliz/g,'İspanyol']],
- tr:[[/Learn English with Speakopat/g,'Learn Turkish with Speakopat (in English)'],[/Grade 11 grammar in 12 units, with Turkish explanations/g,'Turkish for foreigners in 8 units (A1–C2), explained in clear English'],[/Excellence Grade 11 kitabındaki 12 ünite/g,'8 Turkish grammar units from A1 to C2 (explained in English)'],[/kurallar Türkçe/g,'explained in English'],[/Anında geri bildirim/g,'Instant feedback'],[/Çarkıfelek ve sayaç/g,'Spin wheel & timer'],[/İlerlemen bu cihazda saklanır/g,'Saved on this device'],[/Bir ünite ya da konu seç\. Her soruda neden doğru olduğunu Türkçe açıklıyoruz\./g,'Choose a unit or topic. Every question explains the Turkish rule clearly in English.'],[/, Cambridge sınav seviyelerine göre: Starters, Movers, Flyers, Key \(KET\), Preliminary \(PET\), First \(FCE\), Advanced \(CAE\), Proficiency \(CPE\)\./g,' by CEFR level (TÖMER / TYS A1–C2, English translations).'],[/\("I think it's… because…"\)/g,'("Bence… çünkü…")'],[/İngilizcenin 45 sesi \(Ozan hocanın IPA tablosu\)/g,'Turkish sounds & vowel harmony (ı, ö, ü, ç, ş, ğ, c)'],[/İngiliz ve Amerikan edebiyatı, Türk edebiyatı \(İngilizce anlatmayı öğren\)/g,'Turkish literature & culture (Yunus Emre to Orhan Pamuk)'],[/🇹🇷↔🇬🇧/g,'🇬🇧↔🇹🇷'],[/YDS, YDT \(YKS Dil\), Cambridge ve IELTS/g,'TÖMER and TYS (Yunus Emre Institute) Turkish Proficiency Exams'],[/Exams: YDS · YDT · Cambridge · IELTS/g,'Exams: TÖMER · TYS'],[/Speakopat English/g,'Speakopat Turkish'],[/Cambridge vocabulary/g,'Turkish vocabulary by level'],[/Vocabulary practice: Cambridge/g,'Turkish vocabulary practice'],[/Grammar \(Excellence units\)/g,'Turkish grammar units'],[/Excellence Grade 11/g,'Speakopat Turkish'],[/English/g,'Turkish']]
+ tr:[[/Learn English with Speakopat/g,'Learn Turkish with Speakopat (in English)'],[/Grade 11 grammar in 12 units, with Turkish explanations/g,'Turkish for foreigners in 10 units (A1–C2), explained in clear English'],[/Excellence Grade 11 kitabındaki 12 ünite/g,'10 Turkish grammar units from A1 to C2 (explained in English)'],[/kurallar Türkçe/g,'explained in English'],[/Anında geri bildirim/g,'Instant feedback'],[/Çarkıfelek ve sayaç/g,'Spin wheel & timer'],[/İlerlemen bu cihazda saklanır/g,'Saved on this device'],[/Bir ünite ya da konu seç\. Her soruda neden doğru olduğunu Türkçe açıklıyoruz\./g,'Choose a unit or topic. Every question explains the Turkish rule clearly in English.'],[/, Cambridge sınav seviyelerine göre: Starters, Movers, Flyers, Key \(KET\), Preliminary \(PET\), First \(FCE\), Advanced \(CAE\), Proficiency \(CPE\)\./g,' by CEFR level (TÖMER / TYS A1–C2, English translations).'],[/\("I think it's… because…"\)/g,'("Bence… çünkü…")'],[/İngilizcenin 45 sesi \(Ozan hocanın IPA tablosu\)/g,'Turkish sounds & vowel harmony (ı, ö, ü, ç, ş, ğ, c)'],[/İngiliz ve Amerikan edebiyatı, Türk edebiyatı \(İngilizce anlatmayı öğren\)/g,'Turkish literature & culture (Yunus Emre to Orhan Pamuk)'],[/🇹🇷↔🇬🇧/g,'🇬🇧↔🇹🇷'],[/YDS, YDT \(YKS Dil\), Cambridge ve IELTS/g,'TÖMER and TYS (Yunus Emre Institute) Turkish Proficiency Exams'],[/Exams: YDS · YDT · Cambridge · IELTS/g,'Exams: TÖMER · TYS'],[/Speakopat English/g,'Speakopat Turkish'],[/Cambridge vocabulary/g,'Turkish vocabulary by level'],[/Vocabulary practice: Cambridge/g,'Turkish vocabulary practice'],[/Grammar \(Excellence units\)/g,'Turkish grammar units'],[/Excellence Grade 11/g,'Speakopat Turkish'],[/English/g,'Turkish']]
 };
 const LXR=LXR_BY_LANG[LANG]||[];
 function lx(root){if(!LXR.length||!root)return;const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=tw.nextNode()){if(n.parentElement&&n.parentElement.closest('.nolx'))continue;let t=n.nodeValue,o=t;for(const [a,b] of LXR)t=t.replace(a,b);if(t!==o)n.nodeValue=t}
@@ -1765,12 +1761,12 @@ document.addEventListener('dblclick',e=>{const i=e.target.closest('.gapw,.gapin'
 })();
 /* DRAGX END */
 /* Speakopat classroom and question expansion */
-const featureLang=GIT?'it':'en';
+const featureLang=LANG,extraGram=LANG==='tr'?window.SPKTRGRAM:SPKITGRAM;
 GEN.forTopic=tid=>{const pair=topicById(tid);return pair[1]?genFor(pair[1].title):[]};
 const featureFacts={};
-for(const source of [SPKTRIVIAFACTS,SPKTRIVIAEXTRA])for(const [key,rows] of Object.entries(source))
+if(LANG==='en'||LANG==='it')for(const source of [SPKTRIVIAFACTS,SPKTRIVIAEXTRA])for(const [key,rows] of Object.entries(source))
  (featureFacts[key] ||= []).push(...rows);
-const triviaBank=SPKTRIVIABANK.create(SPK.fun.trivia,featureFacts,featureLang,window.SPKOPEN||{},window.SPKOPENQA||{});
+const triviaBank=SPKTRIVIABANK.create(SPK.fun.trivia,featureFacts,featureLang,LANG==='tr'?{}:(window.SPKOPEN||{}),LANG==='tr'?{}:(window.SPKOPENQA||{}));
 SPK.fun.trivia=triviaBank.rows;
 SPK.triviaGroups=triviaBank.groups.map(({id,title,indexes})=>({id,title,indexes}));
 for(const g of triviaBank.groups)PK.push({id:'trivia-'+g.id,title:'Trivia Talk · '+g.title,lv:'',q:g.indexes.map(i=>{const t=triviaBank.rows[i];return ['mc',t[2],[t[3],...t[4]],0,t[5]||'Explain your answer.'];})});
@@ -1827,7 +1823,7 @@ startQuiz=function(key){
    const {unit,t}=multiTopics.get(key);
    if(!U.includes(unit)||unit.track||unit.foundation)return t.q;
    const generator={forTopic:()=>genFor(t.title),make:GEN.make};
-   return SPKEXP.grammarBank(t,generator,featureLang,SPKITGRAM,key);
+   return SPKEXP.grammarBank(t,generator,featureLang,extraGram,key);
   },Math.random,l=>SPKEXP.pickVaried(l,l.length)).map(({q,tid})=>({q,tid:multiTopics.get(tid).t.id}));
   if(!pool.length)return practiceMenu();
   Q={key,title:GIT?'Argomenti selezionati':'Selected topics',pool:applyMode(pool),i:0,res:[],answered:false,endless:1};
@@ -1842,12 +1838,12 @@ startQuiz=function(key){
    const unit=U.find(u=>u.topics.includes(t)), seen=new Set();
    bank=[];
    if(unit)for(const sub of unit.topics.filter(x=>!x.test)){
-    for(const q of SPKEXP.grammarBank(sub,GEN,featureLang,SPKITGRAM)){
+    for(const q of SPKEXP.grammarBank(sub,GEN,featureLang,extraGram)){
      const key=SPKEXP.norm(q[1]);if(!seen.has(key)){seen.add(key);bank.push(q)}
     }
    }
    bank=SPKEXP.shuffle(bank,SPKEXP.rng('unit:'+t.id)).slice(0,400);
-  }else bank=SPKEXP.grammarBank(t,GEN,featureLang,SPKITGRAM);
+  }else bank=SPKEXP.grammarBank(t,GEN,featureLang,extraGram);
   let used=store.get('bankSeen:'+id,[]),fresh=bank.filter(q=>!used.includes(SPKEXP.norm(q[1])));
   if(fresh.length<10){used=[];fresh=bank}
   const batch=SPKEXP.pickVaried(fresh,10);used.push(...batch.map(q=>SPKEXP.norm(q[1])));store.set('bankSeen:'+id,used);
@@ -1938,16 +1934,16 @@ const qualityQuestion=q=>SPKQUESTIONQUALITY.normalize(q,qualityDetector,GB.irr||
 for(const u of U.concat(LU))for(const t of u.topics||[])if(Array.isArray(t.q)&&!u.track)t.q=t.q.map(qualityQuestion).filter(Boolean);
 for(const t of PK)if(Array.isArray(t.q))t.q=t.q.map(qualityQuestion).filter(Boolean);
 const translator=SPKTRANSLATE.create({phrases:SPKPHRASES.phrases,vocab:V,language:GIT?'it':'en',esc});
-SPKWORDTOOLS.install({store,lookup:translator.lookup,language:featureLang,glosses:[...SPKREADMORE.build(featureLang),...SPKREADPAIRED.build(featureLang),...SPKREADINTEREST.build(featureLang)].flatMap(r=>(r.gl||[]).map(([w,tr])=>({[featureLang]:w,tr})))});
+SPKWORDTOOLS.install({store,lookup:translator.lookup,language:featureLang,glosses:(LANG==='en'||LANG==='it'?[...SPKREADMORE.build(featureLang),...SPKREADPAIRED.build(featureLang),...SPKREADINTEREST.build(featureLang)]:(SPK.reading||[])).flatMap(r=>(r.gl||[]).map(([w,tr])=>({[featureLang]:w,tr})))});
 const phraseUI=SPKPHRASEUI.create({app,esc,phrases:SPKPHRASES.phrases,translator,refresh:()=>route(),sound:answerSound,questionSound:playNewQ,startSound:playStartQ});
 const creatorIdeas=SPKCREATORVARIANTS.expand(SPKCREATOR.ideas);
 const sources=SPKCREATORSOURCES.create({app,esc,store,refresh:()=>route(),engine:SPKCREATORVARIANTS});
 const generator=SPKGENERATORUI.create({app,esc,store,refresh:()=>route(),baseIdeas:SPKCREATOR.ideas,ideas:creatorIdeas,engine:SPKCREATORVARIANTS,extra:sources.generated});
 const creator=SPKCREATORUI.create({app,esc,store,refresh:()=>route(),ideas:creatorIdeas,plays:[...SPKFULLDRAMA.plays,...SPKEXTRADRAMA.plays],generator,sources});
 const journeySections=SPKJOURNEY.parse(SPKJOURNEYDATA);window.SPKJOURNEYSECTIONS=journeySections;
-const journeyDuo=SPKJDUO.create({app,sections:journeySections,lang:featureLang,esc});
-const journey=SPKJOURNEY.create({app,store,esc,lang:featureLang,speak,addXP,track,startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone,sections:journeySections});
-SPKSPEECH.install({getPron:()=>window.SPKPRON,getLocal:()=>PH.words||[],lang:featureLang});
+const journeyDuo=SPKJDUO.create({app,sections:journeySections,lang:LANG,esc});
+const journey=SPKJOURNEY.create({app,store,esc,lang:LANG,speak,addXP,track,startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone,sections:journeySections});
+SPKSPEECH.install({getPron:()=>window.SPKPRON,getLocal:()=>PH.words||[],lang:LANG});
 const grammarGuide=SPKGRAMMAR.create({app,esc,lang:LANG,units:U,source:SPKGRAMMARDATA,sayBtn,curriculum:SPKCURRICULUM});
 const phrasal=SPKPHRASAL.create({app,esc,speak,startSound:playStartQ,questionSound:playNewQ,answerSound,rows:SPKPHRASAL.parse(SPKPHRASALDATA)});
 const bastanSona=SPKBASTAN.create({app,esc,units:U,store,refresh:()=>route(),startSound:playStartQ,questionSound:playNewQ,answerSound,doneSound:playDone});
@@ -1978,7 +1974,7 @@ const maze=window.SPKMAZE?.create({app,esc,store,startSound:playStartQ,answerSou
  units:()=>U.map(u=>({u,list:u.topics.filter(t=>!t.test).map(t=>({key:SPKMULTI.topicKey(u.id,t.id),title:t.title}))})).filter(x=>x.list.length),
  questions(ids,count){
   let list=ids.filter(id=>multiTopics.has(id));if(!list.length)list=shuffle([...multiTopics].filter(([,x])=>U.includes(x.unit)).map(([k])=>k)).slice(0,10);
-  return SPKMULTI.selectQuestions(list.map(id=>({id})),count,key=>{const {unit,t}=multiTopics.get(key),bank=unit.track||unit.foundation?t.q:SPKEXP.grammarBank(t,{forTopic:()=>genFor(t.title),make:GEN.make},featureLang,SPKITGRAM,key);return bank.filter(q=>q[0]==='mc');},Math.random,l=>SPKEXP.pickVaried(l,l.length)).map(x=>x.q);
+  return SPKMULTI.selectQuestions(list.map(id=>({id})),count,key=>{const {unit,t}=multiTopics.get(key),bank=unit.track||unit.foundation?t.q:SPKEXP.grammarBank(t,{forTopic:()=>genFor(t.title),make:GEN.make},featureLang,extraGram,key);return bank.filter(q=>q[0]==='mc');},Math.random,l=>SPKEXP.pickVaried(l,l.length)).map(x=>x.q);
  }});
 const previousRoute=route;
 route=function(){if(window.SPKVERSE?.active())return;const pomoOpen=pomo?.route();if(pomoOpen||todo?.route(app)){stopTimer();bStop();stopSong();return;}if(window.SPKDOGA?.has(location.hash.slice(1))&&SPKDOGA.open(location.hash.slice(1)))return; // oturum yenilenince oyun baştan yüklenmesin

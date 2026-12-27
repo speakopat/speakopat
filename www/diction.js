@@ -7,8 +7,6 @@
  const LANGS=[
   ['en','🇬🇧 English'],
   ['it','🇮🇹 Italiano'],
-  ['de','🇩🇪 Deutsch'],
-  ['es','🇪🇸 Español'],
   ['tr','🇹🇷 Türkçe (EN)']
  ];
  function parseYouTubeId(raw){
@@ -195,7 +193,7 @@
     window.scrollTo(0,0);
     return true;
    }
-   const mLang=path.match(/^diction-(en|it|de|es|tr)$/);
+   const mLang=path.match(/^diction-(en|it|tr)$/);
    if(mLang){
     app.innerHTML=hubView(mLang[1]);
     if(sharedYt){

@@ -6,7 +6,7 @@ function create({app,esc,phrases,translator,refresh,sound,questionSound,startSou
  const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
  const countSelect=()=>'<label>Soru sayısı <select id="ph-count">'+[5,10,15,20,25,30,35,40,45,50].map(n=>'<option value="'+n+'" '+(count===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label>';
  const link=(s,h)=>'<a class="btn sm alt" href="#'+esc(h)+'">'+esc(s)+'</a>';
- function speak(text,l){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=l==='it'?'it-IT':'en-GB';u.rate=.9;speechSynthesis.speak(u);}
+ function speak(text,l){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=l==='it'?'it-IT':l==='tr'?'tr-TR':'en-GB';u.rate=.9;speechSynthesis.speak(u);}
  function home(){const list=phrases.filter(p=>matches(p.category));
  return '<h1>Common Phrases</h1><p class="muted">Günlük ifadeler ve Türkçe anlamları · İngilizce ve İtalyanca</p>'+
  '<div class="row sec">'+['en','it'].map(l=>'<button class="btn '+(lang===l?'':'alt')+'" data-ph-lang="'+l+'">'+(l==='en'?'English':'Italiano')+'</button>').join('')+'</div>'+
