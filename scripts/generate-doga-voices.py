@@ -172,14 +172,21 @@ def main():
                 continue
             max_sec = max(3.4, len(text) * 0.13)
             best_w = None
-            for attempt in range(3):
-                w = uret(m, text, lang, str(TMP_WAV), exaggeration=exag, cfg_weight=cfg, temperature=0.72 - attempt * 0.1, tohum=sd + attempt * 17)
+            for attempt in range(5):
+                try:
+                    w = uret(m, text, lang, str(TMP_WAV), exaggeration=exag, cfg_weight=cfg, temperature=max(0.45, 0.72 - attempt * 0.08), tohum=sd + attempt * 31)
+                except Exception as ex:
+                    print(f"   ! üretim hatası ({ex}), farklı tohumla tekrar deneniyor...", flush=True)
+                    continue
                 dur = len(w) / m.sr
                 if best_w is None or len(w) < len(best_w):
                     best_w = w
                 if dur <= max_sec:
                     break
                 print(f"   ! uzun kuyruk ({dur:.1f}s > {max_sec:.1f}s), tekrar deneniyor...", flush=True)
+            if best_w is None:
+                print(f"   ! ATLANDI: {out_m4a.name}", flush=True)
+                continue
             sf.write(str(TMP_WAV), best_w, m.sr)
             encode_m4a(TMP_WAV, out_m4a, is_robot=(cid == "robo"))
             done_lines += 1
