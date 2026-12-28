@@ -44,7 +44,7 @@ export const ITEMS = {
     spread: 0.34,
     knockback: true,
     headshotGuaranteed: true,
-    desc: 'Cinefora Salon 1\'de bulunan ağır kalibreli gümüş .44 Magnum revolver. İskele Avcısı (Hunter) ve T-LİMAN Boss\'una karşı en ölümcül silah.'
+    desc: 'Cineforza Salon 1\'de bulunan ağır kalibreli gümüş .44 Magnum revolver. İskele Avcısı (Hunter) ve T-LİMAN Boss\'una karşı en ölümcül silah.'
   },
   knife: {
     id: 'knife',
@@ -164,17 +164,17 @@ export const ITEMS = {
   },
   key_cinema: {
     id: 'key_cinema',
-    name: 'Cinefora Fuaye Anahtarı',
+    name: 'Cineforza Fuaye Anahtarı',
     type: 'key',
     icon: '🎬',
-    desc: '2. Kat Yemek Katı\'ndan Cinefora Sinemaları Fuayesi\'ne açılan çift kapının anahtarı.'
+    desc: '2. Kat Yemek Katı\'ndan Cineforza Sinemaları Fuayesi\'ne açılan çift kapının anahtarı.'
   },
   key_salon1: {
     id: 'key_salon1',
     name: 'Salon 1 Projeksiyon Kartı',
     type: 'key',
     icon: '🎞️',
-    desc: 'Cinefora Salon 1\'in içeriden kilitli projeksiyon girişini açar. İçeride tehlikeli bir mutasyon olduğu söyleniyor.'
+    desc: 'Cineforza Salon 1\'in içeriden kilitli projeksiyon girişini açar. İçeride tehlikeli bir mutasyon olduğu söyleniyor.'
   },
   key_technical: {
     id: 'key_technical',
@@ -248,7 +248,7 @@ Elektrik kesilince soğuk hava dolapları durdu. Personel kapısından içeri gi
 Dr. Deniz A. (Ziyaretçi Hekim)
 
 Marmara-T patojeni sinir sistemini dakikalar içinde yeniden yapılandırıyor. Standart enfekteler yavaş hareket ediyor ancak iki istisna gördüm:
-1) "İskele Avcısı" (Hunter): Hızlı, zıplayarak saldıran yeşilimsi mutasyon. Cinefora Salon 1'e kilitledik!
+1) "İskele Avcısı" (Hunter): Hızlı, zıplayarak saldıran yeşilimsi mutasyon. Cineforza Salon 1'e kilitledik!
 2) Güvenlik Şefi: Doğrudan yüksek doz virüse maruz kaldı; kas kütlesi korkunç boyutta büyüdü ve 2. Kat Dış Teras'a çıktı.
 
 Salon 1'in projeksiyon kartı burada — içeride şefin sakladığı .44 Magnum bulunuyor.`
@@ -263,12 +263,12 @@ B-17 kargo temsilcisini B2 otoparka davet etmek hayatımın en büyük hatasıyd
 
 2. Kat Yemek Katı'ndan Dış Teras'a (Tensaform kanopi altı) açılan Acil Tahliye kapısı elektrikli kilit sistemine bağlı; hem Zemin Kat Jeneratör Odası'ndan güç verilmeli hem de Teras Anahtarı kullanılmalı.
 
-Teknik Oda'nın sarı anahtarı Cinefora Fuayesi'nde. Cinefora'nın anahtarını masamda bırakıyorum.`
+Teknik Oda'nın sarı anahtarı Cineforza Fuayesi'nde. Cineforza'nın anahtarını masamda bırakıyorum.`
   },
   file_cinefora: {
     id: 'file_cinefora',
-    title: '07. Cinefora Projeksiyon Notu',
-    body: `CINEFORA SİNEMALARI — FUAYE & SALON 1
+    title: '07. Cineforza Projeksiyon Notu',
+    body: `CINEFORZA SİNEMALARI — FUAYE & SALON 1
 
 21:30 seansı sırasında Salon 1'den insanüstü çığlıklar yükseldi. Kapıyı elektronik kartla mühürledik.
 Eğer Tuff Gym Revir'den Salon 1 Kartı'nı bulduysan içerideki .44 Bandırma Magnum'u alabilirsin — ama içerideki yaratığa (İskele Avcısı) karşı hazır ol!

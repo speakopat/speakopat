@@ -61,6 +61,6 @@ export const CHARACTERS = {
     ],
     equippedWeapon: 'pistol',
     endingText:
-      'Gece Güvenlik Uzmanı Elif Kaya, ezbere bildiği Bandırma Liman AVM\'nin beş katını, Migros depolarını ve Cinefora salonlarını aşarak Dış Teras\'taki kabustan sağ çıktı. Sahil Güvenlik projektörleri Marmara\'yı aydınlatırken kâbus geride kaldı.'
+      'Gece Güvenlik Uzmanı Elif Kaya, ezbere bildiği Bandırma Liman AVM\'nin beş katını, Migros depolarını ve Cineforza salonlarını aşarak Dış Teras\'taki kabustan sağ çıktı. Sahil Güvenlik projektörleri Marmara\'yı aydınlatırken kâbus geride kaldı.'
   }
 };

@@ -3,7 +3,7 @@
  * Includes: Ana Giriş & Atriyum, MediaMarkt/Starbucks Koridoru, Teknik & Jeneratör Odası,
  * B1 Otopark, B1 Güvenlik (Safe Room #1), Migros Hipermarket, B2 Derin Otopark,
  * 1. Kat Galeri (LCW/Koton/Watsons), Yönetim Ofisi, Tuff Gym & Revir (Safe Room #2),
- * 2. Kat Yemek Katı, Cinefora Fuaye, Cinefora Salon 1 (Hunter + .44 Magnum), 2. Kat Dış Teras (T-LİMAN Boss).
+ * 2. Kat Yemek Katı, Cineforza Fuaye, Cineforza Salon 1 (Hunter + .44 Magnum), 2. Kat Dış Teras (T-LİMAN Boss).
  */
 
 export const ROOMS = {
@@ -695,7 +695,7 @@ export const ROOMS = {
   },
 
   // =========================================================================
-  // 2. KAT (FLOOR 2: YEMEK KATI, CINEFORA FUAYE, SALON 1, DIŞ TERAS)
+  // 2. KAT (FLOOR 2: YEMEK KATI, CINEFORZA FUAYE, SALON 1, DIŞ TERAS)
   // =========================================================================
   R06_YEMEK_KATI: {
     id: 'R06_YEMEK_KATI',
@@ -740,12 +740,12 @@ export const ROOMS = {
       },
       {
         id: 'd_f2_to_cinefora',
-        label: 'Cinefora Sinemaları Fuayesi',
+        label: 'Cineforza Sinemaları Fuayesi',
         x: 0.2, z: -3.5, radius: 1.25,
         doorType: 'cinema',
         keyId: 'key_cinema',
-        lockedMsg: 'Cinefora Sinemaları\'nın çift kanatlı kapısı kilitli. Üzerinde film şeridi simgesi var.',
-        unlockMsg: 'Cinefora Fuaye Anahtarı ile sinema kapısını açtın!',
+        lockedMsg: 'Cineforza Sinemaları\'nın çift kanatlı kapısı kilitli. Üzerinde film şeridi simgesi var.',
+        unlockMsg: 'Cineforza Fuaye Anahtarı ile sinema kapısını açtın!',
         targetRoom: 'R07_CINEFORA',
         spawn: { x: 0, z: 2.5, angle: Math.PI }
       },
@@ -784,7 +784,7 @@ export const ROOMS = {
 
   R07_CINEFORA: {
     id: 'R07_CINEFORA',
-    name: 'CINEFORA SİNEMALARI FUAYESİ',
+    name: 'CINEFORZA SİNEMALARI FUAYESİ',
     floor: 2,
     floorName: '2. KAT',
     bg: './assets/backgrounds/r07_cinefora.jpg',
@@ -815,7 +815,7 @@ export const ROOMS = {
       },
       {
         id: 'd_cinefora_to_salon1',
-        label: 'Cinefora SALON 1 (İçeri Gir)',
+        label: 'Cineforza SALON 1 (İçeri Gir)',
         x: 0.2, z: -3.3, radius: 1.2,
         doorType: 'cinema',
         keyId: 'key_salon1',
@@ -837,7 +837,7 @@ export const ROOMS = {
         x: -1.9, z: 0.1, radius: 1.2,
         type: 'file',
         fileId: 'file_cinefora',
-        msg: 'Bilet gişesinin tezgâhında bir not buldun: "Cinefora Projeksiyon Notu".'
+        msg: 'Bilet gişesinin tezgâhında bir not buldun: "Cineforza Projeksiyon Notu".'
       }
     ],
     enemies: [
@@ -848,7 +848,7 @@ export const ROOMS = {
 
   R11_SALON1: {
     id: 'R11_SALON1',
-    name: 'CINEFORA SALON 1 (İÇERİSİ)',
+    name: 'CINEFORZA SALON 1 (İÇERİSİ)',
     floor: 2,
     floorName: '2. KAT',
     bg: './assets/backgrounds/r11_salon1.jpg',
@@ -870,7 +870,7 @@ export const ROOMS = {
     doors: [
       {
         id: 'd_salon1_to_cinefora',
-        label: 'Cinefora Fuayesi',
+        label: 'Cineforza Fuayesi',
         x: 0, z: 2.8, radius: 1.2,
         doorType: 'cinema',
         targetRoom: 'R07_CINEFORA',

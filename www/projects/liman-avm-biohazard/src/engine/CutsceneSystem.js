@@ -44,7 +44,7 @@ export const CUTSCENES = {
     slides: [
       {
         bg: './assets/backgrounds/r11_salon1.jpg',
-        stamp: '2. KAT — CINEFORA SALON 1',
+        stamp: '2. KAT — CINEFORZA SALON 1',
         speaker: 'ARA SAHNE — İSKELE AVCISI',
         text: 'Projeksiyon makinesinin titreyen ışığı dev perdede kesiliyor! Kırmızı koltukların arasından keskin pençeli, mutasyona uğramış bir yaratık çığlık atarak koridora atılıyor!'
       }

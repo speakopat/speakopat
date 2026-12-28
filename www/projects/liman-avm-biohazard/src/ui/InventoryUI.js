@@ -330,7 +330,7 @@ export class InventoryUI {
       this.mapFloor === -1 ? '-1. KAT — B1 OTOPARK, MİGROS & GÜVENLİK' :
       this.mapFloor === 0 ? 'ZEMİN KAT — ANA GİRİŞ, MEDIAMARKT/STARBUCKS & TEKNİK ODA' :
       this.mapFloor === 1 ? '1. KAT — MAĞAZALAR (LCW, KOTON), YÖNETİM & TUFF GYM' :
-      '2. KAT — YEMEK KATI, CINEFORA FUAYE, SALON 1 & DIŞ TERAS';
+      '2. KAT — YEMEK KATI, CINEFORZA FUAYE, SALON 1 & DIŞ TERAS';
 
     ctx.fillStyle = '#8fa9c9';
     ctx.font = 'bold 12px Consolas, monospace';
