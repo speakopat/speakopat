@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const www=path.join(__dirname,'../www'),read=f=>fs.readFileSync(path.join(www,f),'utf8'),{projeler}=require('../scripts/strip-mobile.cjs');
 test('Other Projects menüde ve bütün bağlantıları var',()=>{
  assert.equal(read('index.html').split('href="projects/index.html"').length-1,1);
- for(const f of ['projects/index.html','projects/kiyi-kanunu/index.html','projects/kayip-canin-yankisi/index.html','projects/kayip-canin-yankisi/oyun.html'])for(const [,u] of read(f).matchAll(/(?:href|src)="([^":#]+)"/g))assert.ok(fs.existsSync(path.join(www,path.dirname(f),u)),f+' → '+u);
+ for(const f of ['projects/index.html','projects/kiyi-kanunu/index.html','projects/kayip-canin-yankisi/index.html','projects/kayip-canin-yankisi/oyun.html'])for(const [,u] of read(f).matchAll(/(?:href|src)="([^":#]+)"/g))assert.ok(fs.existsSync(path.join(www,path.dirname(f),u.split('?')[0])),f+' → '+u);
 });
 test('18+ oyun onaysız açılmaz, aranmaz ve önbelleğe alınmaz',()=>{
  const o=read('projects/kiyi-kanunu/oyun.html').slice(0,900);assert.match(o,/kiyi18!=="1"\)location\.replace/);assert.match(o,/noindex/);
