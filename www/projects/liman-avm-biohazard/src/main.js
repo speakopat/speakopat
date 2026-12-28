@@ -75,6 +75,7 @@ class LimanREGame {
     this._initThree();
     this._initUI();
     this._bindInputs();
+    this._initTouchControls();
 
     requestAnimationFrame((t) => this._loop(t));
   }
@@ -317,6 +318,94 @@ class LimanREGame {
     });
     window.addEventListener('mouseup', (e) => {
       if (e.button === 2) this.mouseRightDown = false;
+    });
+  }
+
+  _initTouchControls() {
+    this.touchEnabled = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    this.touchAimToggle = false;
+
+    const tcEl = document.getElementById('touch-controls');
+    const toggleBtn = document.getElementById('touch-toggle-btn');
+    const aimBtn = document.getElementById('tc-aim-btn');
+
+    const syncVisibility = () => {
+      const show = this.touchEnabled && this.inGameplay && !this.paused && !this.cutscene.active && !this.doorTransition.active;
+      tcEl.classList.toggle('hidden', !show);
+    };
+    this._syncTouchVisibility = syncVisibility;
+
+    toggleBtn.addEventListener('click', () => {
+      this.touchEnabled = !this.touchEnabled;
+      this.audio.init();
+      this.audio.playUI('tick');
+      syncVisibility();
+    });
+
+    // Auto-enable on first touch anywhere
+    window.addEventListener('touchstart', () => {
+      if (!this.touchEnabled) {
+        this.touchEnabled = true;
+        syncVisibility();
+      }
+    }, { once: true, passive: true });
+
+    // Hold buttons (D-Pad & Run)
+    tcEl.querySelectorAll('[data-hold]').forEach((btn) => {
+      const code = btn.dataset.hold;
+      const down = (e) => {
+        e.preventDefault();
+        this.audio.init();
+        this.keys[code] = true;
+        btn.classList.add('pressed');
+      };
+      const up = (e) => {
+        e.preventDefault();
+        this.keys[code] = false;
+        btn.classList.remove('pressed');
+      };
+      btn.addEventListener('pointerdown', down);
+      btn.addEventListener('pointerup', up);
+      btn.addEventListener('pointercancel', up);
+      btn.addEventListener('pointerleave', up);
+    });
+
+    // Tap buttons (Action/Fire, Dodge, 180°, Reload, Inventory, Map)
+    tcEl.querySelectorAll('[data-tap]').forEach((btn) => {
+      const code = btn.dataset.tap;
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this.audio.init();
+        if (!document.getElementById('message-box').classList.contains('hidden')) {
+          if (code === 'KeyC') this.dismissMessage();
+          return;
+        }
+        if (code === 'KeyZ') {
+          if (this.inventoryUI.isOpen()) this.inventoryUI.close();
+          else if (!this.paused) this.inventoryUI.open('items');
+        } else if (code === 'KeyM') {
+          if (this.inventoryUI.isOpen()) this.inventoryUI.close();
+          else if (!this.paused) this.inventoryUI.open('map');
+        } else if (code === 'KeyR') {
+          this.manualReload();
+        } else if (code === 'KeyQ') {
+          this.player.angle += Math.PI;
+        } else if (code === 'KeyE') {
+          this.tryDodge();
+        } else if (code === 'KeyC') {
+          if (this.player.isAiming) this.fireWeapon();
+          else this.tryInteract();
+        }
+      });
+    });
+
+    // Aim button (tap to toggle aim cleanly on touchscreens!)
+    aimBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.audio.init();
+      this.touchAimToggle = !this.touchAimToggle;
+      aimBtn.classList.toggle('active', this.touchAimToggle);
+      this.audio.playUI('tick');
     });
   }
 
@@ -866,6 +955,7 @@ class LimanREGame {
     this.lastTime = now;
 
     if (this.inventoryUI.isOpen()) this.inventoryUI.updateECG(dt);
+    this._syncTouchVisibility?.();
 
     if (this.checkpointToastTimer > 0) {
       this.checkpointToastTimer -= dt;
@@ -920,7 +1010,7 @@ class LimanREGame {
       u.bodyPivot.rotation.x = 0;
     }
 
-    p.isAiming = !!(this.keys['KeyX'] || this.mouseRightDown);
+    p.isAiming = !!(this.keys['KeyX'] || this.mouseRightDown || this.touchAimToggle);
 
     // 3-Tier RE1-RE3 Aim Pitch (W=Up, S=Down, Neutral=Straight)
     if (p.isAiming) {

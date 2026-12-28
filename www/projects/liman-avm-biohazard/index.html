@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>BIOHAZARD: LİMAN AVM 2026 — BANDIRMA (RE1–RE3 Edition)</title>
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
@@ -308,6 +308,40 @@
         <div class="ending-stats" id="ending-stats"></div>
         <div class="ending-rank" id="ending-rank">S</div>
         <button class="re-menu-btn" id="ending-title-btn">ANA MENÜYE DÖN</button>
+      </div>
+
+      <!-- ==================== MOBILE / TABLET TOUCH CONTROLS ==================== -->
+      <button id="touch-toggle-btn" title="Dokunmatik Kontrolleri Aç/Kapat">📱</button>
+      <div id="touch-controls" class="hidden">
+        <!-- Top-right quick menu pills -->
+        <div class="tc-top-bar">
+          <button class="tc-pill" data-tap="KeyZ">ENVANTER</button>
+          <button class="tc-pill" data-tap="KeyM">HARİTA</button>
+          <button class="tc-pill" data-tap="KeyR">ŞARJÖR</button>
+        </div>
+
+        <!-- Left Thumb: RE1-RE3 Tank D-Pad + Run + 180° -->
+        <div class="tc-left">
+          <div class="tc-aux-row">
+            <button class="tc-small" data-hold="ShiftLeft">KOŞ</button>
+            <button class="tc-small" data-tap="KeyQ">180°</button>
+          </div>
+          <div class="tc-dpad">
+            <button class="tc-dir tc-up" data-hold="KeyW">▲</button>
+            <button class="tc-dir tc-left-btn" data-hold="KeyA">◀</button>
+            <button class="tc-dir tc-right-btn" data-hold="KeyD">▶</button>
+            <button class="tc-dir tc-down" data-hold="KeyS">▼</button>
+          </div>
+        </div>
+
+        <!-- Right Thumb: Aim Toggle/Hold, Action/Fire, RE3 Dodge -->
+        <div class="tc-right">
+          <div class="tc-action-row">
+            <button class="tc-btn tc-dodge" data-tap="KeyE">KAÇ</button>
+            <button class="tc-btn tc-aim" id="tc-aim-btn">NİŞAN</button>
+          </div>
+          <button class="tc-btn tc-fire" data-tap="KeyC">AÇ / ATEŞ</button>
+        </div>
       </div>
     </div>
   </div>
