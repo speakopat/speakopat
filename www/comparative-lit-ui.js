@@ -7,15 +7,136 @@ const STORE_KEY='spk_complit_v1';
 function getProg(){try{return JSON.parse(localStorage.getItem(STORE_KEY)||'{}');}catch{return {};}}
 function saveProg(p){try{localStorage.setItem(STORE_KEY,JSON.stringify(p));}catch{}}
 
+/* Safe Markdown renderer: escapes all HTML first, supports headings, bold, italic,
+   inline code, tables (.cl-tbl-wrap > table.cl-tbl), blockquotes, ul/ol, fenced <pre>, hr. */
+function renderInline(raw){
+ const keep=[];
+ const hold=html=>{keep.push(html);return '\u0001'+(keep.length-1)+'\u0002';};
+ let t=String(raw??'').replace(/`([^`\n]+)`/g,(_,c)=>hold('<code>'+E(c)+'</code>'));
+ t=E(t);
+ t=t.replace(/\*\*\*([^\n]+?)\*\*\*/g,'<strong><em>$1</em></strong>');
+ t=t.replace(/\*\*([^\n]+?)\*\*/g,'<strong>$1</strong>');
+ t=t.replace(/\*(\S(?:[^*\n]*?\S)?)\*/g,'<em>$1</em>');
+ return t.replace(/\u0001(\d+)\u0002/g,(_,i)=>keep[+i]);
+}
+
+function splitTableRow(row){
+ return row.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(c=>c.trim());
+}
+
+function markdown(md){
+ const lines=String(md??'').replace(/\r\n?/g,'\n').split('\n');
+ const out=[];
+ let i=0,h2Idx=0;
+ const isBlockStart=s=>/^(#{1,6}\s|```|>|\||[-*]\s|\d+\.\s|(?:-{3,}|\*{3,}|_{3,})\s*$)/.test(s);
+
+ while(i<lines.length){
+  const line=lines[i];
+  if(!line.trim()){i++;continue;}
+
+  // Fenced code block
+  if(/^```/.test(line)){
+   const buf=[];i++;
+   while(i<lines.length&&!/^```/.test(lines[i]))buf.push(lines[i++]);
+   if(i<lines.length)i++;
+   out.push('<pre>'+E(buf.join('\n'))+'</pre>');
+   continue;
+  }
+
+  // Horizontal rule
+  if(/^(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)){
+   out.push('<hr>');
+   i++;continue;
+  }
+
+  // Headings
+  const hm=line.match(/^(#{1,6})\s+(.+?)\s*#*$/);
+  if(hm){
+   const lvl=hm[1].length;
+   const idAttr=lvl===2?` id="cl-sec-${++h2Idx}"`:'';
+   out.push(`<h${lvl}${idAttr}>${renderInline(hm[2])}</h${lvl}>`);
+   i++;continue;
+  }
+
+  // Table
+  if(/^\|/.test(line)){
+   const rows=[];
+   while(i<lines.length&&/^\|/.test(lines[i]))rows.push(lines[i++]);
+   if(rows.length>=2&&/^\|[\s:|-]+\|?\s*$/.test(rows[1])){
+    const head=splitTableRow(rows[0]);
+    const body=rows.slice(2).map(splitTableRow);
+    out.push(
+     '<div class="cl-tbl-wrap"><table class="cl-tbl"><thead><tr>'+
+     head.map(c=>`<th>${renderInline(c)}</th>`).join('')+
+     '</tr></thead><tbody>'+
+     body.map(r=>'<tr>'+r.map(c=>`<td>${renderInline(c)}</td>`).join('')+'</tr>').join('')+
+     '</tbody></table></div>'
+    );
+   }else{
+    const body=rows.map(splitTableRow);
+    out.push(
+     '<div class="cl-tbl-wrap"><table class="cl-tbl"><tbody>'+
+     body.map(r=>'<tr>'+r.map(c=>`<td>${renderInline(c)}</td>`).join('')+'</tr>').join('')+
+     '</tbody></table></div>'
+    );
+   }
+   continue;
+  }
+
+  // Blockquote
+  if(/^>/.test(line)){
+   const q=[];
+   while(i<lines.length&&/^>/.test(lines[i]))q.push(lines[i++].replace(/^>\s?/,''));
+   const paras=q.join('\n').split(/\n\s*\n/).filter(p=>p.trim());
+   out.push('<blockquote>'+paras.map(p=>'<p>'+p.split('\n').map(renderInline).join('<br>')+'</p>').join('')+'</blockquote>');
+   continue;
+  }
+
+  // Unordered list (including task checkboxes)
+  if(/^[-*]\s+/.test(line)){
+   const items=[];
+   let isCheck=true;
+   while(i<lines.length&&/^[-*]\s+/.test(lines[i])){
+    const txt=lines[i++].replace(/^[-*]\s+/,'');
+    const cm=txt.match(/^\[( |x|X)\]\s+(.*)$/);
+    if(cm)items.push(`<li><label class="cl-chk"><input type="checkbox"${cm[1].trim()?' checked':''}> <span>${renderInline(cm[2])}</span></label></li>`);
+    else{isCheck=false;items.push(`<li>${renderInline(txt)}</li>`);}
+   }
+   out.push(`<ul${isCheck?' class="cl-checklist"':''}>${items.join('')}</ul>`);
+   continue;
+  }
+
+  // Ordered list
+  const om=line.match(/^(\d+)\.\s+/);
+  if(om){
+   const start=+om[1];
+   const items=[];
+   while(i<lines.length&&/^\d+\.\s+/.test(lines[i])){
+    items.push(`<li>${renderInline(lines[i++].replace(/^\d+\.\s+/,''))}</li>`);
+   }
+   out.push(`<ol${start!==1?` start="${start}"`:''}>${items.join('')}</ol>`);
+   continue;
+  }
+
+  // Paragraph
+  const p=[];
+  while(i<lines.length&&lines[i].trim()&&!isBlockStart(lines[i]))p.push(lines[i++]);
+  if(!p.length)p.push(lines[i++]);
+  out.push('<p>'+p.map(renderInline).join(' ')+'</p>');
+ }
+
+ return out.join('\n');
+}
+
 function injectStyles(){
  if(document.getElementById('cl-styles'))return;
  const st=document.createElement('style');st.id='cl-styles';
  st.textContent=`
-.cl-wrap{max-width:980px;margin:0 auto;padding-bottom:40px}
+.cl-wrap{max-width:980px;margin:0 auto;padding-bottom:44px}
 .cl-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 18px}
 .cl-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 10px}
-.cl-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:800;background:var(--soft,#f2f1fb);border:1.5px solid var(--line,#ddd)}
-.cl-badge.ok{background:#e7f8ef;border-color:#2ea064;color:#145a36}
+.cl-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:800;background:var(--soft,#f2f1fb);border:1.5px solid var(--line,#ddd);color:var(--ink,inherit)}
+.cl-badge.ok{background:color-mix(in srgb,var(--ok,#11804a) 16%,var(--bg,#fff));border-color:var(--ok,#2ea064);color:var(--ok,#145a36)}
 .cl-mod-card{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit}
 .cl-mod-card h3{margin:2px 0 0;font-size:19px;line-height:1.25}
 .cl-mod-card p{margin:0;font-size:14.5px;opacity:.88}
@@ -27,32 +148,130 @@ function injectStyles(){
 .cl-work ul,.cl-list{margin:8px 0 0;padding-left:20px}
 .cl-work li,.cl-list li{margin:5px 0;line-height:1.55}
 .cl-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-.cl-tbl-wrap{overflow-x:auto;margin:12px 0;border-radius:12px;border:1.5px solid var(--line,#e2e0f0)}
-.cl-tbl{width:100%;border-collapse:collapse;font-size:14.5px;min-width:520px}
-.cl-tbl th,.cl-tbl td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line,#e2e0f0)}
-.cl-tbl th{background:var(--soft,#f2f1fb);font-weight:800}
+.cl-tbl-wrap{overflow-x:auto;margin:14px 0;border-radius:12px;border:1.5px solid var(--line,#e2e0f0);background:var(--bg,#fff)}
+.cl-tbl{width:100%;border-collapse:collapse;font-size:14.5px;min-width:480px}
+.cl-tbl th,.cl-tbl td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line,#e2e0f0);line-height:1.55}
+.cl-tbl th{background:var(--soft,#f2f1fb);font-weight:800;color:var(--ink,inherit)}
 .cl-tbl tr:last-child td{border-bottom:none}
 .cl-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:12px 0}
 .cl-note{padding:14px 16px;border-radius:12px;border-left:4px solid #f59e0b;background:var(--soft,#faf7ee);margin:10px 0}
 .cl-qopts{display:grid;gap:9px;margin:14px 0}
 .cl-opt{text-align:left;padding:12px 14px;border-radius:12px;border:2px solid var(--line,#ddd);background:var(--bg,#fff);color:inherit;font:inherit;font-weight:600;cursor:pointer;transition:border-color .15s,background .15s}
-.cl-opt:hover:not(:disabled){border-color:#2348d1}
-.cl-opt.good{border-color:#1e9e5a;background:#e6f9ee;color:#0f4c2b}
-.cl-opt.bad{border-color:#d63939;background:#fdecec;color:#6d1515}
-.cl-exp{padding:12px 14px;border-radius:12px;background:var(--soft,#f4f3fb);border-left:4px solid #2348d1;margin:12px 0;font-size:15px;line-height:1.5}
+.cl-opt:hover:not(:disabled){border-color:var(--blue,#2348d1)}
+.cl-opt.good{border-color:var(--ok,#1e9e5a);background:color-mix(in srgb,var(--ok,#1e9e5a) 16%,var(--bg,#fff));color:var(--ink,inherit)}
+.cl-opt.bad{border-color:var(--bad,#d63939);background:color-mix(in srgb,var(--bad,#d63939) 14%,var(--bg,#fff));color:var(--ink,inherit)}
+.cl-exp{padding:12px 14px;border-radius:12px;background:var(--soft,#f4f3fb);border-left:4px solid var(--blue,#2348d1);margin:12px 0;font-size:15px;line-height:1.55}
 .cl-match-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
 @media(max-width:680px){.cl-match-grid{grid-template-columns:1fr}}
 .cl-mbtn{width:100%;text-align:left;padding:11px 13px;border-radius:12px;border:2px solid var(--line,#ddd);background:var(--bg,#fff);color:inherit;font:inherit;font-size:14.5px;cursor:pointer;margin-bottom:8px;display:block}
-.cl-mbtn.sel{border-color:#2348d1;background:#eef2ff;color:#162c85}
-.cl-mbtn.done{border-color:#1e9e5a;background:#e6f9ee;color:#0f4c2b;opacity:.72;cursor:default}
-.cl-mbtn.err{border-color:#d63939;background:#fdecec}
+.cl-mbtn.sel{border-color:var(--blue,#2348d1);background:color-mix(in srgb,var(--blue,#2348d1) 14%,var(--bg,#fff))}
+.cl-mbtn.done{border-color:var(--ok,#1e9e5a);background:color-mix(in srgb,var(--ok,#1e9e5a) 14%,var(--bg,#fff));opacity:.72;cursor:default}
+.cl-mbtn.err{border-color:var(--bad,#d63939);background:color-mix(in srgb,var(--bad,#d63939) 14%,var(--bg,#fff))}
 .cl-fc{min-height:190px;padding:24px;border-radius:16px;border:2px solid var(--line,#ddd);background:var(--soft,#f6f5fc);cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;margin:14px 0;user-select:none}
 .cl-fc h3{margin:0 0 8px;font-size:21px}
 .cl-fc p{margin:0;font-size:16px;line-height:1.55;max-width:60ch}
 .cl-essay{margin:12px 0}
 .cl-essay summary{cursor:pointer;font-weight:800;font-size:16px;padding:4px 0}
+
+/* Long-form study guide typography, TOC & dark/mobile readability */
+.cl-guide-box{margin:18px 0 24px}
+.cl-toc{margin:14px 0 20px;padding:14px 16px;border-radius:14px;background:var(--soft,#f4f3fb);border:1.5px solid var(--line,#e2e0f0)}
+.cl-toc summary{cursor:pointer;font-weight:800;font-size:15.5px;user-select:none}
+.cl-toc-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cl-toc-btn{border:1.5px solid var(--line,#d8d5eb);background:var(--bg,#fff);color:var(--ink,inherit);border-radius:10px;padding:5px 10px;font-size:13.5px;font-weight:700;text-align:left;cursor:pointer;line-height:1.35}
+.cl-toc-btn:hover{border-color:var(--blue,#2348d1);color:var(--blue,#2348d1)}
+.cl-guide{font-size:16.5px;line-height:1.74;color:var(--ink,inherit);max-width:74ch}
+.cl-guide h1{font-size:clamp(24px,4vw,32px);line-height:1.2;margin:1.6em 0 .6em;padding-bottom:6px;border-bottom:2px solid var(--line,#e2e0f0)}
+.cl-guide h1:first-child{margin-top:.2em}
+.cl-guide h2{font-size:clamp(20px,3.2vw,25px);line-height:1.25;margin:1.5em 0 .55em;scroll-margin-top:76px}
+.cl-guide h3{font-size:18.5px;line-height:1.3;margin:1.2em 0 .45em}
+.cl-guide h4{font-size:16.5px;margin:1em 0 .35em}
+.cl-guide p{margin:.75em 0}
+.cl-guide blockquote{margin:1em 0;padding:10px 16px;border-left:4px solid var(--blue,#2348d1);background:var(--soft,#f4f3fb);border-radius:0 12px 12px 0}
+.cl-guide blockquote p{margin:.35em 0}
+.cl-guide ul,.cl-guide ol{margin:.6em 0 1em;padding-left:1.5em}
+.cl-guide li{margin:.35em 0;line-height:1.65}
+.cl-guide ul.cl-checklist{list-style:none;padding-left:0}
+.cl-guide .cl-chk{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.cl-guide .cl-chk input{margin-top:5px}
+.cl-guide pre{margin:1em 0;padding:14px 16px;border-radius:12px;background:var(--soft,#f4f3fb);border:1.5px solid var(--line,#e2e0f0);overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13.5px;line-height:1.5;white-space:pre}
+.cl-guide code{background:var(--soft,#f4f3fb);padding:1px 6px;border-radius:6px;font-size:.92em}
+.cl-guide hr{border:0;border-top:1.5px solid var(--line,#e2e0f0);margin:1.8em 0}
+.cl-guide .cl-tbl-wrap{max-width:100%}
+.cl-guide-err{padding:16px;border-radius:14px;border:1.5px solid var(--bad,#c62828);background:color-mix(in srgb,var(--bad,#c62828) 10%,var(--bg,#fff))}
+.cl-summary-box{margin:24px 0 18px;padding:14px 18px;border-radius:16px;background:var(--soft,#f4f3fb);border:1.5px solid var(--line,#e2e0f0)}
+.cl-summary-box>summary{cursor:pointer;font-weight:800;font-size:17px;user-select:none;padding:4px 0}
+@media(max-width:680px){
+ .cl-guide{font-size:15.5px;line-height:1.68}
+ .cl-guide pre{font-size:12px;padding:10px 12px}
+ .cl-tbl{min-width:360px;font-size:13.5px}
+ .cl-tbl th,.cl-tbl td{padding:8px 9px}
+}
 `;
  document.head.appendChild(st);
+}
+
+// Guide fetch cache & hydration
+const guideCache=new Map();
+
+function fetchGuide(id){
+ if(!guideCache.has(id)){
+  guideCache.set(id,fetch(`comparative-lit-guide/${encodeURIComponent(id)}.md`).then(r=>{
+   if(!r.ok)throw new Error(`HTTP ${r.status}`);
+   return r.text();
+  }).catch(err=>{
+   guideCache.delete(id);
+   throw err;
+  }));
+ }
+ return guideCache.get(id);
+}
+
+function buildToc(container){
+ const headings=[...container.querySelectorAll('h2[id]')];
+ if(headings.length<2)return '';
+ return `<details class="cl-toc"><summary>📑 İçindekiler (${headings.length} bölüm)</summary>`+
+  `<div class="cl-toc-list">`+
+  headings.map(h=>`<button type="button" class="cl-toc-btn" data-cl-scroll="${E(h.id)}">${E(h.textContent.trim())}</button>`).join('')+
+  `</div></details>`;
+}
+
+function hydrateGuides(){
+ if(typeof document==='undefined'||typeof document.querySelectorAll!=='function'||typeof fetch!=='function')return;
+ const slots=document.querySelectorAll('[data-cl-guide]');
+ slots.forEach(slot=>{
+  const id=slot.getAttribute('data-cl-guide');
+  if(!id||slot.dataset.clState==='loading'||slot.dataset.clState==='done')return;
+  slot.dataset.clState='loading';
+  fetchGuide(id).then(md=>{
+   if(!slot.isConnected)return;
+   const rendered=markdown(md);
+   const body=document.createElement('article');
+   body.className='cl-guide';
+   body.innerHTML=rendered;
+   const tocHtml=buildToc(body);
+   slot.innerHTML=tocHtml;
+   slot.appendChild(body);
+   slot.dataset.clState='done';
+  }).catch(()=>{
+   if(!slot.isConnected)return;
+   slot.dataset.clState='error';
+   slot.innerHTML=`<div class="cl-guide-err"><p><b>Çalışma rehberi yüklenemedi.</b> Bağlantını kontrol edip tekrar dene.</p><button type="button" class="btn sm" data-cl-retry="${E(id)}">🔄 Tekrar dene</button></div>`;
+  });
+ });
+}
+
+let observerInstalled=false;
+function ensureHydration(){
+ if(typeof document==='undefined'||typeof document.querySelectorAll!=='function'||typeof fetch!=='function')return;
+ if(!observerInstalled&&typeof MutationObserver==='function'){
+  const target=document.getElementById('app')||document.body;
+  if(target){
+   observerInstalled=true;
+   new MutationObserver(()=>hydrateGuides()).observe(target,{childList:true,subtree:true});
+  }
+ }
+ Promise.resolve().then(hydrateGuides);
 }
 
 // Runtime interactive state for Practice views
@@ -65,7 +284,8 @@ function navBar(active){
   ['#comparative-lit/practice','🧠 Practice Quiz','practice'],
   ['#comparative-lit/match','🔗 Match Pairs','match'],
   ['#comparative-lit/flashcards','🗂 Flashcards','flashcards'],
-  ['#comparative-lit/essays','✍️ Essay Prompts','essays']
+  ['#comparative-lit/essays','✍️ Essays','essays'],
+  ['#comparative-lit/kit','📘 Exam Kit','kit']
  ];
  return `<div class="cl-tabs" role="navigation" aria-label="Comparative Literature sections">`+
   tabs.map(([href,label,k])=>`<a class="btn sm${active===k?'':' alt'}" href="${href}">${label}</a>`).join('')+`</div>`;
@@ -74,7 +294,7 @@ function navBar(active){
 function header(active,crumbHref='#literature',crumbLabel='‹ Literature'){
  return `<a class="crumb" href="${crumbHref}">${crumbLabel}</a>
  <h1>🌍 Comparative Literature</h1>
- <p class="muted">Karşılaştırmalı Edebiyat — Kuramlar, Eser Özetleri, Dönem Özellikleri, Karşılaştırma Tabloları ve Sınav Pratiği.</p>
+ <p class="muted">Karşılaştırmalı Edebiyat — Ayrıntılı Çalışma Rehberleri, Kuramlar, Eser Analizleri, Model Essay'ler ve Sınav Pratiği.</p>
  ${navBar(active)}`;
 }
 
@@ -106,6 +326,8 @@ function renderModule(id){
  const prog=getProg(),isDone=!!(prog.studied&&prog.studied[m.id]);
  const qCount=D.QUIZZES.filter(q=>q.m===m.id).length;
 
+ ensureHydration();
+
  return `<div class="j-wrap cl-wrap" data-cl-mod="${E(m.id)}">
   ${header('learn','#comparative-lit','‹ Comparative Literature')}
   <div class="cl-meta">
@@ -115,42 +337,48 @@ function renderModule(id){
   </div>
   <h2 style="margin:6px 0 4px;font-size:27px">${E(m.title)}</h2>
   <p><b>${E(m.trTitle)}</b></p>
-  <p>${E(m.overview)}</p>
 
-  <section class="qcard cl-sec">
-   <h2>🏛 Dönem ve Akım Özellikleri (Historical & Literary Context)</h2>
-   <ul class="cl-list">${m.periodFeatures.map(x=>`<li>${E(x)}</li>`).join('')}</ul>
-  </section>
+  <div class="cl-guide-box" data-cl-guide="${E(m.id)}">Loading…</div>
 
-  <section class="cl-sec">
-   <h2>📖 Eserler, Ayrıntılı Özetler ve Temalar</h2>
-   ${m.works.map(w=>`<article class="cl-work">
-    <h3>${E(w.title)}</h3>
-    <p class="cl-sub">${E([w.author,w.year,w.genre].filter(Boolean).join(' · '))}</p>
-    <p>${E(w.summary)}</p>
-    ${w.themes?.length?`<div class="cl-chips">${w.themes.map(t=>`<span class="chip">${E(t)}</span>`).join('')}</div>`:''}
-    ${w.keyPoints?.length?`<ul>${w.keyPoints.map(k=>`<li>${E(k)}</li>`).join('')}</ul>`:''}
-   </article>`).join('')}
-  </section>
+  <details class="cl-summary-box">
+   <summary>📋 Kısa özet</summary>
+   <p style="margin-top:10px">${E(m.overview)}</p>
 
-  <section class="cl-sec">
-   <h2>↔ Karşılaştırma Tablosu (Side-by-Side Comparison)</h2>
-   <div class="cl-tbl-wrap">
-    <table class="cl-tbl">
-     <thead><tr>${m.compareCols.map(c=>`<th>${E(c)}</th>`).join('')}</tr></thead>
-     <tbody>${m.compareRows.map(row=>`<tr>${row.map((cell,ci)=>ci===0?`<td><b>${E(cell)}</b></td>`:`<td>${E(cell)}</td>`).join('')}</tr>`).join('')}</tbody>
-    </table>
-   </div>
-   <div class="cl-two">
-    <div class="qcard"><h3>✅ Temel Benzerlikler</h3><ul class="cl-list">${m.similarities.map(x=>`<li>${E(x)}</li>`).join('')}</ul></div>
-    <div class="qcard"><h3>⚡ Temel Farklılıklar</h3><ul class="cl-list">${m.differences.map(x=>`<li>${E(x)}</li>`).join('')}</ul></div>
-   </div>
-  </section>
+   <section class="qcard cl-sec">
+    <h2>🏛 Dönem ve Akım Özellikleri (Historical &amp; Literary Context)</h2>
+    <ul class="cl-list">${m.periodFeatures.map(x=>`<li>${E(x)}</li>`).join('')}</ul>
+   </section>
 
-  <section class="cl-sec">
-   <h2>📝 Çalışma ve Sınav Notları (Exam & Essay Notes)</h2>
-   ${m.studyNotes.map(n=>`<div class="cl-note">${E(n)}</div>`).join('')}
-  </section>
+   <section class="cl-sec">
+    <h2>📖 Eserler, Özetler ve Temalar</h2>
+    ${m.works.map(w=>`<article class="cl-work">
+     <h3>${E(w.title)}</h3>
+     <p class="cl-sub">${E([w.author,w.year,w.genre].filter(Boolean).join(' · '))}</p>
+     <p>${E(w.summary)}</p>
+     ${w.themes?.length?`<div class="cl-chips">${w.themes.map(t=>`<span class="chip">${E(t)}</span>`).join('')}</div>`:''}
+     ${w.keyPoints?.length?`<ul>${w.keyPoints.map(k=>`<li>${E(k)}</li>`).join('')}</ul>`:''}
+    </article>`).join('')}
+   </section>
+
+   <section class="cl-sec">
+    <h2>↔ Karşılaştırma Tablosu (Side-by-Side Comparison)</h2>
+    <div class="cl-tbl-wrap">
+     <table class="cl-tbl">
+      <thead><tr>${m.compareCols.map(c=>`<th>${E(c)}</th>`).join('')}</tr></thead>
+      <tbody>${m.compareRows.map(row=>`<tr>${row.map((cell,ci)=>ci===0?`<td><b>${E(cell)}</b></td>`:`<td>${E(cell)}</td>`).join('')}</tr>`).join('')}</tbody>
+     </table>
+    </div>
+    <div class="cl-two">
+     <div class="qcard"><h3>✅ Temel Benzerlikler</h3><ul class="cl-list">${m.similarities.map(x=>`<li>${E(x)}</li>`).join('')}</ul></div>
+     <div class="qcard"><h3>⚡ Temel Farklılıklar</h3><ul class="cl-list">${m.differences.map(x=>`<li>${E(x)}</li>`).join('')}</ul></div>
+    </div>
+   </section>
+
+   <section class="cl-sec">
+    <h2>📝 Çalışma ve Sınav Notları (Exam &amp; Essay Notes)</h2>
+    ${m.studyNotes.map(n=>`<div class="cl-note">${E(n)}</div>`).join('')}
+   </section>
+  </details>
 
   <div class="row sec" style="flex-wrap:wrap;gap:10px">
    <button type="button" class="btn${isDone?' alt':''}" data-cl-done="${E(m.id)}">${isDone?'✓ Çalışıldı olarak işaretli':'✓ Bu modülü çalıştım'}</button>
@@ -164,7 +392,7 @@ function renderModule(id){
 function renderAllComparisons(){
  const D=root.SPKCOMPLIT_DATA;
  return `<div class="j-wrap cl-wrap">${header('comparisons')}
-  <p>İzlencedeki tüm resmi karşılaştırmalar ve hocanın derste vurguladığı çapraz eşleştirmeler tek sayfada:</p>
+  <p>İzlencedeki tüm resmi karşılaştırmalar ve çapraz eşleştirmeler tek sayfada:</p>
   ${D.MODULES.map(m=>`<section class="qcard cl-sec">
    <div class="cl-meta"><span class="cl-badge">${E(m.week)}</span><span class="cl-badge">${E(m.tag)}</span></div>
    <h2 style="margin:4px 0 8px"><a href="#comparative-lit/module/${E(m.id)}" style="color:inherit">${E(m.title)}</a></h2>
@@ -207,7 +435,7 @@ function renderQuizView(modId){
   return `<div class="j-wrap cl-wrap">${header('practice')}${selector}
    <div class="qcard">
     <h2>Sonuç: ${st.score} / ${st.qs.length} (${pct}%)</h2>
-    <p>${pct>=80?'Harika! Karşılaştırmalı edebiyat kavramlarına ve eser analizlerine çok hâkimsin.':pct>=55?'İyi gidiyorsun! Aşağıdaki kaçırdığın noktaları gözden geçirip tekrar dene.':'Learn bölümündeki özet ve karşılaştırma tablolarına göz atıp tekrar çözebilirsin.'}</p>
+    <p>${pct>=80?'Harika! Karşılaştırmalı edebiyat kavramlarına ve eser analizlerine çok hâkimsin.':pct>=55?'İyi gidiyorsun! Aşağıdaki kaçırdığın noktaları gözden geçirip tekrar dene.':'Learn bölümündeki çalışma rehberlerine ve karşılaştırma tablolarına göz atıp tekrar çözebilirsin.'}</p>
     <p><button type="button" class="btn" data-cl-qreset="${E(target)}">🔄 Tekrar Çöz</button></p>
     ${st.missed.length?`<h3>Gözden Geçirilecek Sorular (${st.missed.length})</h3>`+st.missed.map(x=>`<div class="cl-note"><b>${E(x.q)}</b><br>Doğru cevap: <b>${E(x.o[x.a])}</b><br>${E(x.e)}</div>`).join(''):''}
    </div></div>`;
@@ -256,7 +484,7 @@ function renderMatchView(group){
   <div class="cl-tabs">
    <a class="btn sm${g==='all'?'':' alt'}" href="#comparative-lit/match/all">Hepsi</a>
    <a class="btn sm${g==='Theory'?'':' alt'}" href="#comparative-lit/match/Theory">Kuramcılar</a>
-   <a class="btn sm${g==='Works'?'':' alt'}" href="#comparative-lit/match/Works">Eserler & Karşılaştırmalar</a>
+   <a class="btn sm${g==='Works'?'':' alt'}" href="#comparative-lit/match/Works">Eserler &amp; Karşılaştırmalar</a>
    <button type="button" class="btn sm alt" data-cl-mreset="${E(g)}">🔀 Yeni Tur</button>
   </div>
   <div class="qcard">
@@ -295,17 +523,16 @@ function renderFlashcards(){
 }
 
 function renderEssays(){
- const D=root.SPKCOMPLIT_DATA;
+ ensureHydration();
  return `<div class="j-wrap cl-wrap">${header('essays')}
-  <p>Yüksek lisans / lisans Comparative Literature sınav ve münazara soruları — önce kendi tezini kur, sonra <b>Model Tez & Anahtar Noktalar</b> bölümünü açıp karşılaştır:</p>
-  ${D.ESSAY_PROMPTS.map(ep=>`<article class="qcard cl-essay">
-   <h3 style="margin:0 0 6px">${E(ep.title)}</h3>
-   <p><b>Soru:</b> ${E(ep.prompt)}</p>
-   <details><summary>💡 Model Tez Cümlesi ve Kanıt Noktalarını Göster</summary>
-    <div class="cl-note" style="margin-top:10px"><b>Model Thesis:</b> ${E(ep.thesis)}</div>
-    <ul class="cl-list">${ep.points.map(pt=>`<li>${E(pt)}</li>`).join('')}</ul>
-   </details>
-  </article>`).join('')}
+  <div class="cl-guide-box" data-cl-guide="essays">Loading…</div>
+ </div>`;
+}
+
+function renderKit(){
+ ensureHydration();
+ return `<div class="j-wrap cl-wrap">${header('kit')}
+  <div class="cl-guide-box" data-cl-guide="kit">Loading…</div>
  </div>`;
 }
 
@@ -319,6 +546,7 @@ function view(hash){
  if(sub==='match')return renderMatchView(parts[1]||'all');
  if(sub==='flashcards')return renderFlashcards();
  if(sub==='essays')return renderEssays();
+ if(sub==='kit')return renderKit();
  return renderLearnHome();
 }
 
@@ -332,8 +560,19 @@ function redraw(){
 }
 
 document.addEventListener('click',e=>{
- const el=e.target.closest?.('[data-cl-done],[data-cl-qopt],[data-cl-qnext],[data-cl-qreset],[data-cl-ml],[data-cl-mr],[data-cl-mreset],[data-cl-fcflip],[data-cl-fcnav],[data-cl-fcshuf]');
+ const el=e.target.closest?.('[data-cl-done],[data-cl-qopt],[data-cl-qnext],[data-cl-qreset],[data-cl-ml],[data-cl-mr],[data-cl-mreset],[data-cl-fcflip],[data-cl-fcnav],[data-cl-fcshuf],[data-cl-scroll],[data-cl-retry]');
  if(!el)return;
+ if(el.dataset.clScroll){
+  e.preventDefault();
+  const target=document.getElementById(el.dataset.clScroll);
+  if(target&&typeof target.scrollIntoView==='function')target.scrollIntoView({behavior:'smooth',block:'start'});
+  return;
+ }
+ if(el.dataset.clRetry){
+  const slot=el.closest('[data-cl-guide]');
+  if(slot){delete slot.dataset.clState;slot.textContent='Loading…';hydrateGuides();}
+  return;
+ }
  if(el.dataset.clDone){
   const id=el.dataset.clDone,p=getProg();p.studied=p.studied||{};p.studied[id]=!p.studied[id];saveProg(p);redraw();return;
  }
@@ -369,6 +608,7 @@ document.addEventListener('click',e=>{
 
 root.SPKCOMPLIT={
  has:h=>h==='comparative-lit'||h.startsWith('comparative-lit/'),
- view
+ view,
+ markdown
 };
 })(typeof window!=='undefined'?window:globalThis);
