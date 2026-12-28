@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BIOHAZARD: LİMAN AVM 2026 — BANDIRMA (RE1–RE3 Edition)</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="viewport-outer">
+    <!-- Classic 4:3 Resident Evil 1-3 Display Container -->
+    <div id="game-frame">
+      <!-- Pre-rendered Fixed-Camera Background Layer -->
+      <div id="bg-layer">
+        <img id="room-bg-img" alt="Room Background" />
+        <canvas id="bg-fx-canvas" width="640" height="480"></canvas>
+      </div>
+
+      <!-- Real-time 3D WebGL Layer -->
+      <canvas id="webgl-canvas" width="640" height="480"></canvas>
+
+      <!-- Debug Collision & Camera Switch Zone Overlay (F8) -->
+      <canvas id="debug-canvas" width="640" height="480"></canvas>
+
+      <!-- Subtle CRT / PS1 Dither & Blood Vignette -->
+      <div id="crt-overlay"></div>
+      <div id="damage-vignette"></div>
+
+      <!-- Classic RE1 Door Transition Screen -->
+      <div id="door-overlay" class="hidden">
+        <canvas id="door-canvas" width="640" height="480"></canvas>
+        <div id="door-caption"></div>
+      </div>
+
+      <!-- Top HUD -->
+      <div id="hud-top" class="hidden">
+        <div id="hud-room-tag">
+          <span id="hud-floor">ZEMİN KAT</span>
+          <span class="sep">•</span>
+          <span id="hud-room-name">ANA GİRİŞ &amp; ATRİYUM</span>
+        </div>
+        <div id="hud-controls-hint">
+          <span>W/A/S/D: Tank</span>
+          <span>Shift: Koş</span>
+          <span>E: RE3 Kaçış</span>
+          <span>Q: 180°</span>
+          <span>X: Nişan (+W/S Açı)</span>
+          <span>C/Space: Ateş/Aç</span>
+          <span>R: Şarjör</span>
+          <span>Z: Envanter</span>
+          <span>M: Harita</span>
+        </div>
+      </div>
+
+      <!-- Checkpoint Toast -->
+      <div id="checkpoint-toast" class="hidden">💾 CHECKPOINT KAYDEDİLDİ</div>
+
+      <!-- Bottom-right weapon/aim status when aiming -->
+      <div id="hud-aim-status" class="hidden">
+        <span id="aim-pitch-tag">DÜZ</span>
+        <span id="aim-weapon-name">9mm Beretta 92F</span>
+        <span id="aim-ammo-count">15</span>
+      </div>
+
+      <!-- Boss HP Bar -->
+      <div id="boss-hud" class="hidden">
+        <div class="boss-label">MUTANT GÜVENLİK ŞEFİ — T-LİMAN</div>
+        <div class="boss-bar-bg"><div id="boss-bar-fill"></div></div>
+      </div>
+
+      <!-- Interaction Prompt -->
+      <div id="interact-prompt" class="hidden">
+        <span class="key-badge">C</span> <span id="interact-label">İncele</span>
+      </div>
+
+      <!-- Classic RE1 Bottom Subtitle / Message Box -->
+      <div id="message-box" class="hidden">
+        <div id="message-text"></div>
+        <div id="message-continue">▼ DEVAM [C / SPACE]</div>
+      </div>
+
+      <!-- Radio / Scenario Toast -->
+      <div id="radio-box" class="hidden">
+        <div class="radio-header">📡 TELSİZ — BANDIRMA KANAL 09</div>
+        <div id="radio-text"></div>
+      </div>
+
+      <!-- ==================== CINEMATIC CUTSCENE OVERLAY (RE1-RE3) ==================== -->
+      <div id="cutscene-screen" class="screen-overlay hidden">
+        <div class="cs-letterbox-top">
+          <span id="cutscene-stamp">29 EKİM 2026 — BANDIRMA</span>
+          <button id="cutscene-skip-btn" class="cs-btn">ATLA [ESC]</button>
+        </div>
+        <div class="cs-viewport">
+          <img id="cutscene-img" alt="Cutscene" />
+        </div>
+        <div class="cs-letterbox-bottom">
+          <div id="cutscene-speaker">ANLATICI</div>
+          <div id="cutscene-text"></div>
+          <button id="cutscene-next-btn" class="cs-btn cs-next">DEVAM [SPACE] ▶</button>
+        </div>
+      </div>
+
+      <!-- ==================== TITLE SCREEN ==================== -->
+      <div id="title-screen" class="screen-overlay">
+        <div class="title-content">
+          <div class="title-eyebrow">BANDIRMA • 29 EKİM 2026 • PROJE B-17 KARANTİNA</div>
+          <h1 class="title-logo">
+            <span class="blood-accent">BIOHAZARD</span>
+            <span class="title-sub">LİMAN AVM 2026</span>
+          </h1>
+          <div class="title-tagline">RE1–RE3 Tarzı Hayatta Kalma Korku • 5 Kat • 14 Bölge</div>
+
+          <div class="title-menu" id="title-menu">
+            <button class="re-menu-btn active" data-action="new">YENİ OYUN (INTRO)</button>
+            <button class="re-menu-btn" data-action="checkpoint" id="btn-load-checkpoint">CHECKPOINT YÜKLE</button>
+            <button class="re-menu-btn" data-action="load" id="btn-load-game">KAYIT DEFTERİ YÜKLE</button>
+            <button class="re-menu-btn" data-action="controls">KONTROLLER &amp; REHBER</button>
+          </div>
+
+          <div class="title-footer">
+            BANDIRMA LİMAN AVM • MEDIAMARKT • MİGROS • CINEFORA • TUFF GYM • TERAS
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== CHARACTER SELECT ==================== -->
+      <div id="char-select-screen" class="screen-overlay hidden">
+        <div class="screen-header">KARAKTER SEÇİMİ</div>
+        <div class="char-cards">
+          <div class="char-card active" data-char="kerem">
+            <div class="char-hero-row">
+              <img src="./assets/characters/hero_face.jpg" class="char-portrait" alt="Kerem Demir" />
+              <div>
+                <div class="char-badge">ANA KARAKTER (CHRIS / LEON TARZI)</div>
+                <div class="char-name">KEREM DEMİR</div>
+                <div class="char-role">1.92m • Siyah Kot Ceket • Beyaz Tişört</div>
+              </div>
+            </div>
+            <ul class="char-stats">
+              <li><span>Can (HP):</span> <strong>120 (Yüksek)</strong></li>
+              <li><span>Envanter:</span> <strong>6 Slot</strong></li>
+              <li><span>Başlangıç:</span> <strong>9mm Beretta (15) + Taktik Çakı</strong></li>
+              <li><span>Avantaj:</span> <strong>+%20 Silah Hasarı &amp; Dayanıklılık</strong></li>
+            </ul>
+            <button class="re-action-btn" data-pick="kerem">KEREM İLE BAŞLA</button>
+          </div>
+          <div class="char-card" data-char="elif">
+            <div class="char-badge">TAKTİK MOD (JILL VALENTINE TARZI)</div>
+            <div class="char-name">ELİF KAYA</div>
+            <div class="char-role">Liman AVM Gece Güvenlik Uzmanı</div>
+            <ul class="char-stats">
+              <li><span>Can (HP):</span> <strong>100 (Standart)</strong></li>
+              <li><span>Envanter:</span> <strong>8 Slot (Geniş)</strong></li>
+              <li><span>Başlangıç:</span> <strong>9mm Beretta (15) + Kart Kırıcı</strong></li>
+              <li><span>Avantaj:</span> <strong>Hızlı Koşu &amp; Ekstra Envanter</strong></li>
+            </ul>
+            <button class="re-action-btn" data-pick="elif">ELİF İLE BAŞLA</button>
+          </div>
+        </div>
+        <button class="re-back-btn" id="char-back-btn">← ANA MENÜ</button>
+      </div>
+
+      <!-- ==================== CONTROLS MODAL ==================== -->
+      <div id="controls-screen" class="screen-overlay hidden">
+        <div class="screen-header">RE1–RE3 KONTROLLER &amp; HAYATTA KALMA REHBERİ</div>
+        <div class="controls-grid">
+          <div class="controls-col">
+            <h3>TANK KONTROLÜ &amp; RE3 HAREKET</h3>
+            <p><kbd>W</kbd> / <kbd>↑</kbd> : İleri Yürü &nbsp;|&nbsp; <kbd>S</kbd> / <kbd>↓</kbd> : Geri Adım</p>
+            <p><kbd>A</kbd> / <kbd>←</kbd> ve <kbd>D</kbd> / <kbd>→</kbd> : Sola / Sağa Dön</p>
+            <p><kbd>Shift</kbd> / <kbd>V</kbd> : Koş (Basılı Tut)</p>
+            <p><kbd>E</kbd> : <strong>RE3 Hızlı Kaçış (Dodge)</strong></p>
+            <p><kbd>Q</kbd> : 180° Hızlı Dönüş</p>
+          </div>
+          <div class="controls-col">
+            <h3>SAVAŞ, NİŞAN &amp; ENVANTER</h3>
+            <p><kbd>X</kbd> / <kbd>Sağ Tık</kbd> : Nişan Al (Otomatik Kilit)</p>
+            <p><kbd>X</kbd> + <kbd>W</kbd> / <kbd>S</kbd> : <strong>Yukarı (Headshot) / Aşağı (Crawler) Nişan</strong></p>
+            <p><kbd>C</kbd> / <kbd>Space</kbd> / <kbd>Sol Tık</kbd> : Etkileşim / Ateş Et</p>
+            <p><kbd>R</kbd> : Hızlı Şarjör Değiştir &nbsp;|&nbsp; <kbd>Z</kbd> : Envanter &nbsp;|&nbsp; <kbd>M</kbd> : Harita</p>
+          </div>
+        </div>
+        <div class="controls-tip">
+          Otomatik Checkpoint sistemi aktiftir! Ayrıca B1 Güvenlik Odası ve 1. Kat Tuff Gym Revir'de manuel kayıt ve Emanet Dolabı bulunur.
+        </div>
+        <button class="re-back-btn" id="controls-back-btn">← GERİ DÖN</button>
+      </div>
+
+      <!-- ==================== INVENTORY / STATUS SCREEN ==================== -->
+      <div id="inventory-screen" class="screen-overlay hidden">
+        <div class="inv-top-bar">
+          <div class="inv-char-wrap">
+            <img id="inv-portrait" src="./assets/characters/hero_face.jpg" alt="Portrait" />
+            <div class="inv-char-info">
+              <div id="inv-char-name">KEREM DEMİR</div>
+              <div id="inv-location">ZEMİN KAT — ANA GİRİŞ &amp; ATRİYUM</div>
+            </div>
+          </div>
+          <div class="inv-tabs">
+            <button class="inv-tab active" data-tab="items">ENVANTER</button>
+            <button class="inv-tab" data-tab="map">AVM HARİTASI</button>
+            <button class="inv-tab" data-tab="files">DOSYALAR (<span id="files-count">0</span>/8)</button>
+          </div>
+          <button class="inv-close-btn" id="inv-close-btn">KAPAT [Z]</button>
+        </div>
+
+        <!-- TAB 1: ITEMS & ECG -->
+        <div class="inv-body" id="inv-tab-items">
+          <div class="inv-left">
+            <div class="ecg-panel">
+              <div class="ecg-label">DURUM / SAĞLIK</div>
+              <canvas id="ecg-canvas" width="220" height="72"></canvas>
+              <div id="ecg-status-text" class="status-fine">FINE — İYİ</div>
+            </div>
+            <div class="equipped-panel">
+              <div class="panel-label">KUŞANILAN SİLAH</div>
+              <div id="equipped-weapon-box">9mm Beretta 92F (15)</div>
+            </div>
+            <div class="item-desc-panel">
+              <div class="panel-label" id="selected-item-title">EŞYA SEÇİN</div>
+              <div id="selected-item-desc">İncelemek, kullanmak veya birleştirmek için bir slota tıklayın.</div>
+              <div class="item-actions" id="item-actions"></div>
+            </div>
+          </div>
+          <div class="inv-right">
+            <div class="panel-label">TAŞINAN EŞYALAR</div>
+            <div id="inventory-grid"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: 5-FLOOR BANDIRMA LİMAN AVM MAP -->
+        <div class="inv-body hidden" id="inv-tab-map">
+          <div class="map-floor-bar">
+            <button class="floor-btn" data-floor="2">2. KAT (YEMEK &amp; CINEFORA &amp; TERAS)</button>
+            <button class="floor-btn" data-floor="1">1. KAT (MAĞAZALAR &amp; GYM)</button>
+            <button class="floor-btn active" data-floor="0">ZEMİN KAT</button>
+            <button class="floor-btn" data-floor="-1">-1. KAT (B1 &amp; MİGROS)</button>
+            <button class="floor-btn" data-floor="-2">-2. KAT (B2)</button>
+          </div>
+          <canvas id="map-canvas" width="580" height="310"></canvas>
+          <div class="map-legend">
+            <span><i class="leg-box leg-curr"></i> Bulunduğun Oda</span>
+            <span><i class="leg-box leg-vis"></i> Keşfedildi</span>
+            <span><i class="leg-box leg-safe"></i> Güvenli Oda</span>
+            <span><i class="leg-box leg-lock"></i> Kilitli Kapı</span>
+          </div>
+        </div>
+
+        <!-- TAB 3: FILES / LORE DOCUMENTS -->
+        <div class="inv-body hidden" id="inv-tab-files">
+          <div class="files-list" id="files-list"></div>
+          <div class="file-reader" id="file-reader">
+            <div class="file-reader-title" id="file-reader-title">Dosya Seçilmedi</div>
+            <div class="file-reader-body" id="file-reader-body">Bandırma Liman AVM içinde bulduğun 8 hikâye dosyası burada saklanır.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== PUZZLE MODAL ==================== -->
+      <div id="puzzle-screen" class="screen-overlay hidden">
+        <div class="puzzle-box">
+          <div class="screen-header" id="puzzle-title">BULMACA</div>
+          <div id="puzzle-body"></div>
+          <button class="re-back-btn" id="puzzle-close-btn">VAZGEÇ [ESC]</button>
+        </div>
+      </div>
+
+      <!-- ==================== ITEM BOX MODAL ==================== -->
+      <div id="itembox-screen" class="screen-overlay hidden">
+        <div class="screen-header">EMANET DOLABI (ITEM BOX)</div>
+        <div class="itembox-cols">
+          <div class="itembox-col">
+            <div class="panel-label">ÜZERİNDEKİLER (Tıkla → Dolaba Koy)</div>
+            <div id="box-player-list" class="box-list"></div>
+          </div>
+          <div class="itembox-col">
+            <div class="panel-label">DOLAPTAKİLER (Tıkla → Al)</div>
+            <div id="box-storage-list" class="box-list"></div>
+          </div>
+        </div>
+        <button class="re-back-btn" id="itembox-close-btn">DOLABI KAPAT [ESC]</button>
+      </div>
+
+      <!-- ==================== DEATH SCREEN ==================== -->
+      <div id="death-screen" class="screen-overlay hidden">
+        <div class="death-text">ÖLDÜN</div>
+        <div class="death-sub">YOU DIED — BANDIRMA LİMAN AVM 2026</div>
+        <div class="death-actions">
+          <button class="re-menu-btn active" id="death-checkpoint-btn">SON CHECKPOINT'TEN DEVAM</button>
+          <button class="re-menu-btn" id="death-load-btn">MANUEL KAYITTAN DEVAM</button>
+          <button class="re-menu-btn" id="death-title-btn">ANA MENÜYE DÖN</button>
+        </div>
+      </div>
+
+      <!-- ==================== ENDING SCREEN ==================== -->
+      <div id="ending-screen" class="screen-overlay hidden">
+        <div class="ending-eyebrow">KARANTİNADAN KURTULDUN — 30 EKİM 2026 ŞAFAĞI</div>
+        <div class="ending-title">BANDIRMA LİMAN AVM'DEN KAÇIŞ</div>
+        <div class="ending-story" id="ending-story"></div>
+        <div class="ending-stats" id="ending-stats"></div>
+        <div class="ending-rank" id="ending-rank">S</div>
+        <button class="re-menu-btn" id="ending-title-btn">ANA MENÜYE DÖN</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
