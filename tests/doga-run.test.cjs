@@ -67,3 +67,13 @@ test('paylaşılan okul bağlantısı Okulunu Kur sayfasını kodla açar',()=>{
 });
 test('MUN etkinliğinden oyuna geçilir',()=>{const fs=require('node:fs'),p=require('node:path').join(__dirname,'../www/');assert.match(fs.readFileSync(p+'school-activities.js','utf8'),/oyun:\['orman-mun'/);assert.match(fs.readFileSync(p+'doga-run.js','utf8'),/'orman-mun':\['🌍 Orman MUN','orman-mun\/index\.html'/);});
 test('Münazara etkinliğinden oyuna geçilir',()=>{assert.match(read('school-activities.js'),/oyun:\['orman-munazara'/);assert.match(read('doga-run.js'),/'orman-munazara':\['🗣️ Münazara','orman-munazara\/index\.html'/);});
+
+test('Liman AVM translations stay on individual lines and cannot recursively grow labels',()=>{
+ const lines=read('doga-run/index.html').split(/\r?\n/).filter(line=>/AVM.*\|.*AVM/.test(line)&&line.length<400);
+ assert.equal(lines.length,8);
+ for(const line of lines){
+  assert.equal(line.split('|').length,2);
+  assert.doesNotMatch(line,/\\[rn]/);
+  assert.equal(line.trim(),line);
+ }
+});

@@ -14,24 +14,324 @@
  const cerceve=(id,oda)=>GAMES[id][1]+(oda?(id==='okulunu-kur'?'#okul=':'#oda=')+oda:'');
  const view=(h='doga-run')=>{const {id,oda}=coz(h)||{id:'doga-run',oda:''};return '<div class="dogawrap"><div class="dogabar"><h1><img class="okul-brand-mark" src="orman-koleji.png" alt="Orman Koleji" width="129" height="37"> 10.5 Games</h1><nav class="dogaseg" aria-label="Oyun seç">'+Object.keys(GAMES).map(k=>'<a href="#'+k+'"'+(k===id?' aria-current="page"':'')+'>'+GAMES[k][0]+'</a>').join('')+'</nav><div class="dogabtns">'+(native()?'':'<a class="btn alt" id="dogaApk" href="doga-run/Orman-10.5-Run.apk" download="Orman-10.5-Run.apk" title="Android uygulamasını indir">APK indir</a>')+'<span class="dogakayit" data-oyunkayit="kisa"></span><button type="button" class="btn alt" id="dogaIntroBtn" aria-label="Açılışı izle" title="Açılışı izle">🎬</button><button type="button" class="btn alt" id="dogaFull">Tam ekran</button></div></div>'
   +'<iframe id="dogaFrame" data-game="'+id+(oda?'/'+oda:'')+'" '+(introVar()&&!oda?'data-intro="1" ':'')+'data-src="'+cerceve(id,oda)+'" title="'+GAMES[id][2]+'" allow="fullscreen; autoplay; vibrate; gamepad" allowfullscreen></iframe><button type="button" id="dogaExit" aria-label="Tam ekrandan çık">✕</button></div>';};
+ let aktifIntro=null,aktifMount=null;
+ const GL_WAIT=2500;
  function intro(son){
-  document.getElementById('dogaIntro')?.remove();try{sessionStorage.setItem('doga_intro','1');}catch{}
+  aktifIntro?.(false);
+  document.getElementById?.('dogaIntro')?.remove?.();
+  try{sessionStorage.setItem('doga_intro','1');}catch{}
+  if(!document.createElement||!document.body){son?.();return null;}
   const i=document.createElement('iframe');i.id='dogaIntro';i.title='Speakopat Studios';i.allow='autoplay';i.src='doga-intro/index.html';
-  let bitti=false,tm=0;const bit=()=>{if(bitti)return;bitti=true;clearTimeout(tm);window.removeEventListener('message',ms);window.removeEventListener('hashchange',bit);i.remove();document.documentElement.classList.remove('pdf-full');son?.();};
-  const ms=e=>{if(e.source===i.contentWindow&&e.data?.dogaIntro)bit();};tm=setTimeout(bit,25000);
-  window.addEventListener('message',ms);window.addEventListener('hashchange',bit);i.onerror=bit;i.onload=()=>{clearTimeout(tm);tm=setTimeout(bit,20000);i.contentWindow?.focus();};window.SPKKILIT?.cerceve(i);document.documentElement.classList.add('pdf-full');document.body.append(i);
+  let bitti=false,tm=0;
+  const bit=(tamam=true)=>{
+   if(bitti)return;
+   bitti=true;
+   if(aktifIntro===bit)aktifIntro=null;
+   if(tm){clearTimeout(tm);tm=0;}
+   window.removeEventListener?.('message',ms);
+   window.removeEventListener?.('hashchange',onHash);
+   i.onload=i.onerror=null;
+   i.remove?.();
+   if(!document.querySelector?.('.dogamax'))document.documentElement?.classList?.remove?.('pdf-full');
+   if(tamam)son?.();
+  };
+  const ms=e=>{if(!bitti&&e.source===i.contentWindow&&e.data?.dogaIntro)bit(true);};
+  const onHash=()=>bit(false);
+  aktifIntro=bit;
+  tm=setTimeout(()=>bit(true),25000);
+  window.addEventListener?.('message',ms);
+  window.addEventListener?.('hashchange',onHash);
+  i.onerror=()=>bit(true);
+  i.onload=()=>{
+   if(bitti)return;
+   if(tm)clearTimeout(tm);
+   tm=setTimeout(()=>bit(true),20000);
+   try{i.contentWindow?.focus?.();}catch{}
+  };
+  window.SPKKILIT?.cerceve(i);
+  document.documentElement?.classList?.add?.('pdf-full');
+  document.body.append(i);
+  return bit;
  }
  function mount(){
-  const f=document.getElementById('dogaFrame'),b=document.getElementById('dogaFull');if(!f)return;
-  const sec=document.querySelector?.('.dogaseg [aria-current]');if(sec)sec.parentNode.scrollLeft=Math.max(0,sec.offsetLeft-sec.parentNode.offsetLeft-60); // telefonda seçili oyun görünsün
-  const git=()=>{if(f.dataset.src&&f.isConnected!==false){f.src=f.dataset.src;f.removeAttribute('data-src');}},ac=()=>{const b=window.SPKOYUN?.hazir?.();if(b)b.then(git,git);else git();}; // hesaptaki ilerleme gelsin, sonra oyun açılsın
-  if(f.dataset.intro)intro(ac);else ac();window.SPKOYUN?.boya?.();document.getElementById('dogaIntroBtn').onclick=()=>intro(()=>f.contentWindow?.focus());
-  f.addEventListener('load',()=>f.contentWindow?.focus());window.SPKKILIT?.cerceve(f);
+  aktifMount?.();
+  const f=document.getElementById?.('dogaFrame'),b=document.getElementById?.('dogaFull');if(!f)return;
+  const exitBtn=document.getElementById?.('dogaExit'),introBtn=document.getElementById?.('dogaIntroBtn');
+  const sec=document.querySelector?.('.dogaseg [aria-current]');if(sec&&sec.parentNode)sec.parentNode.scrollLeft=Math.max(0,sec.offsetLeft-sec.parentNode.offsetLeft-60); // telefonda seçili oyun görünsün
+  let disposed=false,maxOn=false,wasNativeFs=false,fsPending=false,fsToken=0;
+  let curSrc=f.dataset?.src||f.getAttribute?.('src')||f.src||'';
+  let watchedDoc=null,lostTimer=0,dismissed=false,warnEl=null,retryBtn=null,closeBtn=null;
+  const lostTargets=new Set();
+  const alive=()=>!disposed&&f.isConnected!==false&&(!document.getElementById||document.getElementById('dogaFrame')===f);
+  const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement||null;
+  const exitNativeFs=()=>{
+   const ex=document.exitFullscreen||document.webkitExitFullscreen;
+   if(!ex)return;
+   try{const r=ex.call(document);if(r&&typeof r.catch==='function')r.catch(()=>{});}catch{}
+  };
+  const focusFrame=fallback=>{
+   if(!alive())return;
+   if(warnEl&&!warnEl.hidden){try{retryBtn?.focus?.();}catch{}return;}
+   let ok=false;
+   try{if(typeof f.focus==='function'){f.focus();ok=true;}}catch{}
+   try{if(typeof f.contentWindow?.focus==='function'){f.contentWindow.focus();ok=true;}}catch{}
+   if(!ok&&fallback&&fallback.isConnected!==false){try{fallback.focus?.();}catch{}}
+  };
+  const syncWarnLayout=()=>{
+   if(!warnEl||!warnEl.style)return;
+   if(maxOn){
+    warnEl.style.position='absolute';warnEl.style.left='56px';warnEl.style.right='12px';warnEl.style.top='12px';
+    warnEl.style.zIndex='2';warnEl.style.margin='0';warnEl.style.boxShadow='0 8px 24px rgba(0,0,0,.35)';
+   }else{
+    warnEl.style.position='';warnEl.style.left='';warnEl.style.right='';warnEl.style.top='';
+    warnEl.style.zIndex='';warnEl.style.margin='0 0 10px';warnEl.style.boxShadow='';
+   }
+  };
+  const addChild=(p,c)=>{if(!p||!c)return;if(typeof p.appendChild==='function')p.appendChild(c);else p.append?.(c);};
+  const hideWarn=restore=>{
+   if(!warnEl)return;
+   const ae=document.activeElement;
+   const hadFocus=!!(ae&&(ae===retryBtn||ae===closeBtn||warnEl.contains?.(ae)));
+   warnEl.hidden=true;
+   if(warnEl.style)warnEl.style.display='none';
+   if((restore||hadFocus)&&alive()&&!aktifIntro)focusFrame(b);
+  };
+  const resetWebGL=(restore=false)=>{
+   if(lostTimer){clearTimeout(lostTimer);lostTimer=0;}
+   lostTargets.clear();dismissed=false;
+   hideWarn(restore);
+  };
+  const detachFrameDoc=()=>{
+   const d=watchedDoc;watchedDoc=null;
+   if(!d)return;
+   try{d.removeEventListener?.('webglcontextlost',onContextLost,true);}catch{}
+   try{d.removeEventListener?.('webglcontextrestored',onContextRestored,true);}catch{}
+  };
+  const reloadFrame=()=>{
+   if(!alive())return;
+   resetWebGL(false);
+   detachFrameDoc();
+   try{
+    const loc=f.contentWindow?.location;
+    if(loc&&typeof loc.reload==='function'&&loc.href!=='about:blank'){loc.reload();return;}
+   }catch{}
+   const targetSrc=curSrc||f.getAttribute?.('src')||f.src;
+   if(targetSrc){try{f.src=targetSrc;}catch{}}
+  };
+  const ensureWarn=()=>{
+   if(warnEl)return warnEl;
+   if(!document.createElement||!f.parentNode)return null;
+   const box=document.createElement('div');
+   box.id='dogaGlWarn';box.className='card';
+   box.setAttribute?.('role','alert');box.setAttribute?.('aria-live','assertive');box.setAttribute?.('aria-atomic','true');
+   if(box.style){
+    box.style.display='flex';box.style.flexWrap='wrap';box.style.alignItems='center';box.style.justifyContent='space-between';
+    box.style.gap='10px';box.style.padding='12px 14px';box.style.border='2px solid var(--coral,#ff5a5f)';
+    box.style.borderRadius='14px';box.style.background='var(--bg,#ffffff)';box.style.color='var(--ink,#1d1b4b)';
+   }
+   const msg=document.createElement('p');
+   msg.textContent='Oyun görüntüsü kesildi (WebGL). İlerlemen otomatik silinmedi; görüntü kendiliğinden dönmezse oyunu elle yeniden yükleyebilirsin.';
+   if(msg.style){msg.style.margin='0';msg.style.flex='1 1 240px';msg.style.fontWeight='700';}
+   const acts=document.createElement('div');acts.className='row';
+   if(acts.style){acts.style.display='flex';acts.style.flexWrap='wrap';acts.style.gap='8px';}
+   const rBtn=document.createElement('button');
+   rBtn.type='button';rBtn.id='dogaRetry';rBtn.className='btn sm';rBtn.textContent='Oyunu yeniden yükle';
+   rBtn.onclick=reloadFrame;
+   const cBtn=document.createElement('button');
+   cBtn.type='button';cBtn.id='dogaRetryClose';cBtn.className='btn sm alt';cBtn.textContent='Kapat';
+   cBtn.setAttribute?.('aria-label','WebGL uyarısını kapat');
+   cBtn.onclick=()=>{dismissed=true;hideWarn(true);};
+   addChild(acts,rBtn);addChild(acts,cBtn);
+   addChild(box,msg);addChild(box,acts);
+   if(typeof f.parentNode.insertBefore==='function')f.parentNode.insertBefore(box,f);
+   else addChild(f.parentNode,box);
+   warnEl=box;retryBtn=rBtn;closeBtn=cBtn;
+   syncWarnLayout();
+   return warnEl;
+  };
+  const pruneLost=()=>{
+   for(const t of lostTargets)if(t&&t.isConnected===false)lostTargets.delete(t);
+  };
+  const showRecovery=()=>{
+   lostTimer=0;
+   if(!alive()){cleanup();return;}
+   pruneLost();
+   if(!lostTargets.size||dismissed)return;
+   if(fsEl()===f)exitNativeFs();
+   const el=ensureWarn();if(!el)return;
+   el.hidden=false;
+   if(el.style)el.style.display='flex';
+   syncWarnLayout();
+   if(!aktifIntro){try{retryBtn?.focus?.();}catch{}}
+  };
+  const scheduleRecovery=()=>{
+   if(lostTimer||dismissed||document.hidden)return;
+   if(warnEl&&!warnEl.hidden)return;
+   lostTimer=setTimeout(showRecovery,GL_WAIT);
+  };
+  const onContextLost=e=>{
+   if(!alive()){cleanup();return;}
+   try{e?.preventDefault?.();}catch{}
+   dismissed=false;
+   lostTargets.add(e?.target||watchedDoc||f);
+   scheduleRecovery();
+  };
+  const onContextRestored=e=>{
+   if(!alive()){cleanup();return;}
+   if(e?.target)lostTargets.delete(e.target);
+   else lostTargets.clear();
+   pruneLost();
+   if(!lostTargets.size)resetWebGL(true);
+  };
+  const frameDoc=()=>{
+   try{
+    const d=f.contentDocument||f.contentWindow?.document||null;
+    if(!d||typeof d.addEventListener!=='function')return null;
+    const lo=location?.origin,fo=f.contentWindow?.location?.origin;
+    if(lo&&lo!=='null'&&fo&&fo!=='null'&&fo!==lo)return null;
+    return d;
+   }catch{return null;}
+  };
+  const attachFrameDoc=()=>{
+   const d=frameDoc();
+   if(d===watchedDoc)return;
+   detachFrameDoc();
+   if(!d)return;
+   watchedDoc=d;
+   try{
+    d.addEventListener('webglcontextlost',onContextLost,true);
+    d.addEventListener('webglcontextrestored',onContextRestored,true);
+   }catch{watchedDoc=null;}
+  };
   // iPhone'da gerçek tam ekran yok, iPad'inki de aşağı kaydırınca kapanıyor (SPKOWNFULL): oyun sayfanın tamamını kaplar, ✕ ile çıkılır
-  const fill=on=>{f.parentNode.classList.toggle('dogamax',on);document.documentElement.classList.toggle('pdf-full',on);if(window.SPKKILIT)window.SPKKILIT.tam(on);else if(on)window.scrollTo(0,0);f.contentWindow?.focus();};
-  b.onclick=()=>{const go=!window.SPKOWNFULL&&(f.requestFullscreen||f.webkitRequestFullscreen);if(!go)return fill(true);try{Promise.resolve(go.call(f)).then(()=>f.contentWindow?.focus()).catch(()=>fill(true));}catch{fill(true);}};
-  document.getElementById('dogaExit').onclick=()=>fill(false);
-  window.addEventListener('hashchange',()=>{document.documentElement.classList.remove('pdf-full');window.SPKKILIT?.tam(false);},{once:true});
+  const fill=on=>{
+   on=!!on;
+   if(on&&!alive())return;
+   if(on===maxOn){if(on&&alive())focusFrame(exitBtn);return;}
+   maxOn=on;
+   f.parentNode?.classList?.toggle?.('dogamax',on);
+   if(on||!aktifIntro)document.documentElement?.classList?.toggle?.('pdf-full',on);
+   if(window.SPKKILIT)window.SPKKILIT.tam(on);else if(on)window.scrollTo?.(0,0);
+   b?.setAttribute?.('aria-pressed',String(on||wasNativeFs));
+   syncWarnLayout();
+   if(alive())focusFrame(on?exitBtn:b);
+  };
+  const onFsChange=()=>{
+   if(!alive()){cleanup();return;}
+   const cur=fsEl();
+   if(cur===f){
+    wasNativeFs=true;
+    b?.setAttribute?.('aria-pressed','true');
+    focusFrame(b);
+   }else if(wasNativeFs){
+    wasNativeFs=false;
+    b?.setAttribute?.('aria-pressed',String(maxOn));
+    focusFrame(b);
+   }
+  };
+  const onFsError=()=>{
+   if(!alive()){cleanup();return;}
+   if((fsPending||wasNativeFs)&&!maxOn&&fsEl()!==f){
+    fsPending=false;wasNativeFs=false;fsToken++;
+    fill(true);
+   }
+  };
+  const onKeyDown=e=>{
+   if(e?.key==='Escape'&&maxOn){
+    if(!alive()){cleanup();return;}
+    e.preventDefault?.();
+    fill(false);
+   }
+  };
+  const onVis=()=>{
+   if(!alive()){cleanup();return;}
+   if(document.hidden){if(lostTimer){clearTimeout(lostTimer);lostTimer=0;}}
+   else{pruneLost();if(lostTargets.size)scheduleRecovery();}
+  };
+  const onFrameLoad=()=>{
+   if(!alive()){cleanup();return;}
+   resetWebGL(false);
+   attachFrameDoc();
+   if(!aktifIntro)focusFrame();
+  };
+  const onHash=()=>{
+   if(!alive()){cleanup();return;}
+   const h=location?.hash?location.hash.slice(1):'';
+   const p=coz(h);
+   const same=!!p&&f.dataset?.game===(p.id+(p.oda?'/'+p.oda:''));
+   if(!same)cleanup();
+  };
+  const cleanup=()=>{
+   if(disposed)return;
+   disposed=true;
+   if(aktifMount===cleanup)aktifMount=null;
+   fsToken++;fsPending=false;
+   aktifIntro?.(false);
+   if(lostTimer){clearTimeout(lostTimer);lostTimer=0;}
+   lostTargets.clear();
+   detachFrameDoc();
+   if(retryBtn)retryBtn.onclick=null;
+   if(closeBtn)closeBtn.onclick=null;
+   warnEl?.remove?.();warnEl=retryBtn=closeBtn=null;
+   f.removeEventListener?.('load',onFrameLoad);
+   document.removeEventListener?.('fullscreenchange',onFsChange);
+   document.removeEventListener?.('webkitfullscreenchange',onFsChange);
+   document.removeEventListener?.('fullscreenerror',onFsError);
+   document.removeEventListener?.('webkitfullscreenerror',onFsError);
+   document.removeEventListener?.('visibilitychange',onVis);
+   window.removeEventListener?.('keydown',onKeyDown);
+   window.removeEventListener?.('hashchange',onHash);
+   window.removeEventListener?.('pagehide',cleanup);
+   if(b)b.onclick=null;
+   if(exitBtn)exitBtn.onclick=null;
+   if(introBtn)introBtn.onclick=null;
+   if(maxOn){maxOn=false;f.parentNode?.classList?.toggle?.('dogamax',false);}
+   if(wasNativeFs||fsEl()===f){wasNativeFs=false;if(fsEl()===f)exitNativeFs();}
+   document.documentElement?.classList?.remove?.('pdf-full');
+   window.SPKKILIT?.tam?.(false);
+  };
+  aktifMount=cleanup;
+  const git=()=>{if(!alive())return;if(f.dataset?.src){curSrc=f.dataset.src;f.src=curSrc;f.removeAttribute?.('data-src');}},ac=()=>{if(!alive())return;let p=null;try{p=window.SPKOYUN?.hazir?.();}catch{}if(p&&typeof p.then==='function')p.then(git,git);else git();}; // hesaptaki ilerleme gelsin, sonra oyun açılsın
+  if(f.dataset?.intro)intro(()=>{if(!alive())return;ac();focusFrame(introBtn);});else ac();
+  window.SPKOYUN?.boya?.();
+  if(introBtn)introBtn.onclick=()=>{
+   if(!alive()){cleanup();return;}
+   const prev=document.activeElement;
+   const fb=prev&&prev!==document.body&&prev!==document.documentElement?prev:introBtn;
+   intro(()=>{if(!alive())return;if(f.dataset?.src)ac();focusFrame(fb);});
+  };
+  f.addEventListener?.('load',onFrameLoad);window.SPKKILIT?.cerceve(f);
+  attachFrameDoc();
+  if(b)b.onclick=()=>{
+   if(!alive()){cleanup();return;}
+   const go=!window.SPKOWNFULL&&(f.requestFullscreen||f.webkitRequestFullscreen);
+   if(!go)return fill(true);
+   if(fsPending)return;
+   if(fsEl()===f){focusFrame(b);return;}
+   fsPending=true;
+   const tok=++fsToken;
+   const settle=ok=>{
+    if(tok===fsToken)fsPending=false;
+    if(!alive()){if(ok&&fsEl()===f)exitNativeFs();return;}
+    if(tok!==fsToken)return;
+    if(ok){wasNativeFs=true;b.setAttribute?.('aria-pressed','true');focusFrame(b);}
+    else fill(true);
+   };
+   try{
+    const res=go.call(f);
+    if(res&&typeof res.then==='function')res.then(()=>settle(true),()=>settle(false));
+    else settle(true);
+   }catch{settle(false);}
+  };
+  if(exitBtn)exitBtn.onclick=()=>{if(!alive()){cleanup();return;}fill(false);};
+  document.addEventListener?.('fullscreenchange',onFsChange);
+  document.addEventListener?.('webkitfullscreenchange',onFsChange);
+  document.addEventListener?.('fullscreenerror',onFsError);
+  document.addEventListener?.('webkitfullscreenerror',onFsError);
+  document.addEventListener?.('visibilitychange',onVis);
+  window.addEventListener?.('keydown',onKeyDown);
+  window.addEventListener?.('hashchange',onHash);
+  window.addEventListener?.('pagehide',cleanup);
  }
  function transport(){
   const {fb:f,me}=oda();if(!f||!me)throw Error('Önce giriş yap.');
