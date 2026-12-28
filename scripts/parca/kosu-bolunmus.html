@@ -1,0 +1,1516 @@
+<style>
+  /* Bölünmüş ekran kökleri ve görünürlük */
+  #bolKur, #bolMola, #bolSon {
+    z-index: 60;
+    box-sizing: border-box;
+  }
+  #bolKur[hidden], #bolOyun[hidden], #bolMola[hidden], #bolSon[hidden],
+  #bolYuk[hidden], #bolOnde[hidden], .bol-yandi[hidden] {
+    display: none;
+  }
+  #bolKur *, #bolOyun *, #bolMola *, #bolSon * {
+    box-sizing: border-box;
+  }
+  #bolKur :focus-visible, #bolOyun :focus-visible, #bolMola :focus-visible, #bolSon :focus-visible {
+    outline: 3px solid #f27a1a;
+    outline-offset: 2px;
+  }
+
+  /* Kurulum kartı */
+  #bolKur .card {
+    width: min(100%, 760px);
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    color: #1d2c5e;
+  }
+  .bol-ust {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .bol-baslik {
+    margin: 0;
+    font-size: clamp(18px, 3vw, 24px);
+    font-weight: 800;
+    color: #1d2c5e;
+    line-height: 1.2;
+  }
+  .bol-seg {
+    display: inline-grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: #e9edf5;
+  }
+  .bol-seg button {
+    min-height: 44px;
+    min-width: 78px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #1d2c5e;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color .15s, color .15s;
+  }
+  .bol-seg button[aria-pressed="true"] {
+    background: #1d2c5e;
+    color: #fff;
+  }
+
+  /* Oyuncu kartları */
+  .bol-oyuncular {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .bol-oyuncu {
+    display: grid;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: #f5f7fb;
+    border: 2px solid #dfe5f2;
+    border-color: color-mix(in srgb, var(--rk) 35%, transparent);
+    border-left: 6px solid var(--rk);
+  }
+  .bol-oyuncu-ust {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .bol-rozet {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--rk);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .02em;
+  }
+  .bol-secici {
+    display: grid;
+    grid-template-columns: 44px 1fr 44px;
+    align-items: center;
+    gap: 8px;
+  }
+  .bol-ok {
+    min-width: 44px;
+    min-height: 44px;
+    border: 1px solid #d4dbe8;
+    border-radius: 10px;
+    background: #fff;
+    color: #1d2c5e;
+    font: inherit;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+  .bol-ok:hover {
+    background: #eef2fa;
+  }
+  .bol-kim {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  #bolKur canvas.bol-yuz {
+    position: static !important;
+    inset: auto;
+    z-index: auto;
+    touch-action: auto;
+    display: block;
+    width: 48px;
+    height: 48px;
+    flex: none;
+    border-radius: 10px;
+    background: #dfe5f2;
+    border: 2px solid var(--rk);
+  }
+  .bol-ad {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1d2c5e;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bol-tuslar {
+    font-size: 12px;
+    color: #4b587c;
+    line-height: 1.3;
+  }
+
+  /* Harita ve kurallar */
+  .bol-harita-satir {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .bol-harita-satir label {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1d2c5e;
+  }
+  #bolHarita {
+    flex: 1 1 200px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid #cbd3e3;
+    background: #fff;
+    color: #1d2c5e;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .bol-kural {
+    margin: 0;
+    font-size: 13px;
+    color: #4b587c;
+    line-height: 1.35;
+  }
+  .bol-aksiyon {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .bol-aksiyon button,
+  #bolMola .card button,
+  #bolSon .card button,
+  #bolHataBtn {
+    min-height: 44px;
+    width: 100%;
+  }
+
+  /* Maç ekranı */
+  #bolOyun {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: #10182b;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  #bolIzgara {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    gap: 4px;
+    width: 100%;
+    height: 100%;
+  }
+  .bol-hucre {
+    position: relative;
+    overflow: hidden;
+    background: #10182b;
+    min-width: 0;
+    min-height: 0;
+  }
+  .bol-hucre iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+    pointer-events: none;
+  }
+  .bol-etiket {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 5;
+    pointer-events: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: calc(100% - 70px);
+    padding: 4px 9px 4px 6px;
+    border-radius: 999px;
+    background: rgba(16, 24, 43, .82);
+    border: 2px solid var(--rk);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.2;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .7);
+  }
+  .bol-hucre.bol-orta-sag .bol-etiket {
+    left: 42px;
+  }
+  .bol-etiket-no {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--rk);
+    color: #fff;
+    flex: 0 0 auto;
+  }
+  .bol-etiket-ad {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bol-yandi {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    background: rgba(16, 24, 43, .62);
+    pointer-events: none;
+    text-align: center;
+    padding: 12px;
+  }
+  .bol-yandi-kutu {
+    padding: 12px 18px;
+    border-radius: 14px;
+    background: rgba(16, 24, 43, .85);
+    border: 2px solid var(--rk);
+    color: #fff;
+  }
+  .bol-yandi-bas {
+    font-size: clamp(16px, 3vw, 24px);
+    font-weight: 900;
+    color: #ff6b6b;
+    letter-spacing: .04em;
+  }
+  .bol-yandi-puan {
+    margin-top: 4px;
+    font-size: clamp(14px, 2.2vw, 18px);
+    font-weight: 800;
+    color: #fff;
+  }
+
+  /* Mola düğmesi ve önde bandı */
+  #bolMolaBtn {
+    position: absolute;
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 2px solid rgba(255, 255, 255, .35);
+    border-radius: 12px;
+    background: rgba(29, 44, 94, .88);
+    color: #fff;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 900;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .35);
+  }
+  #bolMolaBtn:hover {
+    background: #1d2c5e;
+  }
+  #bolOnde {
+    position: absolute;
+    top: calc(58px + env(safe-area-inset-top, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 24;
+    pointer-events: none;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: #1f9d55;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 800;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+  }
+
+  /* Yükleniyor katmanı */
+  #bolYuk {
+    z-index: 30;
+  }
+  #bolYuk .card {
+    color: #1d2c5e;
+    text-align: center;
+    justify-items: center;
+  }
+  .bol-don {
+    width: 36px;
+    height: 36px;
+    border: 4px solid #dce3f0;
+    border-top-color: #f27a1a;
+    border-radius: 50%;
+    animation: bolDon .8s linear infinite;
+  }
+  @keyframes bolDon {
+    to { transform: rotate(360deg); }
+  }
+  #bolYukMetin {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #1d2c5e;
+  }
+
+  /* Mola ve sonuç kartları */
+  #bolMola .card {
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    color: #1d2c5e;
+    text-align: center;
+  }
+  #bolSon .card {
+    width: min(100%, 460px);
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    color: #1d2c5e;
+  }
+  .bol-kazanan {
+    margin: 0;
+    font-size: clamp(18px, 3vw, 24px);
+    font-weight: 900;
+    color: #1d2c5e;
+    text-align: center;
+  }
+  .bol-sira {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+  .bol-sira li {
+    display: grid;
+    grid-template-columns: 32px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f5f7fb;
+    border-left: 6px solid var(--rk);
+  }
+  .bol-sira-yer {
+    font-size: 18px;
+    font-weight: 900;
+    color: #1d2c5e;
+    text-align: center;
+  }
+  .bol-sira-bilgi {
+    min-width: 0;
+  }
+  .bol-sira-ad {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 15px;
+    font-weight: 800;
+    color: #1d2c5e;
+  }
+  .bol-sira-alt {
+    margin-top: 2px;
+    font-size: 12px;
+    color: #4b587c;
+  }
+  .bol-sira-puan {
+    font-size: 18px;
+    font-weight: 900;
+    color: #1d2c5e;
+    text-align: right;
+  }
+  .bol-son-btnler {
+    display: grid;
+    gap: 8px;
+  }
+
+  /* Dar ve kısa ekran uyumu (390x844 ve 844x390) */
+  @media (max-width: 560px) {
+    #bolKur, #bolMola, #bolSon {
+      padding: 10px;
+    }
+    #bolKur .card, #bolMola .card, #bolSon .card {
+      max-height: calc(100vh - 20px);
+      max-height: calc(100dvh - 20px);
+    }
+    #bolKur .card {
+      padding: 14px 12px;
+      gap: 10px;
+    }
+    .bol-ust {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .bol-seg {
+      width: 100%;
+    }
+    .bol-seg button {
+      min-width: 0;
+      padding: 0 6px;
+    }
+    .bol-oyuncular {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+  }
+  @media (max-height: 480px) {
+    #bolKur, #bolMola, #bolSon {
+      padding: 8px;
+    }
+    #bolKur .card, #bolSon .card, #bolMola .card {
+      max-height: calc(100vh - 16px);
+      max-height: calc(100dvh - 16px);
+      padding: 12px 14px;
+      gap: 8px;
+    }
+    .bol-oyuncular {
+      gap: 6px;
+    }
+    .bol-oyuncu {
+      padding: 6px 8px;
+      gap: 4px;
+    }
+    #bolKur canvas.bol-yuz {
+      width: 40px;
+      height: 40px;
+    }
+  }
+  /* Dar bölmede etiket puana binmesin: yalnızca numara, bir satır aşağıda */
+  @media (max-width: 560px), (max-height: 480px) {
+    #bolOyun .bol-hucre .bol-etiket { top: 52px; left: 8px; }
+    #bolOyun .bol-etiket-ad { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #bolKur *, #bolOyun *, #bolMola *, #bolSon * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+</style>
+
+<section id="bolKur" class="over" hidden data-ad role="dialog" aria-modal="true" aria-labelledby="bolKurBas">
+  <div class="card">
+    <div class="bol-ust">
+      <h2 id="bolKurBas" class="bol-baslik"></h2>
+      <div id="bolSeg" class="bol-seg" role="group">
+        <button type="button" data-n="2" aria-pressed="true"></button>
+        <button type="button" data-n="3" aria-pressed="false"></button>
+        <button type="button" data-n="4" aria-pressed="false"></button>
+      </div>
+    </div>
+    <div id="bolOyuncular" class="bol-oyuncular"></div>
+    <div class="bol-harita-satir">
+      <label id="bolHaritaEtiket" for="bolHarita"></label>
+      <select id="bolHarita"></select>
+    </div>
+    <p id="bolKural" class="bol-kural"></p>
+    <div class="bol-aksiyon">
+      <button id="bolBaslaBtn" type="button" class="go big"></button>
+      <button id="bolKurMenuBtn" type="button" class="alt"></button>
+    </div>
+  </div>
+</section>
+
+<div id="bolOyun" hidden data-ad>
+  <div id="bolIzgara"></div>
+  <button id="bolMolaBtn" type="button">❚❚</button>
+  <div id="bolOnde" hidden role="status" aria-live="polite"></div>
+  <div id="bolYuk" class="over" hidden>
+    <div class="card">
+      <div id="bolDon" class="bol-don" aria-hidden="true"></div>
+      <p id="bolYukMetin" role="status" aria-live="polite"></p>
+      <button id="bolHataBtn" type="button" class="alt" hidden></button>
+    </div>
+  </div>
+</div>
+
+<section id="bolMola" class="over" hidden data-ad role="dialog" aria-modal="true" aria-labelledby="bolMolaBas">
+  <div class="card">
+    <h2 id="bolMolaBas" class="bol-baslik"></h2>
+    <button id="bolDevamBtn" type="button" class="go big"></button>
+    <button id="bolBastanBtn" type="button" class="alt"></button>
+    <button id="bolMolaMenuBtn" type="button" class="alt"></button>
+  </div>
+</section>
+
+<section id="bolSon" class="over" hidden data-ad role="dialog" aria-modal="true" aria-labelledby="bolKazanan">
+  <div class="card">
+    <h2 id="bolKazanan" class="bol-kazanan"></h2>
+    <ol id="bolSira" class="bol-sira"></ol>
+    <div class="bol-son-btnler">
+      <button id="bolTekrarBtn" type="button" class="go big"></button>
+      <button id="bolDegisBtn" type="button" class="alt"></button>
+      <button id="bolSonMenuBtn" type="button" class="alt"></button>
+    </div>
+  </div>
+</section>
+
+<script type="module">
+if (!window.BOL && window.BOL_ANA) {
+  const A = window.BOL_ANA;
+  const T = (tr, en) => (A.en ? en : tr);
+  const RENKLER = ["#f27a1a", "#2f7de1", "#1f9d55", "#a04be0"];
+  const DEPO_ANAHTAR = "bol_ayar_v1";
+
+  // Klavye eşlemeleri (capture fazında kullanılır)
+  const TUSLAR = {
+    KeyA: { o: 0, k: "left" },
+    KeyD: { o: 0, k: "right" },
+    KeyW: { o: 0, k: "up" },
+    KeyS: { o: 0, k: "down" },
+    KeyQ: { o: 0, k: "board" },
+    ArrowLeft: { o: 1, k: "left" },
+    ArrowRight: { o: 1, k: "right" },
+    ArrowUp: { o: 1, k: "up" },
+    ArrowDown: { o: 1, k: "down" },
+    ShiftRight: { o: 1, k: "board" },
+    Enter: { o: 1, k: "board" },
+    Slash: { o: 1, k: "board" },
+    KeyJ: { o: 2, k: "left" },
+    KeyL: { o: 2, k: "right" },
+    KeyI: { o: 2, k: "up" },
+    KeyK: { o: 2, k: "down" },
+    KeyU: { o: 2, k: "board" },
+    KeyF: { o: 3, k: "left" },
+    KeyH: { o: 3, k: "right" },
+    KeyT: { o: 3, k: "up" },
+    KeyG: { o: 3, k: "down" },
+    KeyR: { o: 3, k: "board" },
+    Numpad4: { o: 3, k: "left" },
+    Numpad6: { o: 3, k: "right" },
+    Numpad8: { o: 3, k: "up" },
+    Numpad5: { o: 3, k: "down" },
+    Numpad0: { o: 3, k: "board" },
+  };
+
+  // DOM elemanları
+  const $ = (id) => document.getElementById(id);
+  const bolBtn = $("bolBtn");
+  const elKur = $("bolKur");
+  const elKurBas = $("bolKurBas");
+  const elSeg = $("bolSeg");
+  const segBtnler = [...elSeg.querySelectorAll("button[data-n]")];
+  const elOyuncular = $("bolOyuncular");
+  const elHaritaEtiket = $("bolHaritaEtiket");
+  const elHarita = $("bolHarita");
+  const elKural = $("bolKural");
+  const elBaslaBtn = $("bolBaslaBtn");
+  const elKurMenuBtn = $("bolKurMenuBtn");
+
+  const elOyun = $("bolOyun");
+  const elIzgara = $("bolIzgara");
+  const elMolaBtn = $("bolMolaBtn");
+  const elOnde = $("bolOnde");
+  const elYuk = $("bolYuk");
+  const elDon = $("bolDon");
+  const elYukMetin = $("bolYukMetin");
+  const elHataBtn = $("bolHataBtn");
+
+  const elMola = $("bolMola");
+  const elMolaBas = $("bolMolaBas");
+  const elDevamBtn = $("bolDevamBtn");
+  const elBastanBtn = $("bolBastanBtn");
+  const elMolaMenuBtn = $("bolMolaMenuBtn");
+
+  const elSon = $("bolSon");
+  const elKazanan = $("bolKazanan");
+  const elSira = $("bolSira");
+  const elTekrarBtn = $("bolTekrarBtn");
+  const elDegisBtn = $("bolDegisBtn");
+  const elSonMenuBtn = $("bolSonMenuBtn");
+
+  // Durum değişkenleri
+  let durum = "kapali"; // kapali | kur | yukleniyor | oyun | mola | son
+  let oyuncuSayisi = 2;
+  let karakterler = [0, 1, 2, 3];
+  let seciliHarita = "";
+  let haritaSecildi = false;
+  let uyudu = false;
+
+  let cerceveler = [];
+  let hucreler = [];
+  let yandiKatmanlar = [];
+  let yuzTuvalleri = [];
+
+  let yuzZaman = 0;
+  let hazirZaman = 0;
+  let yukSureAsimi = 0;
+  let macZaman = 0;
+  let kolRaf = 0;
+
+  let ondeKalan = null;
+  let sonKontrol = 0;
+
+  const kolDurum = new Map();
+  const isaretciler = new Map();
+  let sonDokun = [0, 0, 0, 0];
+
+  // Yardımcılar
+  const karSayi = () => Math.max(1, Number(A.sayi) || 1);
+  const modKar = (i) => ((i % karSayi()) + karSayi()) % karSayi();
+  const oyuncuEtiket = (i) => T(`${i + 1}. oyuncu`, `P${i + 1}`);
+  const fmt = (v) => {
+    const n = Math.round(Number(v) || 0);
+    try { return n.toLocaleString(A.en ? "en-US" : "tr-TR"); } catch { return String(n); }
+  };
+  const dokunmatikMi = () => !!(window.matchMedia && window.matchMedia("(pointer:coarse)").matches);
+
+  function tohumUret() {
+    try {
+      const u = new Uint32Array(1);
+      crypto.getRandomValues(u);
+      return u[0] >>> 0;
+    } catch {
+      return (Math.random() * 4294967296) >>> 0;
+    }
+  }
+
+  function tusAciklama(i) {
+    if (dokunmatikMi()) {
+      return T("Kendi bölmende kaydır · Kaykay: çift dokun", "Swipe in your own area · Skateboard: double tap");
+    }
+    const liste = [
+      T("W A S D · Kaykay: Q", "W A S D · Skateboard: Q"),
+      T("↑ ← ↓ → · Kaykay: Enter / Sağ Shift / /", "↑ ← ↓ → · Skateboard: Enter / R-Shift / /"),
+      T("I J K L · Kaykay: U", "I J K L · Skateboard: U"),
+      T("T F G H / Num 8 4 5 6 · Kaykay: R / Num 0", "T F G H / Num 8 4 5 6 · Skateboard: R / Num 0"),
+    ];
+    return liste[i] || "";
+  }
+
+  function varsayilanAyarla() {
+    const ilk = modKar(Number(A.kim?.()) || 0);
+    karakterler = [0, 1, 2, 3].map((i) => modKar(ilk + i));
+    oyuncuSayisi = 2;
+  }
+
+  function ayarlariYukle() {
+    varsayilanAyarla();
+    try {
+      const ham = sessionStorage.getItem(DEPO_ANAHTAR);
+      if (!ham) return;
+      const v = JSON.parse(ham);
+      if (v && (v.n === 2 || v.n === 3 || v.n === 4)) oyuncuSayisi = v.n;
+      if (v && Array.isArray(v.k) && v.k.length >= 4) {
+        karakterler = [0, 1, 2, 3].map((i) => modKar(Number(v.k[i]) || 0));
+      }
+    } catch {}
+  }
+
+  function ayarlariKaydet() {
+    try {
+      sessionStorage.setItem(DEPO_ANAHTAR, JSON.stringify({ n: oyuncuSayisi, k: karakterler }));
+    } catch {}
+  }
+
+  function metinleriGuncelle() {
+    if (bolBtn) {
+      bolBtn.textContent = T("🎮 Bölünmüş ekran", "🎮 Split screen");
+      bolBtn.setAttribute("data-ad", "");
+    }
+    elKurBas.textContent = T("Bölünmüş Ekran", "Split Screen");
+    elSeg.setAttribute("aria-label", T("Oyuncu sayısı", "Player count"));
+    for (const b of segBtnler) {
+      const n = Number(b.dataset.n);
+      b.textContent = T(`${n} Oyuncu`, `${n} Players`);
+      b.setAttribute("aria-pressed", String(n === oyuncuSayisi));
+    }
+    elHaritaEtiket.textContent = T("Harita", "Map");
+    elKural.textContent = T(
+      "Herkes aynı parkurda koşar. Yakalanan durur, en yüksek puan kazanır.",
+      "Everyone runs the same course. If you are caught you stop; the highest score wins."
+    );
+    elBaslaBtn.textContent = T("BAŞLA", "START");
+    elKurMenuBtn.textContent = T("Ana menü", "Main menu");
+
+    elMolaBtn.setAttribute("aria-label", T("Duraklat", "Pause"));
+    elOnde.textContent = T("Önde! 3 saniye…", "In the lead! 3 seconds…");
+    elHataBtn.textContent = T("Menüye dön", "Back to menu");
+
+    elMolaBas.textContent = T("MOLA", "PAUSED");
+    elDevamBtn.textContent = T("DEVAM", "RESUME");
+    elBastanBtn.textContent = T("Baştan başla", "Restart");
+    elMolaMenuBtn.textContent = T("Ana menü", "Main menu");
+
+    elTekrarBtn.textContent = T("TEKRAR", "PLAY AGAIN");
+    elDegisBtn.textContent = T("Karakterleri değiştir", "Change characters");
+    elSonMenuBtn.textContent = T("Ana menü", "Main menu");
+  }
+
+  function haritalariDoldur(anaSecimKullan) {
+    const mevcut = anaSecimKullan ? String(A.harita?.() ?? "") : seciliHarita;
+    elHarita.textContent = "";
+    const ekle = (val, metin) => {
+      const o = document.createElement("option");
+      o.value = val;
+      o.textContent = metin;
+      elHarita.appendChild(o);
+    };
+    ekle("", T("Okuldan başla", "Start at school"));
+    ekle("?", T("Sürpriz", "Surprise"));
+    const liste = Array.isArray(A.haritalar) ? A.haritalar : [];
+    for (const item of liste) {
+      if (!Array.isArray(item) || item.length < 2) continue;
+      ekle(String(item[0]), String(item[1]));
+    }
+    const uygun = [...elHarita.options].some((o) => o.value === mevcut);
+    seciliHarita = uygun ? mevcut : "";
+    elHarita.value = seciliHarita;
+  }
+
+  // Kurulum oyuncu kartları ve yüz çizimi
+  function yuzleriCiz() {
+    for (let i = 0; i < yuzTuvalleri.length; i++) {
+      const c = yuzTuvalleri[i];
+      if (!c) continue;
+      try {
+        const kaynak = A.yuz(karakterler[i]);
+        if (kaynak && kaynak.width > 0 && kaynak.height > 0) {
+          const ctx = c.getContext("2d");
+          if (ctx) {
+            ctx.clearRect(0, 0, c.width, c.height);
+            ctx.drawImage(kaynak, 0, 0, c.width, c.height);
+          }
+        }
+      } catch {}
+    }
+  }
+
+  function oyunculariCiz() {
+    elOyuncular.textContent = "";
+    yuzTuvalleri = [];
+    for (let i = 0; i < oyuncuSayisi; i++) {
+      const kart = document.createElement("div");
+      kart.className = "bol-oyuncu";
+      kart.style.setProperty("--rk", RENKLER[i]);
+
+      const ust = document.createElement("div");
+      ust.className = "bol-oyuncu-ust";
+      const rozet = document.createElement("span");
+      rozet.className = "bol-rozet";
+      rozet.textContent = oyuncuEtiket(i);
+      ust.appendChild(rozet);
+
+      const secici = document.createElement("div");
+      secici.className = "bol-secici";
+
+      const onceki = document.createElement("button");
+      onceki.type = "button";
+      onceki.className = "bol-ok";
+      onceki.textContent = "‹";
+      onceki.setAttribute("aria-label", T(`${i + 1}. oyuncu önceki karakter`, `P${i + 1} previous character`));
+
+      const kim = document.createElement("div");
+      kim.className = "bol-kim";
+      const tuval = document.createElement("canvas");
+      tuval.className = "bol-yuz";
+      tuval.width = 144;
+      tuval.height = 144;
+      yuzTuvalleri.push(tuval);
+
+      const ad = document.createElement("span");
+      ad.className = "bol-ad";
+      ad.textContent = String(A.ad?.(karakterler[i]) ?? "");
+
+      kim.append(tuval, ad);
+
+      const sonraki = document.createElement("button");
+      sonraki.type = "button";
+      sonraki.className = "bol-ok";
+      sonraki.textContent = "›";
+      sonraki.setAttribute("aria-label", T(`${i + 1}. oyuncu sonraki karakter`, `P${i + 1} next character`));
+
+      const degistir = (yon) => {
+        karakterler[i] = modKar(karakterler[i] + yon);
+        ad.textContent = String(A.ad?.(karakterler[i]) ?? "");
+        ayarlariKaydet();
+        yuzleriCiz();
+      };
+      onceki.onclick = () => degistir(-1);
+      sonraki.onclick = () => degistir(1);
+
+      secici.append(onceki, kim, sonraki);
+
+      const tus = document.createElement("div");
+      tus.className = "bol-tuslar";
+      tus.textContent = tusAciklama(i);
+
+      kart.append(ust, secici, tus);
+      elOyuncular.appendChild(kart);
+    }
+    yuzleriCiz();
+  }
+
+  function yuzZamanDurdur() {
+    if (yuzZaman) {
+      clearInterval(yuzZaman);
+      yuzZaman = 0;
+    }
+  }
+
+  function kurAc(anaHaritadan) {
+    metinleriGuncelle();
+    haritalariDoldur(anaHaritadan || !haritaSecildi);
+    oyunculariCiz();
+    elKur.hidden = false;
+    elOyun.hidden = true;
+    elMola.hidden = true;
+    elSon.hidden = true;
+    durum = "kur";
+    window.BOL_ACIK = true;
+    window.BOL_KOLSUZ = false;
+    yuzZamanDurdur();
+    yuzZaman = setInterval(yuzleriCiz, 400);
+    elBaslaBtn.focus();
+  }
+
+  // Izgara düzeni (yeniden boyutlandırmada güncellenir)
+  function izgaraDuzenle() {
+    const yatay = window.innerWidth >= window.innerHeight;
+    if (oyuncuSayisi === 2) {
+      elIzgara.style.gridTemplateColumns = yatay ? "1fr 1fr" : "1fr";
+      elIzgara.style.gridTemplateRows = yatay ? "1fr" : "1fr 1fr";
+    } else if (oyuncuSayisi === 3) {
+      elIzgara.style.gridTemplateColumns = yatay ? "1fr 1fr 1fr" : "1fr";
+      elIzgara.style.gridTemplateRows = yatay ? "1fr" : "1fr 1fr 1fr";
+    } else {
+      elIzgara.style.gridTemplateColumns = "1fr 1fr";
+      elIzgara.style.gridTemplateRows = "1fr 1fr";
+    }
+    const ortaSag = (oyuncuSayisi === 4 || (oyuncuSayisi === 2 && yatay)) ? 1 : -1;
+    for (let i = 0; i < hucreler.length; i++) {
+      hucreler[i].classList.toggle("bol-orta-sag", i === ortaSag);
+    }
+  }
+
+  // Çerçeve ve zamanlayıcı temizliği
+  function zamanlayicilariTemizle() {
+    yuzZamanDurdur();
+    if (hazirZaman) { clearInterval(hazirZaman); hazirZaman = 0; }
+    if (yukSureAsimi) { clearTimeout(yukSureAsimi); yukSureAsimi = 0; }
+    if (macZaman) { clearInterval(macZaman); macZaman = 0; }
+    if (kolRaf) { cancelAnimationFrame(kolRaf); kolRaf = 0; }
+  }
+
+  function cerceveleriKapat() {
+    for (const f of cerceveler) {
+      try { f.contentWindow?.BOL?.kapat?.(); } catch {}
+      try { f.remove(); } catch {}
+    }
+    cerceveler = [];
+    hucreler = [];
+    yandiKatmanlar = [];
+    elIzgara.textContent = "";
+    isaretciler.clear();
+    sonDokun = [0, 0, 0, 0];
+    ondeKalan = null;
+    elOnde.hidden = true;
+  }
+
+  function hepsiniKapat() {
+    zamanlayicilariTemizle();
+    cerceveleriKapat();
+    elKur.hidden = true;
+    elOyun.hidden = true;
+    elYuk.hidden = true;
+    elMola.hidden = true;
+    elSon.hidden = true;
+    durum = "kapali";
+    window.BOL_KOLSUZ = false;
+    window.BOL_ACIK = false;
+    haritaSecildi = false;
+    if (uyudu) {
+      uyudu = false;
+      try { A.uyandir?.(); } catch {}
+    }
+  }
+
+  function odakKoru() {
+    try { document.activeElement?.blur?.(); } catch {}
+    try { window.focus(); } catch {}
+  }
+
+  function haritaCoz() {
+    if (seciliHarita !== "?") return seciliHarita;
+    const liste = (Array.isArray(A.haritalar) ? A.haritalar : [])
+      .filter((x) => Array.isArray(x) && x[0] !== "" && x[0] !== "?");
+    if (!liste.length) return "";
+    return String(liste[Math.floor(Math.random() * liste.length)][0]);
+  }
+
+  // Maç başlatma ve çerçeve yükleme
+  function macYukle() {
+    yuzZamanDurdur();
+    cerceveleriKapat();
+    elKur.hidden = true;
+    elMola.hidden = true;
+    elSon.hidden = true;
+    elOyun.hidden = false;
+    elYuk.hidden = false;
+    elDon.hidden = false;
+    elHataBtn.hidden = true;
+    elYukMetin.textContent = T("Oyuncular hazırlanıyor…", "Getting players ready…");
+    elOnde.hidden = true;
+
+    durum = "yukleniyor";
+    window.BOL_ACIK = true;
+    window.BOL_KOLSUZ = false;
+
+    if (!uyudu) {
+      uyudu = true;
+      try { A.uyut?.(); } catch {}
+    }
+
+    const haritaId = haritaCoz();
+    const ses = A.sessiz?.() ? 0 : 1;
+    const baz = location.pathname + location.search;
+
+    for (let i = 0; i < oyuncuSayisi; i++) {
+      const hucre = document.createElement("div");
+      hucre.className = "bol-hucre";
+      hucre.style.setProperty("--rk", RENKLER[i]);
+
+      const ad = String(A.ad?.(karakterler[i]) ?? "");
+      const ifr = document.createElement("iframe");
+      ifr.tabIndex = -1;
+      ifr.title = `${oyuncuEtiket(i)} - ${ad}`;
+      ifr.src = `${baz}#bol=${i + 1}&n=${oyuncuSayisi}&who=${karakterler[i]}&map=${encodeURIComponent(haritaId)}&ses=${ses}`;
+
+      const etiket = document.createElement("div");
+      etiket.className = "bol-etiket";
+      const etNo = document.createElement("span");
+      etNo.className = "bol-etiket-no";
+      etNo.textContent = oyuncuEtiket(i);
+      const etAd = document.createElement("span");
+      etAd.className = "bol-etiket-ad";
+      etAd.textContent = ad;
+      etiket.append(etNo, etAd);
+
+      const yandi = document.createElement("div");
+      yandi.className = "bol-yandi";
+      yandi.hidden = true;
+      const yKutu = document.createElement("div");
+      yKutu.className = "bol-yandi-kutu";
+      const yBas = document.createElement("div");
+      yBas.className = "bol-yandi-bas";
+      yBas.textContent = T("YAKALANDIN!", "CAUGHT!");
+      const yPuan = document.createElement("div");
+      yPuan.className = "bol-yandi-puan";
+      yKutu.append(yBas, yPuan);
+      yandi.appendChild(yKutu);
+
+      hucre.append(ifr, etiket, yandi);
+      elIzgara.appendChild(hucre);
+
+      cerceveler.push(ifr);
+      hucreler.push(hucre);
+      yandiKatmanlar.push({ kap: yandi, puan: yPuan });
+    }
+
+    izgaraDuzenle();
+    odakKoru();
+
+    // 50 ms aralıkla hazır kontrolü ve 25 sn zaman aşımı
+    hazirZaman = setInterval(() => {
+      if (durum !== "yukleniyor") return;
+      const hepsi = cerceveler.length === oyuncuSayisi && cerceveler.every((f) => {
+        try { return !!f.contentWindow?.BOL?.hazir; } catch { return false; }
+      });
+      if (hepsi) {
+        clearInterval(hazirZaman); hazirZaman = 0;
+        clearTimeout(yukSureAsimi); yukSureAsimi = 0;
+        elYuk.hidden = true;
+        turuBaslat();
+      }
+    }, 50);
+
+    yukSureAsimi = setTimeout(() => {
+      if (durum !== "yukleniyor") return;
+      clearInterval(hazirZaman); hazirZaman = 0;
+      yukSureAsimi = 0;
+      elDon.hidden = true;
+      elYukMetin.textContent = T(
+        "Oyuncular zamanında yüklenemedi. Lütfen tekrar dene.",
+        "Players could not load in time. Please try again."
+      );
+      elHataBtn.hidden = false;
+      elHataBtn.focus();
+    }, 25000);
+  }
+
+  function turuBaslat() {
+    elMola.hidden = true;
+    elSon.hidden = true;
+    elOnde.hidden = true;
+    ondeKalan = null;
+    isaretciler.clear();
+    sonDokun = [0, 0, 0, 0];
+    for (const y of yandiKatmanlar) {
+      y.kap.hidden = true;
+      y.puan.textContent = "";
+    }
+
+    const tohum = tohumUret();
+    for (const f of cerceveler) {
+      try { f.contentWindow?.BOL?.basla?.(tohum); } catch {}
+    }
+
+    odakKoru();
+    durum = "oyun";
+    window.BOL_ACIK = true;
+    window.BOL_KOLSUZ = true;
+    kolBaslat();
+    macKontrolBaslat();
+  }
+
+  // Mola yönetimi
+  function molaAc() {
+    if (durum !== "oyun") return;
+    if (ondeKalan !== null) {
+      ondeKalan = Math.max(0, ondeKalan - Math.max(0, Date.now() - sonKontrol));
+    }
+    if (macZaman) { clearInterval(macZaman); macZaman = 0; }
+    if (kolRaf) { cancelAnimationFrame(kolRaf); kolRaf = 0; }
+    isaretciler.clear();
+    sonDokun = [0, 0, 0, 0];
+
+    durum = "mola";
+    window.BOL_KOLSUZ = false;
+    for (const f of cerceveler) {
+      try { f.contentWindow?.BOL?.dur?.(); } catch {}
+    }
+    metinleriGuncelle();
+    elMola.hidden = false;
+    elDevamBtn.focus();
+  }
+
+  function molaKapat() {
+    if (durum !== "mola") return;
+    elMola.hidden = true;
+    odakKoru();
+    for (const f of cerceveler) {
+      try { f.contentWindow?.BOL?.devam?.(); } catch {}
+    }
+    durum = "oyun";
+    window.BOL_KOLSUZ = true;
+    kolBaslat();
+    macKontrolBaslat();
+  }
+
+  // Maç sonu ve skor okuma
+  function durumlariOku() {
+    return cerceveler.map((f, i) => {
+      let d = null;
+      try { d = f.contentWindow?.BOL?.durum?.(); } catch {}
+      return {
+        i,
+        kim: karakterler[i],
+        puan: Number(d?.puan) || 0,
+        mesafe: Number(d?.mesafe) || 0,
+        coin: Number(d?.coin) || 0,
+        yandi: !!d?.yandi,
+        bitti: !!d?.bitti,
+      };
+    });
+  }
+
+  function macKontrolBaslat() {
+    if (macZaman) clearInterval(macZaman);
+    sonKontrol = Date.now();
+    macZaman = setInterval(macKontrol, 200);
+  }
+
+  function macKontrol() {
+    if (durum !== "oyun") return;
+    const simdi = Date.now();
+    const dt = Math.max(0, simdi - sonKontrol);
+    sonKontrol = simdi;
+
+    const veriler = durumlariOku();
+    for (const v of veriler) {
+      const y = yandiKatmanlar[v.i];
+      if (!y) continue;
+      if (v.yandi || v.bitti) {
+        y.kap.hidden = false;
+        y.puan.textContent = fmt(v.puan);
+      }
+    }
+
+    // Herkes bittiyse sonuç ekranına geç
+    if (veriler.length > 0 && veriler.every((v) => v.bitti)) {
+      sonucAc(durumlariOku());
+      return;
+    }
+
+    // Tek koşan öndeyse 3 saniye sonra bitir
+    const kosanlar = veriler.filter((v) => !v.yandi && !v.bitti);
+    if (kosanlar.length === 1) {
+      const lider = kosanlar[0];
+      const digerler = veriler.filter((v) => v.i !== lider.i);
+      const digerleriBitti = digerler.every((v) => v.bitti);
+      const enYuksekDiger = digerler.reduce((m, v) => Math.max(m, v.puan), -Infinity);
+
+      if (digerleriBitti && lider.puan > enYuksekDiger) {
+        if (ondeKalan === null) {
+          ondeKalan = 3000;
+          elOnde.textContent = T("Önde! 3 saniye…", "In the lead! 3 seconds…");
+          elOnde.hidden = false;
+        } else {
+          ondeKalan -= dt;
+          if (ondeKalan <= 0) {
+            try { cerceveler[lider.i]?.contentWindow?.BOL?.dur?.(); } catch {}
+            sonucAc(durumlariOku());
+            return;
+          }
+        }
+        return;
+      }
+    }
+
+    if (ondeKalan !== null) {
+      ondeKalan = null;
+      elOnde.hidden = true;
+    }
+  }
+
+  function sonucAc(veriler) {
+    if (macZaman) { clearInterval(macZaman); macZaman = 0; }
+    if (kolRaf) { cancelAnimationFrame(kolRaf); kolRaf = 0; }
+    elOnde.hidden = true;
+    ondeKalan = null;
+    isaretciler.clear();
+    sonDokun = [0, 0, 0, 0];
+
+    durum = "son";
+    window.BOL_KOLSUZ = false;
+    metinleriGuncelle();
+
+    const sirali = [...veriler].sort((a, b) => (b.puan - a.puan) || (b.mesafe - a.mesafe) || (a.i - b.i));
+    const tepe = sirali.length ? sirali[0].puan : 0;
+    const birinciler = sirali.filter((v) => v.puan === tepe);
+
+    if (birinciler.length > 1) {
+      elKazanan.textContent = T("BERABERE", "DRAW");
+    } else if (birinciler.length === 1) {
+      const k = birinciler[0];
+      const ad = String(A.ad?.(k.kim) ?? "");
+      elKazanan.textContent = `${T("KAZANAN: ", "WINNER: ")}${oyuncuEtiket(k.i)} · ${ad}`;
+    } else {
+      elKazanan.textContent = "";
+    }
+
+    elSira.textContent = "";
+    let sonYer = 1;
+    sirali.forEach((v, idx) => {
+      const yer = idx > 0 && v.puan === sirali[idx - 1].puan ? sonYer : idx + 1;
+      sonYer = yer;
+
+      const li = document.createElement("li");
+      li.style.setProperty("--rk", RENKLER[v.i]);
+
+      const yerEl = document.createElement("span");
+      yerEl.className = "bol-sira-yer";
+      yerEl.textContent = `${yer}.`;
+
+      const bilgi = document.createElement("div");
+      bilgi.className = "bol-sira-bilgi";
+
+      const adSatir = document.createElement("div");
+      adSatir.className = "bol-sira-ad";
+      const rozet = document.createElement("span");
+      rozet.className = "bol-rozet";
+      rozet.textContent = oyuncuEtiket(v.i);
+      const isim = document.createElement("span");
+      isim.textContent = String(A.ad?.(v.kim) ?? "");
+      adSatir.append(rozet, isim);
+
+      const alt = document.createElement("div");
+      alt.className = "bol-sira-alt";
+      alt.textContent = `${fmt(v.mesafe)} m · ${fmt(v.coin)} ${T("altın", "coins")}`;
+
+      bilgi.append(adSatir, alt);
+
+      const puanEl = document.createElement("span");
+      puanEl.className = "bol-sira-puan";
+      puanEl.textContent = fmt(v.puan);
+
+      li.append(yerEl, bilgi, puanEl);
+      elSira.appendChild(li);
+    });
+
+    elSon.hidden = false;
+    elTekrarBtn.focus();
+  }
+
+  // Giriş gönderimi
+  function tusGonder(o, k) {
+    if (durum !== "oyun") return;
+    const f = cerceveler[o];
+    if (!f) return;
+    try { f.contentWindow?.BOL?.tus?.(k); } catch {}
+  }
+
+  // Klavye girişi (capture fazı)
+  window.addEventListener("keydown", (e) => {
+    if (durum === "kapali") return;
+
+    if (durum === "oyun") {
+      if (e.code === "Escape" || (e.code === "KeyP" && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) molaAc();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const es = TUSLAR[e.code];
+      if (es && es.o < oyuncuSayisi) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) tusGonder(es.o, es.k);
+      }
+      return;
+    }
+
+    if (e.code === "Escape") {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      if (durum === "kur" || durum === "yukleniyor" || durum === "son") hepsiniKapat();
+      else if (durum === "mola") molaKapat();
+      return;
+    }
+
+    if (durum === "mola" && e.code === "KeyP" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat) molaKapat();
+    }
+  }, true);
+
+  // Oyun kolları (yalnızca oyun sırasında rAF ile)
+  const tusBasili = (b) => !!(b && (typeof b === "number" ? b > 0.5 : b.pressed));
+
+  function kolOku(ilk) {
+    const ham = navigator.getGamepads ? navigator.getGamepads() : [];
+    const kollar = [];
+    for (let i = 0; i < ham.length; i++) {
+      const g = ham[i];
+      if (g && g.connected !== false && g.buttons && g.buttons.length >= 10) kollar.push(g);
+    }
+
+    const adet = Math.min(kollar.length, oyuncuSayisi);
+    const bas = Math.max(0, oyuncuSayisi - adet);
+
+    for (let pi = 0; pi < adet; pi++) {
+      const g = kollar[pi];
+      const o = bas + pi;
+      const kimlik = g.index ?? pi;
+      const onceki = kolDurum.get(kimlik) || { tus: {}, kilit: false };
+      const yeniTus = {};
+
+      const kontrol = (idx) => {
+        const b = idx < g.buttons.length && tusBasili(g.buttons[idx]);
+        yeniTus[idx] = b;
+        return !ilk && b && !onceki.tus[idx];
+      };
+
+      const molaBas = kontrol(9);
+      const u12 = kontrol(12);
+      const d13 = kontrol(13);
+      const l14 = kontrol(14);
+      const r15 = kontrol(15);
+      const a0 = kontrol(0);
+      const b1 = kontrol(1);
+      const x2 = kontrol(2);
+      const rb5 = kontrol(5);
+
+      const ax = (g.axes && g.axes[0]) || 0;
+      const ay = (g.axes && g.axes[1]) || 0;
+      const absX = Math.abs(ax);
+      const absY = Math.abs(ay);
+      const buyuk = Math.max(absX, absY);
+
+      let kilit = onceki.kilit;
+      let cubukYon = null;
+      if (ilk) {
+        if (buyuk >= 0.3) kilit = true;
+      } else if (kilit) {
+        if (buyuk < 0.3) kilit = false;
+      } else if (buyuk >= 0.5) {
+        kilit = true;
+        cubukYon = absX >= absY ? (ax < 0 ? "left" : "right") : (ay < 0 ? "up" : "down");
+      }
+
+      kolDurum.set(kimlik, { tus: yeniTus, kilit });
+
+      if (ilk) continue;
+      if (molaBas) {
+        molaAc();
+        return;
+      }
+      if (cubukYon) tusGonder(o, cubukYon);
+      if (u12 || a0) tusGonder(o, "up");
+      if (d13 || b1) tusGonder(o, "down");
+      if (l14) tusGonder(o, "left");
+      if (r15) tusGonder(o, "right");
+      if (x2 || rb5) tusGonder(o, "board");
+    }
+  }
+
+  function kolDongu() {
+    if (durum !== "oyun") {
+      kolRaf = 0;
+      return;
+    }
+    kolOku(false);
+    if (durum === "oyun") kolRaf = requestAnimationFrame(kolDongu);
+    else kolRaf = 0;
+  }
+
+  function kolBaslat() {
+    if (kolRaf) cancelAnimationFrame(kolRaf);
+    kolDurum.clear();
+    kolOku(true);
+    kolRaf = requestAnimationFrame(kolDongu);
+  }
+
+  // Çoklu dokunmatik / işaretçi girişi
+  function hucreBul(x, y) {
+    for (let i = 0; i < hucreler.length; i++) {
+      const r = hucreler[i].getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return i;
+    }
+    return -1;
+  }
+
+  elOyun.addEventListener("pointerdown", (e) => {
+    if (durum !== "oyun") return;
+    if (e.target && e.target.closest && e.target.closest("button")) return;
+    const o = hucreBul(e.clientX, e.clientY);
+    if (o < 0) return;
+    isaretciler.set(e.pointerId, { o, x: e.clientX, y: e.clientY, kullandi: false });
+    try { elOyun.setPointerCapture(e.pointerId); } catch {}
+  });
+
+  elOyun.addEventListener("pointermove", (e) => {
+    if (durum !== "oyun") return;
+    const p = isaretciler.get(e.pointerId);
+    if (!p || p.kullandi) return;
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) >= 24) {
+      p.kullandi = true;
+      const yon = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+      tusGonder(p.o, yon);
+    }
+  });
+
+  elOyun.addEventListener("pointerup", (e) => {
+    const p = isaretciler.get(e.pointerId);
+    isaretciler.delete(e.pointerId);
+    if (!p || durum !== "oyun" || p.kullandi) return;
+    const simdi = Date.now();
+    if (sonDokun[p.o] && simdi - sonDokun[p.o] <= 330) {
+      sonDokun[p.o] = 0;
+      tusGonder(p.o, "board");
+    } else {
+      sonDokun[p.o] = simdi;
+    }
+  });
+
+  elOyun.addEventListener("pointercancel", (e) => {
+    isaretciler.delete(e.pointerId);
+  });
+
+  elOyun.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  // Pencere olayları (mola ve düzen)
+  window.addEventListener("blur", () => {
+    if (durum === "oyun") molaAc();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && durum === "oyun") molaAc();
+  });
+  window.addEventListener("resize", () => {
+    if (durum === "yukleniyor" || durum === "oyun" || durum === "mola" || durum === "son") {
+      izgaraDuzenle();
+    }
+  });
+
+  // Android geri tuşu
+  const eski = window.onBack;
+  window.onBack = () => {
+    if (durum === "kapali") return eski?.();
+    if (durum === "oyun") molaAc();
+    else if (durum === "mola") molaKapat();
+    else hepsiniKapat();
+    return true;
+  };
+
+  // Düğme olayları
+  for (const b of segBtnler) {
+    b.onclick = () => {
+      oyuncuSayisi = Number(b.dataset.n);
+      for (const s of segBtnler) s.setAttribute("aria-pressed", String(s === b));
+      ayarlariKaydet();
+      oyunculariCiz();
+    };
+  }
+  elHarita.onchange = () => {
+    seciliHarita = elHarita.value;
+    haritaSecildi = true;
+  };
+  elBaslaBtn.onclick = () => macYukle();
+  elKurMenuBtn.onclick = () => hepsiniKapat();
+  elMolaBtn.onclick = (e) => {
+    e.stopPropagation();
+    molaAc();
+  };
+  elHataBtn.onclick = () => hepsiniKapat();
+  elDevamBtn.onclick = () => molaKapat();
+  elBastanBtn.onclick = () => turuBaslat();
+  elMolaMenuBtn.onclick = () => hepsiniKapat();
+  elTekrarBtn.onclick = () => turuBaslat();
+  elDegisBtn.onclick = () => {
+    zamanlayicilariTemizle();
+    cerceveleriKapat();
+    elSon.hidden = true;
+    elOyun.hidden = true;
+    if (uyudu) {
+      uyudu = false;
+      try { A.uyandir?.(); } catch {}
+    }
+    kurAc(false);
+  };
+  elSonMenuBtn.onclick = () => hepsiniKapat();
+
+  // Başlangıç kurulumu ve test arayüzü
+  ayarlariYukle();
+  metinleriGuncelle();
+  if (bolBtn) {
+    bolBtn.onclick = () => {
+      ayarlariYukle();
+      kurAc(true);
+    };
+  }
+
+  window.BOL_TEST = {
+    cerceveler: () => [...cerceveler],
+    durum: () => durum,
+  };
+}
+</script>
