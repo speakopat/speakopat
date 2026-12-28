@@ -93,7 +93,7 @@ export const ITEMS = {
     type: 'heal',
     icon: '🌿',
     healAmount: 45,
-    desc: 'Sağlığı orta düzeyde yeniler. Kırmızı Bitki ile birleştirilerek %100 iyileştiren karışım yapılabilir.'
+    desc: 'Sağlığı orta düzeyde yeniler. Başka bir Yeşil Bitki veya Kırmızı Bitki ile birleştirilerek etkisi güçlendirilebilir.'
   },
   red_herb: {
     id: 'red_herb',
@@ -101,6 +101,22 @@ export const ITEMS = {
     type: 'material',
     icon: '🌺',
     desc: 'Tek başına kullanılamaz. Yeşil Bitki ile birleştirildiğinde tam iyileştirme sağlar.'
+  },
+  mixed_herb_gg: {
+    id: 'mixed_herb_gg',
+    name: 'Karışık Bitki (Y+Y)',
+    type: 'heal',
+    icon: '🍀',
+    healAmount: 90,
+    desc: 'İki Yeşil Bitkinin karışımı. Sağlığı yüksek düzeyde yeniler. Bir Yeşil Bitki daha eklenerek tam iyileştiren (Y+Y+Y) karışım yapılabilir.'
+  },
+  mixed_herb_ggg: {
+    id: 'mixed_herb_ggg',
+    name: 'Karışık Bitki (Y+Y+Y)',
+    type: 'heal',
+    icon: '💚',
+    healAmount: 160,
+    desc: 'Üç Yeşil Bitkinin güçlü karışımı. Sağlığı tamamen doldurur (FINE).'
   },
   mixed_herb: {
     id: 'mixed_herb',

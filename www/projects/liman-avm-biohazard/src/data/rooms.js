@@ -746,7 +746,7 @@ export const ROOMS = {
         keyId: 'key_cinema',
         lockedMsg: 'Cineforza Sinemaları\'nın çift kanatlı kapısı kilitli. Üzerinde film şeridi simgesi var.',
         unlockMsg: 'Cineforza Fuaye Anahtarı ile sinema kapısını açtın!',
-        targetRoom: 'R07_CINEFORA',
+        targetRoom: 'R07_CINEFORZA',
         spawn: { x: 0, z: 2.5, angle: Math.PI }
       },
       {
@@ -782,8 +782,8 @@ export const ROOMS = {
     ]
   },
 
-  R07_CINEFORA: {
-    id: 'R07_CINEFORA',
+  R07_CINEFORZA: {
+    id: 'R07_CINEFORZA',
     name: 'CINEFORZA SİNEMALARI FUAYESİ',
     floor: 2,
     floorName: '2. KAT',
@@ -873,7 +873,7 @@ export const ROOMS = {
         label: 'Cineforza Fuayesi',
         x: 0, z: 2.8, radius: 1.2,
         doorType: 'cinema',
-        targetRoom: 'R07_CINEFORA',
+        targetRoom: 'R07_CINEFORZA',
         spawn: { x: 0.2, z: -2.4, angle: 0 }
       }
     ],
@@ -950,5 +950,5 @@ export const FLOOR_ROOMS = {
   '-1': ['R10_MIGROS', 'R02_OTOPARK', 'R03_GUVENLIK_ODASI'],
   '0':  ['R00_ATRIUM', 'R01_ZEMIN_KORIDOR', 'R08_TEKNIK_ODA'],
   '1':  ['R04_BIRINCI_KAT', 'R05_YONETIM_OFISI', 'R13_TUFF_GYM'],
-  '2':  ['R06_YEMEK_KATI', 'R07_CINEFORA', 'R11_SALON1', 'R09_TERAS']
+  '2':  ['R06_YEMEK_KATI', 'R07_CINEFORZA', 'R11_SALON1', 'R09_TERAS']
 };

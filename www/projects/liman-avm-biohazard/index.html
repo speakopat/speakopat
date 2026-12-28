@@ -2,9 +2,9 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>BIOHAZARD: LİMAN AVM 2026 — BANDIRMA (RE1–RE3 Edition)</title>
-  <link rel="stylesheet" href="./styles.css?v=3" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
   <script type="importmap">
     {
       "imports": {
@@ -25,6 +25,9 @@
 
       <!-- Real-time 3D WebGL Layer -->
       <canvas id="webgl-canvas" width="640" height="480"></canvas>
+
+      <!-- Target Marker & Hit Feedback Layer (above 3D models) -->
+      <canvas id="hud-fx-canvas" width="640" height="480"></canvas>
 
       <!-- Debug Collision & Camera Switch Zone Overlay (F8) -->
       <canvas id="debug-canvas" width="640" height="480"></canvas>
@@ -62,11 +65,44 @@
       <!-- Checkpoint Toast -->
       <div id="checkpoint-toast" class="hidden">💾 CHECKPOINT KAYDEDİLDİ</div>
 
+      <!-- Co-op Partner HUD -->
+      <div id="coop-partner-hud" class="hidden">
+        <div class="cp-row">
+          <span id="cp-name">ARKADAŞ</span>
+          <span id="cp-status" class="status-fine">İYİ</span>
+        </div>
+        <div class="cp-hp-bg"><div id="cp-hp-fill"></div></div>
+        <div id="cp-room">AYNI ODADA</div>
+      </div>
+
+      <!-- Co-op Connection Warning -->
+      <div id="coop-conn-banner" class="hidden">⚠ Bağlantı bekleniyor...</div>
+
+      <!-- Co-op Downed / Revive Banner -->
+      <div id="coop-down-banner" class="hidden">
+        <div id="coop-down-title">YARALI — ARKADAŞINI BEKLE</div>
+        <div id="coop-down-timer">30 sn</div>
+      </div>
+      <div id="coop-revive-bar" class="hidden">
+        <div class="revive-lbl">ARKADAŞIN KALDIRILIYOR...</div>
+        <div class="revive-bg"><div id="coop-revive-fill"></div></div>
+      </div>
+
+      <!-- Co-op Quick Ping Menu & Toast -->
+      <div id="coop-ping-toast" class="hidden"></div>
+      <div id="coop-ping-menu" class="hidden">
+        <button class="ping-opt" data-ping="0">1 · Buraya gel</button>
+        <button class="ping-opt" data-ping="1">2 · Yardım et</button>
+        <button class="ping-opt" data-ping="2">3 · Teşekkürler</button>
+        <button class="ping-opt" data-ping="3">4 · Bekle</button>
+      </div>
+
       <!-- Bottom-right weapon/aim status when aiming -->
       <div id="hud-aim-status" class="hidden">
         <span id="aim-pitch-tag">DÜZ</span>
         <span id="aim-weapon-name">9mm Beretta 92F</span>
         <span id="aim-ammo-count">15</span>
+        <span id="aim-reload-hint" class="hidden">BOŞ · [R] ŞARJÖR</span>
       </div>
 
       <!-- Boss HP Bar -->
@@ -77,7 +113,7 @@
 
       <!-- Interaction Prompt -->
       <div id="interact-prompt" class="hidden">
-        <span class="key-badge">C</span> <span id="interact-label">İncele</span>
+        <span class="key-badge" id="interact-key">C</span><span class="prompt-sep">·</span><span id="interact-label">İncele</span>
       </div>
 
       <!-- Classic RE1 Bottom Subtitle / Message Box -->
@@ -120,6 +156,7 @@
 
           <div class="title-menu" id="title-menu">
             <button class="re-menu-btn active" data-action="new">YENİ OYUN (INTRO)</button>
+            <button class="re-menu-btn" data-action="coop" id="coop-btn">👥 CO-OP</button>
             <button class="re-menu-btn" data-action="checkpoint" id="btn-load-checkpoint">CHECKPOINT YÜKLE</button>
             <button class="re-menu-btn" data-action="load" id="btn-load-game">KAYIT DEFTERİ YÜKLE</button>
             <button class="re-menu-btn" data-action="controls">KONTROLLER &amp; REHBER</button>
@@ -127,6 +164,147 @@
 
           <div class="title-footer">
             BANDIRMA LİMAN AVM • MEDIAMARKT • MİGROS • CINEFORZA • TUFF GYM • TERAS
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== CO-OP MENU OVERLAY ==================== -->
+      <div id="coop-screen" class="screen-overlay hidden">
+        <div class="coop-card">
+          <div class="screen-header">👥 2 OYUNCULU CO-OP</div>
+          <div id="coop-error" class="coop-error hidden"></div>
+
+          <!-- Step 1: Name & Mode Choice -->
+          <div id="coop-panel-home" class="coop-panel">
+            <div class="coop-name-row">
+              <label for="coop-name-input">OYUNCU ADIN:</label>
+              <input id="coop-name-input" type="text" maxlength="16" autocomplete="off" placeholder="Adın (maks. 16)" />
+            </div>
+            <div class="coop-mode-btns">
+              <button class="re-menu-btn active" id="coop-host-btn">ODA KUR</button>
+              <button class="re-menu-btn" id="coop-join-btn">KODLA KATIL</button>
+              <button class="re-menu-btn" id="coop-split-btn">BÖLÜNMÜŞ EKRAN</button>
+            </div>
+            <button class="re-back-btn" id="coop-home-back">← ANA MENÜ [ESC]</button>
+          </div>
+
+          <!-- Step 2a: Host Room & Lobby -->
+          <div id="coop-panel-host" class="coop-panel hidden">
+            <div id="coop-host-wait" class="coop-step-block">
+              <div class="coop-step-title">ODA KURULDU — ARKADAŞ BEKLENİYOR</div>
+              <div class="coop-sub-lbl">6 haneli oda kodunu arkadaşına gönder:</div>
+              <div class="coop-code-row">
+                <div id="coop-code">------</div>
+                <button class="re-action-btn" id="coop-copy-btn" type="button">KOPYALA</button>
+              </div>
+              <div id="coop-host-status" class="coop-status">Arkadaşın bekleniyor…</div>
+            </div>
+            <div id="coop-host-lobby" class="coop-step-block hidden">
+              <div class="coop-step-title">ODA HAZIR — KARAKTER SEÇİMİ</div>
+              <div class="coop-lobby-info" id="coop-host-partner-info">Arkadaş bağlandı!</div>
+              <div class="coop-char-pick">
+                <div class="coop-sub-lbl">KARAKTERİNİ SEÇ:</div>
+                <div class="coop-char-row">
+                  <button class="coop-char-btn active" data-coop-char="kerem" type="button">
+                    <img src="./assets/characters/hero_face.jpg" class="coop-char-avatar" alt="Kerem" />
+                    <span>KEREM DEMİR</span>
+                  </button>
+                  <button class="coop-char-btn" data-coop-char="elif" type="button">
+                    <span class="coop-char-avatar elif-ico" aria-hidden="true">🛡️</span>
+                    <span>ELİF KAYA</span>
+                  </button>
+                </div>
+              </div>
+              <div class="coop-save-row" id="coop-host-save-row">
+                <button class="coop-save-opt active" id="coop-mode-new" type="button">YENİ CO-OP</button>
+                <button class="coop-save-opt" id="coop-mode-cont" type="button" disabled>CO-OP DEVAM</button>
+              </div>
+              <button class="re-action-btn coop-big-go" id="coop-start-btn" type="button">OYUNU BAŞLAT</button>
+            </div>
+            <button class="re-back-btn" id="coop-host-cancel" type="button">← İPTAL [ESC]</button>
+          </div>
+
+          <!-- Step 2b: Join Room by Code -->
+          <div id="coop-panel-join" class="coop-panel hidden">
+            <div id="coop-join-form" class="coop-step-block">
+              <div class="coop-step-title">KODLA ODAYA KATIL</div>
+              <div class="coop-sub-lbl">Kurucunun paylaştığı 6 haneli oda kodunu gir:</div>
+              <div class="coop-code-row">
+                <input id="coop-code-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="000000" />
+                <button class="re-action-btn" id="coop-join-go" type="button">KATIL</button>
+              </div>
+              <div id="coop-join-status" class="coop-status"></div>
+            </div>
+            <div id="coop-join-lobby" class="coop-step-block hidden">
+              <div class="coop-step-title">ODAYA BAĞLANDIN — KARAKTER SEÇİMİ</div>
+              <div class="coop-lobby-info" id="coop-join-partner-info">Odaya bağlandın!</div>
+              <div class="coop-char-pick">
+                <div class="coop-sub-lbl">KARAKTERİNİ SEÇ:</div>
+                <div class="coop-char-row">
+                  <button class="coop-char-btn active" data-coop-char="kerem" type="button">
+                    <img src="./assets/characters/hero_face.jpg" class="coop-char-avatar" alt="Kerem" />
+                    <span>KEREM DEMİR</span>
+                  </button>
+                  <button class="coop-char-btn" data-coop-char="elif" type="button">
+                    <span class="coop-char-avatar elif-ico" aria-hidden="true">🛡️</span>
+                    <span>ELİF KAYA</span>
+                  </button>
+                </div>
+              </div>
+              <div class="coop-status">Kurucunun başlatması bekleniyor…</div>
+            </div>
+            <button class="re-back-btn" id="coop-join-cancel" type="button">← İPTAL [ESC]</button>
+          </div>
+
+          <!-- Step 2c: Split Screen Setup -->
+          <div id="coop-panel-split" class="coop-panel hidden">
+            <div class="coop-step-title">BÖLÜNMÜŞ EKRAN AYARLARI</div>
+            <div class="coop-split-cols">
+              <div class="coop-split-box">
+                <div class="coop-sub-lbl">1. OYUNCU (SOL / ÜST)</div>
+                <div class="coop-char-row">
+                  <button class="coop-char-btn active" data-split-p="1" data-split-char="kerem" type="button">
+                    <img src="./assets/characters/hero_face.jpg" class="coop-char-avatar" alt="Kerem" />
+                    <span>KEREM</span>
+                  </button>
+                  <button class="coop-char-btn" data-split-p="1" data-split-char="elif" type="button">
+                    <span class="coop-char-avatar elif-ico" aria-hidden="true">🛡️</span>
+                    <span>ELİF</span>
+                  </button>
+                </div>
+                <div class="coop-keys-hint">
+                  W/A/S/D: Hareket · Sol Shift: Koş<br/>
+                  F: Nişan · G: Ateş/Aç · R: Şarjör<br/>
+                  Q: 180° · E: Kaç · Tab: Env · 1: Harita · 2: Ping
+                </div>
+              </div>
+              <div class="coop-split-box">
+                <div class="coop-sub-lbl">2. OYUNCU (SAĞ / ALT)</div>
+                <div class="coop-char-row">
+                  <button class="coop-char-btn" data-split-p="2" data-split-char="kerem" type="button">
+                    <img src="./assets/characters/hero_face.jpg" class="coop-char-avatar" alt="Kerem" />
+                    <span>KEREM</span>
+                  </button>
+                  <button class="coop-char-btn active" data-split-p="2" data-split-char="elif" type="button">
+                    <span class="coop-char-avatar elif-ico" aria-hidden="true">🛡️</span>
+                    <span>ELİF</span>
+                  </button>
+                </div>
+                <div class="coop-keys-hint">
+                  Oklar: Hareket · Sağ Shift: Koş<br/>
+                  K: Nişan · L: Ateş/Aç · O: Şarjör<br/>
+                  P: 180° · I: Kaç · U: Env · M: Harita · N: Ping
+                </div>
+              </div>
+            </div>
+            <div class="coop-save-row">
+              <button class="coop-save-opt active" id="coop-split-new" type="button">YENİ CO-OP</button>
+              <button class="coop-save-opt" id="coop-split-cont" type="button" disabled>CO-OP DEVAM</button>
+            </div>
+            <div class="coop-split-actions">
+              <button class="re-action-btn coop-big-go" id="coop-split-start" type="button">BÖLÜNMÜŞ EKRANI BAŞLAT</button>
+              <button class="re-back-btn" id="coop-split-cancel" type="button">← GERİ [ESC]</button>
+            </div>
           </div>
         </div>
       </div>
@@ -310,6 +488,17 @@
         <button class="re-menu-btn" id="ending-title-btn">ANA MENÜYE DÖN</button>
       </div>
 
+      <!-- ==================== PAUSE SCREEN ==================== -->
+      <div id="pause-screen" class="screen-overlay hidden">
+        <div class="screen-header">OYUN DURAKLATILDI</div>
+        <div class="death-actions">
+          <button class="re-menu-btn active" id="pause-resume-btn">DEVAM ET</button>
+          <button class="re-menu-btn" id="pause-inv-btn">ENVANTER</button>
+          <button class="re-menu-btn" id="pause-map-btn">AVM HARİTASI</button>
+          <button class="re-menu-btn" id="pause-title-btn">ANA MENÜYE DÖN</button>
+        </div>
+      </div>
+
       <!-- ==================== MOBILE / TABLET TOUCH CONTROLS & FULLSCREEN ==================== -->
       <div id="utility-btns">
         <button id="fullscreen-btn" title="Tam Ekran Aç/Kapat (F)">⛶</button>
@@ -318,37 +507,73 @@
       <div id="touch-controls" class="hidden">
         <!-- Top-right quick menu pills -->
         <div class="tc-top-bar">
-          <button class="tc-pill" data-tap="KeyZ">ENVANTER</button>
-          <button class="tc-pill" data-tap="KeyM">HARİTA</button>
-          <button class="tc-pill" data-tap="KeyR">ŞARJÖR</button>
+          <button class="tc-pill hidden" id="tc-ping-btn" type="button" aria-label="Hızlı Mesaj"><span class="tc-pill-ico">💬</span><span class="tc-pill-txt">PİNG</span></button>
+          <button class="tc-pill" id="tc-inv-btn" data-tap="KeyZ" aria-label="Envanter"><span class="tc-pill-ico">🎒</span><span class="tc-pill-txt">ENVANTER</span></button>
+          <button class="tc-pill" id="tc-map-btn" data-tap="KeyM" aria-label="Harita"><span class="tc-pill-ico">🗺</span><span class="tc-pill-txt">HARİTA</span></button>
+          <button class="tc-pill" id="tc-pause-btn" aria-label="Duraklat"><span class="tc-pill-ico">⏸</span><span class="tc-pill-txt">DURAKLAT</span></button>
         </div>
 
-        <!-- Left Thumb: RE1-RE3 Tank D-Pad + Run + 180° -->
-        <div class="tc-left">
-          <div class="tc-aux-row">
-            <button class="tc-small" data-hold="ShiftLeft">KOŞ</button>
-            <button class="tc-small" data-tap="KeyQ">180°</button>
+        <!-- Left ~40%: Floating Analog Stick Zone -->
+        <div id="tc-stick-zone" class="tc-stick-zone">
+          <div id="tc-stick-base" class="tc-stick-base">
+            <div id="tc-stick-knob" class="tc-stick-knob"></div>
           </div>
-          <div class="tc-dpad">
-            <button class="tc-dir tc-up" data-hold="KeyW">▲</button>
-            <button class="tc-dir tc-left-btn" data-hold="KeyA">◀</button>
-            <button class="tc-dir tc-right-btn" data-hold="KeyD">▶</button>
-            <button class="tc-dir tc-down" data-hold="KeyS">▼</button>
-          </div>
+          <div class="tc-stick-hint">HAREKET</div>
         </div>
 
-        <!-- Right Thumb: Aim Toggle/Hold, Action/Fire, RE3 Dodge -->
-        <div class="tc-right">
-          <div class="tc-action-row">
-            <button class="tc-btn tc-dodge" data-tap="KeyE">KAÇ</button>
-            <button class="tc-btn tc-aim" id="tc-aim-btn">NİŞAN</button>
-          </div>
-          <button class="tc-btn tc-fire" data-tap="KeyC">AÇ / ATEŞ</button>
+        <!-- Right ~60% empty drag zone (turns/switches aim target while aiming) -->
+        <div id="tc-aim-drag-zone" class="tc-aim-drag-zone"></div>
+
+        <!-- Quick 180° turn button -->
+        <button class="tc-arc-btn tc-turn" id="tc-turn-btn" type="button">
+          <span class="tc-ico">↶</span>
+          <span class="tc-lbl">180°</span>
+        </button>
+
+        <!-- Right Thumb Ergonomic Arc -->
+        <div class="tc-right-arc">
+          <button class="tc-arc-btn tc-reload" id="tc-reload-btn" type="button">
+            <span class="tc-ico">↻</span>
+            <span class="tc-lbl">ŞARJÖR</span>
+          </button>
+          <button class="tc-arc-btn tc-aim" id="tc-aim-btn" type="button">
+            <span class="tc-ico">⌖</span>
+            <span class="tc-lbl">NİŞAN</span>
+          </button>
+          <button class="tc-arc-btn tc-interact" id="tc-interact-btn" type="button">
+            <span class="tc-ico" id="tc-interact-ico">✋</span>
+            <span class="tc-lbl" id="tc-interact-lbl">ETKİLEŞİM</span>
+            <span class="tc-sub hidden" id="tc-interact-what"></span>
+          </button>
+          <button class="tc-arc-btn tc-dodge" id="tc-dodge-btn" type="button">
+            <span class="tc-ico">💨</span>
+            <span class="tc-lbl">KAÇ</span>
+            <span class="tc-cd hidden" id="tc-dodge-cd"></span>
+          </button>
+          <button class="tc-arc-btn tc-fire" id="tc-fire-btn" type="button">
+            <span class="tc-ico">💥</span>
+            <span class="tc-lbl">ATEŞ</span>
+          </button>
         </div>
       </div>
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=3"></script>
+  <!-- ==================== SPLIT-SCREEN HOST CONTAINER ==================== -->
+  <div id="split-host-screen" class="hidden">
+    <div id="split-panes">
+      <div class="split-pane" id="split-pane-1"></div>
+      <div class="split-pane" id="split-pane-2"></div>
+    </div>
+    <div id="split-pause-overlay" class="screen-overlay hidden">
+      <div class="screen-header">BÖLÜNMÜŞ EKRAN — DURAKLATILDI</div>
+      <div class="death-actions">
+        <button class="re-menu-btn active" id="split-resume-btn" type="button">DEVAM ET</button>
+        <button class="re-menu-btn" id="split-title-btn" type="button">ANA MENÜYE DÖN</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js?v=4"></script>
 </body>
 </html>

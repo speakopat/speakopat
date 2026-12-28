@@ -5,14 +5,44 @@
 import { ITEMS, FILES } from '../data/items.js';
 import { ROOMS, FLOOR_ROOMS } from '../data/rooms.js';
 
+// Symmetric herb combination table: [ingredientA, ingredientB, resultId]
+const HERB_COMBINE_RECIPES = [
+  ['green_herb', 'green_herb', 'mixed_herb_gg'],
+  ['mixed_herb_gg', 'green_herb', 'mixed_herb_ggg'],
+  ['green_herb', 'red_herb', 'mixed_herb']
+];
+
+function findHerbRecipe(idA, idB) {
+  for (const [a, b, result] of HERB_COMBINE_RECIPES) {
+    if ((a === idA && b === idB) || (a === idB && b === idA)) {
+      return result;
+    }
+  }
+  return null;
+}
+
+function hasHerbRecipe(id) {
+  return HERB_COMBINE_RECIPES.some(([a, b]) => a === id || b === id);
+}
+
 export class InventoryUI {
   constructor(game) {
     this.game = game;
     this.selectedIndex = -1;
     this.combineSourceIndex = -1;
+    this.combineMessage = '';
+    this.combineMessageKind = '';
     this.activeTab = 'items';
     this.mapFloor = 0;
     this.ecgPhase = 0;
+
+    // Keyboard navigation state (for split screen, gamepad, & keyboard-only play)
+    this.kbdFocusZone = 'grid'; // 'grid' | 'actions'
+    this.kbdActionIdx = 0;
+    this.kbdBoxCol = 0; // 0 = player, 1 = storage
+    this.kbdBoxRow = 0;
+    this.kbdPuzzleIdx = 0;
+    this._coopNoPauseNoted = false;
 
     this._bindDOM();
   }
@@ -64,12 +94,22 @@ export class InventoryUI {
 
   open(tab = 'items') {
     this.game.paused = true;
-    this.selectedIndex = -1;
+    this.selectedIndex = this.game.state.inventory.length > 0 ? 0 : -1;
+    this.kbdFocusZone = 'grid';
+    this.kbdActionIdx = 0;
     this.combineSourceIndex = -1;
+    this.combineMessage = '';
+    this.combineMessageKind = '';
     this.mapFloor = this.game.currentRoom.floor;
     this.screen.classList.remove('hidden');
+    this.game._syncKeyHintDOM?.();
     this.game.audio.playUI('confirm');
     this.setTab(tab);
+
+    if (this.game.coop && !this._coopNoPauseNoted) {
+      this._coopNoPauseNoted = true;
+      this.game.showRadio('Not: Co-op modunda envanter ve harita açıkken dünya ve zombiler durmaz!');
+    }
   }
 
   close() {
@@ -158,33 +198,80 @@ export class InventoryUI {
 
   onSlotClick(index) {
     this.game.audio.playUI('tick');
-    if (this.combineSourceIndex !== -1 && this.combineSourceIndex !== index) {
-      this.tryCombine(this.combineSourceIndex, index);
+    if (this.combineSourceIndex !== -1) {
+      const srcIdx = this.combineSourceIndex;
       this.combineSourceIndex = -1;
-      this.selectedIndex = -1;
+      if (srcIdx === index) {
+        const slot = this.game.state.inventory[index];
+        if (slot && slot.qty >= 2 && findHerbRecipe(slot.id, slot.id)) {
+          this.tryCombine(index, index);
+        } else {
+          this.selectedIndex = index;
+        }
+      } else {
+        this.tryCombine(srcIdx, index);
+      }
       this.renderItems();
       return;
     }
-    this.combineSourceIndex = -1;
+    this.combineMessage = '';
+    this.combineMessageKind = '';
     this.selectedIndex = index;
     this.renderItems();
+  }
+
+  _setCombineFeedback(msg, kind = 'info') {
+    this.combineMessage = msg;
+    this.combineMessageKind = kind;
+    if (this.descEl) {
+      this.descEl.textContent = msg;
+      this.descEl.dataset.feedbackKind = kind;
+    }
+  }
+
+  _hasOtherCombinePartner(index) {
+    const inv = this.game.state.inventory;
+    const src = inv[index];
+    if (!src) return false;
+    const srcDef = ITEMS[src.id];
+    for (let i = 0; i < inv.length; i++) {
+      if (i === index) continue;
+      const other = inv[i];
+      if (!other) continue;
+      if (findHerbRecipe(src.id, other.id)) return true;
+      const otherDef = ITEMS[other.id];
+      if (srcDef?.type === 'weapon' && otherDef?.type === 'ammo' && srcDef.ammoType === other.id) return true;
+      if (otherDef?.type === 'weapon' && srcDef?.type === 'ammo' && otherDef.ammoType === src.id) return true;
+    }
+    return false;
   }
 
   renderSelectionDetails() {
     const slot = this.game.state.inventory[this.selectedIndex];
     this.actionsEl.innerHTML = '';
+    const feedbackPrefix = this.combineMessage
+      ? `[${this.combineMessageKind === 'ok' ? '✓' : '!'}] ${this.combineMessage}`
+      : '';
+
     if (!slot) {
-      this.titleEl.textContent = 'EŞYA SEÇİN';
-      this.descEl.textContent = 'İncelemek, kuşanmak, kullanmak veya birleştirmek için bir slota tıklayın.';
+      this.titleEl.textContent = this.combineMessageKind === 'ok' ? 'BİRLEŞTİRME BAŞARILI' : 'EŞYA SEÇİN';
+      this.descEl.textContent = feedbackPrefix || 'İncelemek, kuşanmak, kullanmak veya birleştirmek için bir slota tıklayın.';
+      this.descEl.dataset.feedbackKind = this.combineMessageKind || '';
       return;
     }
 
     const def = ITEMS[slot.id];
+    const descText = this.game.formatKeyHints ? this.game.formatKeyHints(def.desc) : def.desc;
+    const canSelfCombine = slot.qty >= 2 && !!findHerbRecipe(slot.id, slot.id);
     this.titleEl.textContent = `${def.icon} ${def.name}`;
-    this.descEl.textContent =
-      this.combineSourceIndex === this.selectedIndex
-        ? 'Birleştirmek istediğin diğer eşyaya tıkla...'
-        : def.desc;
+    if (this.combineSourceIndex === this.selectedIndex) {
+      this.descEl.textContent = canSelfCombine
+        ? 'Birleştirmek istediğin diğer eşyaya tıkla (veya bu yığından 2 adet birleştirmek için aynı slota tekrar tıkla)...'
+        : 'Birleştirmek istediğin diğer eşyaya tıkla...';
+    } else {
+      this.descEl.textContent = feedbackPrefix ? `${feedbackPrefix}\n${descText}` : descText;
+    }
+    this.descEl.dataset.feedbackKind = this.combineMessageKind || '';
 
     if (def.type === 'weapon') {
       const btn = document.createElement('button');
@@ -193,6 +280,7 @@ export class InventoryUI {
       btn.onclick = () => {
         this.game.state.equippedWeapon = slot.id;
         this.game.syncWeaponVisual();
+        this.game.syncCoopInventory?.();
         this.game.audio.playUI('confirm');
         this.renderItems();
       };
@@ -206,23 +294,75 @@ export class InventoryUI {
       btn.onclick = () => {
         this.game.state.hp = Math.min(this.game.charDef.maxHp, this.game.state.hp + def.healAmount);
         this.game.consumeSlot(this.selectedIndex, 1);
+        this.game.syncCoopInventory?.();
         this.game.audio.playUI('pickup');
+        this.combineMessage = '';
+        this.combineMessageKind = '';
         this.selectedIndex = -1;
+        this.kbdFocusZone = 'grid';
         this.renderItems();
       };
       this.actionsEl.appendChild(btn);
+
+      // Co-op: heal or revive nearby partner (within 2.5 m)
+      if (this.game.isPartnerWithin?.(2.5)) {
+        const pBtn = document.createElement('button');
+        pBtn.className = 'item-act-btn';
+        pBtn.textContent = this.game.coop?.partner?.down ? 'ARKADAŞINI KALDIR' : 'ARKADAŞINI İYİLEŞTİR';
+        pBtn.onclick = () => {
+          const ok = this.game.healPartnerWithSlot?.(this.selectedIndex);
+          if (ok) {
+            this.selectedIndex = -1;
+            this.kbdFocusZone = 'grid';
+            this.renderItems();
+          }
+        };
+        this.actionsEl.appendChild(pBtn);
+      }
     }
 
-    if (def.type === 'ammo' || def.type === 'weapon' || def.id === 'green_herb' || def.id === 'red_herb') {
+    if (def.type === 'ammo' || def.type === 'weapon' || hasHerbRecipe(def.id)) {
       const btn = document.createElement('button');
       btn.className = 'item-act-btn';
       btn.textContent = def.type === 'ammo' ? 'DOLDUR / BİRLEŞTİR' : 'BİRLEŞTİR';
       btn.onclick = () => {
+        if (canSelfCombine && !this._hasOtherCombinePartner(this.selectedIndex)) {
+          this.combineSourceIndex = -1;
+          this.tryCombine(this.selectedIndex, this.selectedIndex);
+          this.game.syncCoopInventory?.();
+          this.renderItems();
+          return;
+        }
         this.combineSourceIndex = this.selectedIndex;
+        this.combineMessage = '';
+        this.combineMessageKind = '';
+        this.kbdFocusZone = 'grid';
         this.game.audio.playUI('tick');
         this.renderSelectionDetails();
       };
       this.actionsEl.appendChild(btn);
+    }
+
+    // Co-op: Give item to partner when within 2.5 m
+    if (this.game.isPartnerWithin?.(2.5)) {
+      const gBtn = document.createElement('button');
+      gBtn.className = 'item-act-btn';
+      gBtn.textContent = 'ARKADAŞINA VER';
+      gBtn.disabled = !!this.game.coop?.isGivePending?.();
+      gBtn.onclick = () => {
+        this.game.giveItemToPartner?.(this.selectedIndex);
+        this.renderSelectionDetails();
+      };
+      this.actionsEl.appendChild(gBtn);
+    }
+
+    // Highlight focused action button for keyboard/gamepad navigation
+    const btns = Array.from(this.actionsEl.querySelectorAll('.item-act-btn'));
+    if (this.kbdFocusZone === 'actions' && btns.length > 0) {
+      this.kbdActionIdx = Math.max(0, Math.min(this.kbdActionIdx, btns.length - 1));
+      btns[this.kbdActionIdx].classList.add('kbd-focus');
+    } else if (btns.length === 0) {
+      this.kbdFocusZone = 'grid';
     }
   }
 
@@ -230,15 +370,73 @@ export class InventoryUI {
     const inv = this.game.state.inventory;
     const a = inv[iA];
     const b = inv[iB];
-    if (!a || !b) return;
+    if (!a || !b) return false;
 
-    // Herb combination: Green + Red -> Mixed Herb
-    if ((a.id === 'green_herb' && b.id === 'red_herb') || (a.id === 'red_herb' && b.id === 'green_herb')) {
-      a.id = 'mixed_herb';
-      a.qty = 1;
-      inv.splice(iB, 1);
+    // Single-slot self-combine (e.g. stack of 2+ green herbs in one slot)
+    if (iA === iB) {
+      const resultId = findHerbRecipe(a.id, a.id);
+      if (!resultId || a.qty < 2) {
+        this.game.audio.playUI('cancel');
+        this._setCombineFeedback('Bu ikisi birleşmez.', 'err');
+        return false;
+      }
+      if (a.qty === 2) {
+        a.id = resultId;
+        a.qty = 1;
+        this.selectedIndex = iA;
+      } else {
+        if (inv.length >= this.game.charDef.slots) {
+          this.game.audio.playUI('cancel');
+          this._setCombineFeedback('Envanterde yer yok! Karışım için boş slot gerekli.', 'err');
+          return false;
+        }
+        a.qty -= 2;
+        inv.push({ id: resultId, qty: 1 });
+        this.selectedIndex = inv.length - 1;
+      }
+      const resDef = ITEMS[resultId];
       this.game.audio.playUI('pickup');
-      return;
+      this.game.syncCoopInventory?.();
+      this._setCombineFeedback(`${resDef.name} oluşturuldu.`, 'ok');
+      return true;
+    }
+
+    // Two-slot herb combination via symmetric recipe table
+    const herbResultId = findHerbRecipe(a.id, b.id);
+    if (herbResultId) {
+      let resultIdx = iA;
+      if (a.qty === 1 && b.qty === 1) {
+        a.id = herbResultId;
+        a.qty = 1;
+        inv.splice(iB, 1);
+        resultIdx = iB < iA ? iA - 1 : iA;
+      } else if (a.qty === 1 && b.qty > 1) {
+        a.id = herbResultId;
+        a.qty = 1;
+        b.qty -= 1;
+        resultIdx = iA;
+      } else if (a.qty > 1 && b.qty === 1) {
+        a.qty -= 1;
+        b.id = herbResultId;
+        b.qty = 1;
+        resultIdx = iB;
+      } else {
+        if (inv.length >= this.game.charDef.slots) {
+          this.game.audio.playUI('cancel');
+          this._setCombineFeedback('Envanterde yer yok! Karışım için boş slot gerekli.', 'err');
+          return false;
+        }
+        a.qty -= 1;
+        b.qty -= 1;
+        inv.push({ id: herbResultId, qty: 1 });
+        resultIdx = inv.length - 1;
+      }
+      this.selectedIndex = resultIdx;
+      const resDef = ITEMS[herbResultId];
+      this.game.audio.playUI('pickup');
+      this.game.syncCoopInventory?.();
+      this._setCombineFeedback(`${resDef.name} oluşturuldu.`, 'ok');
+      return true;
     }
 
     // Weapon + Ammo reload
@@ -249,23 +447,39 @@ export class InventoryUI {
       const aDef = ITEMS[aSlot.id];
       if (wDef.type === 'weapon' && aDef.type === 'ammo' && wDef.ammoType === aSlot.id) {
         const space = wDef.maxClip - wSlot.qty;
-        if (space > 0) {
-          const load = Math.min(space, aSlot.qty);
-          wSlot.qty += load;
-          aSlot.qty -= load;
-          if (aSlot.qty <= 0) inv.splice(aIdx, 1);
-          this.game.audio.playUI('confirm');
-          return true;
+        if (space <= 0) {
+          this.game.audio.playUI('cancel');
+          this._setCombineFeedback(`${wDef.name} şarjörü zaten dolu.`, 'err');
+          return 'full';
         }
+        const load = Math.min(space, aSlot.qty);
+        wSlot.qty += load;
+        aSlot.qty -= load;
+        let nextSel = wIdx;
+        if (aSlot.qty <= 0) {
+          inv.splice(aIdx, 1);
+          if (aIdx < wIdx) nextSel = wIdx - 1;
+        }
+        this.selectedIndex = nextSel;
+        this.game.audio.playUI('confirm');
+        this.game.syncCoopInventory?.();
+        this._setCombineFeedback(`${wDef.name} dolduruldu (+${load} mermi).`, 'ok');
+        return 'ok';
       }
-      return false;
+      return null;
     };
 
-    if (!tryReload(iA, iB)) {
-      if (!tryReload(iB, iA)) {
-        this.game.audio.playUI('cancel');
-      }
-    }
+    const r1 = tryReload(iA, iB);
+    if (r1 === 'ok') return true;
+    if (r1 === 'full') return false;
+    const r2 = tryReload(iB, iA);
+    if (r2 === 'ok') return true;
+    if (r2 === 'full') return false;
+
+    this.game.audio.playUI('cancel');
+    this._setCombineFeedback('Bu ikisi birleşmez.', 'err');
+    this.selectedIndex = -1;
+    return false;
   }
 
   updateECG(dt) {
@@ -366,6 +580,12 @@ export class InventoryUI {
         ctx.fillText('● BURADASIN', x + 8, y + h / 2 + 14);
       }
 
+      // Show co-op partner location on the map
+      if (this.game.coop?.connected && this.game.coop.partner?.room === rId) {
+        ctx.fillStyle = '#6ec6ff';
+        ctx.fillText('◆ ARKADAŞ', x + 8, y + h / 2 + (isCurrent ? 28 : 14));
+      }
+
       // Draw door lock markers
       if (visited || isCurrent) {
         r.doors.forEach((d, idx) => {
@@ -417,7 +637,10 @@ export class InventoryUI {
   // ==================== ITEM BOX (EMANET DOLABI) ====================
   openItemBox() {
     this.game.paused = true;
+    this.kbdBoxCol = 0;
+    this.kbdBoxRow = 0;
     this.game.audio.playUI('confirm');
+    this.game._syncKeyHintDOM?.();
     document.getElementById('itembox-screen').classList.remove('hidden');
     this.renderItemBox();
   }
@@ -431,12 +654,21 @@ export class InventoryUI {
     this.game.state.inventory.forEach((slot, idx) => {
       const def = ITEMS[slot.id];
       const row = document.createElement('div');
-      row.className = 'box-row';
+      row.className = 'box-row' + (this.kbdBoxCol === 0 && this.kbdBoxRow === idx ? ' kbd-focus' : '');
       row.innerHTML = `<span>${def.icon} ${def.name}</span><span>x${slot.qty}</span>`;
       row.onclick = () => {
-        if (this.game.state.equippedWeapon === slot.id) this.game.state.equippedWeapon = null;
-        this.game.state.itemBox.push(slot);
-        this.game.state.inventory.splice(idx, 1);
+        if (this.game.state.equippedWeapon === slot.id) {
+          this.game.state.equippedWeapon = null;
+          this.game.syncWeaponVisual();
+        }
+        const removed = this.game.state.inventory.splice(idx, 1)[0];
+        if (this.game.coop?.role === 'guest') {
+          this.game.coop.sendBoxPut(removed.id, removed.qty);
+        } else {
+          this.game.state.itemBox.push(removed);
+          this.game.coop?.hostBroadcastItemBox?.(this.game.state.itemBox);
+        }
+        this.game.syncCoopInventory?.();
         this.game.audio.playUI('tick');
         this.renderItemBox();
       };
@@ -446,20 +678,231 @@ export class InventoryUI {
     this.game.state.itemBox.forEach((slot, idx) => {
       const def = ITEMS[slot.id];
       const row = document.createElement('div');
-      row.className = 'box-row';
+      row.className = 'box-row' + (this.kbdBoxCol === 1 && this.kbdBoxRow === idx ? ' kbd-focus' : '');
       row.innerHTML = `<span>${def.icon} ${def.name}</span><span>x${slot.qty}</span>`;
       row.onclick = () => {
         if (this.game.state.inventory.length >= this.game.charDef.slots) {
           this.game.audio.playUI('cancel');
           return;
         }
-        this.game.state.inventory.push(slot);
-        this.game.state.itemBox.splice(idx, 1);
-        this.game.audio.playUI('confirm');
-        this.renderItemBox();
+        if (this.game.coop?.role === 'guest') {
+          this.game.coop.sendBoxTake(idx, slot.id);
+          this.game.audio.playUI('tick');
+        } else {
+          this.game.state.inventory.push(slot);
+          this.game.state.itemBox.splice(idx, 1);
+          this.game.coop?.hostBroadcastItemBox?.(this.game.state.itemBox);
+          this.game.audio.playUI('confirm');
+          this.renderItemBox();
+        }
       };
       sList.appendChild(row);
     });
+  }
+
+  // ==================== KEYBOARD / GAMEPAD NAVIGATION ====================
+  handleKey(code) {
+    // 1. Item Box navigation
+    const boxEl = document.getElementById('itembox-screen');
+    if (boxEl && !boxEl.classList.contains('hidden')) {
+      const pLen = this.game.state.inventory.length;
+      const sLen = this.game.state.itemBox.length;
+      if (code === 'KeyA' || code === 'ArrowLeft') {
+        this.kbdBoxCol = 0;
+        this.kbdBoxRow = Math.max(0, Math.min(this.kbdBoxRow, Math.max(0, pLen - 1)));
+        this.game.audio.playUI('tick');
+        this.renderItemBox();
+        return true;
+      }
+      if (code === 'KeyD' || code === 'ArrowRight') {
+        this.kbdBoxCol = 1;
+        this.kbdBoxRow = Math.max(0, Math.min(this.kbdBoxRow, Math.max(0, sLen - 1)));
+        this.game.audio.playUI('tick');
+        this.renderItemBox();
+        return true;
+      }
+      if (code === 'KeyW' || code === 'ArrowUp') {
+        const len = this.kbdBoxCol === 0 ? pLen : sLen;
+        if (len > 0) this.kbdBoxRow = (this.kbdBoxRow - 1 + len) % len;
+        this.game.audio.playUI('tick');
+        this.renderItemBox();
+        return true;
+      }
+      if (code === 'KeyS' || code === 'ArrowDown') {
+        const len = this.kbdBoxCol === 0 ? pLen : sLen;
+        if (len > 0) this.kbdBoxRow = (this.kbdBoxRow + 1) % len;
+        this.game.audio.playUI('tick');
+        this.renderItemBox();
+        return true;
+      }
+      if (code === 'KeyC' || code === 'Space' || code === 'Enter') {
+        const listId = this.kbdBoxCol === 0 ? 'box-player-list' : 'box-storage-list';
+        const rows = document.querySelectorAll(`#${listId} .box-row`);
+        rows[this.kbdBoxRow]?.click();
+        return true;
+      }
+      if (code === 'KeyZ' || code === 'KeyE' || code === 'Escape') {
+        document.getElementById('itembox-close-btn')?.click();
+        return true;
+      }
+      return true;
+    }
+
+    // 2. Puzzle modal navigation
+    const puzEl = document.getElementById('puzzle-screen');
+    if (puzEl && !puzEl.classList.contains('hidden')) {
+      const btns = Array.from(puzEl.querySelectorAll('.keypad-btn, .breaker-btn, #brk-apply, #puzzle-close-btn'));
+      if (btns.length === 0) return false;
+      this.kbdPuzzleIdx = Math.max(0, Math.min(this.kbdPuzzleIdx, btns.length - 1));
+      const isKeypad = !!puzEl.querySelector('.keypad-grid');
+      if (code === 'KeyD' || code === 'ArrowRight') {
+        this.kbdPuzzleIdx = (this.kbdPuzzleIdx + 1) % btns.length;
+      } else if (code === 'KeyA' || code === 'ArrowLeft') {
+        this.kbdPuzzleIdx = (this.kbdPuzzleIdx - 1 + btns.length) % btns.length;
+      } else if (code === 'KeyS' || code === 'ArrowDown') {
+        this.kbdPuzzleIdx = (this.kbdPuzzleIdx + (isKeypad ? 3 : 1)) % btns.length;
+      } else if (code === 'KeyW' || code === 'ArrowUp') {
+        this.kbdPuzzleIdx = (this.kbdPuzzleIdx - (isKeypad ? 3 : 1) + btns.length) % btns.length;
+      } else if (code === 'KeyC' || code === 'Space' || code === 'Enter') {
+        btns[this.kbdPuzzleIdx]?.click();
+        return true;
+      } else if (code === 'KeyZ' || code === 'KeyE' || code === 'Escape') {
+        document.getElementById('puzzle-close-btn')?.click();
+        return true;
+      } else {
+        return false;
+      }
+      this.game.audio.playUI('tick');
+      btns.forEach((b, i) => b.classList.toggle('kbd-focus', i === this.kbdPuzzleIdx));
+      return true;
+    }
+
+    // 3. Inventory screen navigation
+    if (!this.isOpen()) return false;
+
+    const tabs = ['items', 'map', 'files'];
+    if (code === 'KeyQ') {
+      const next = tabs[(tabs.indexOf(this.activeTab) + 1) % tabs.length];
+      this.game.audio.playUI('tick');
+      this.setTab(next);
+      return true;
+    }
+
+    if (this.activeTab === 'map') {
+      const floors = [-2, -1, 0, 1, 2];
+      const idx = floors.indexOf(this.mapFloor);
+      if (code === 'KeyW' || code === 'ArrowUp' || code === 'KeyD' || code === 'ArrowRight') {
+        this.mapFloor = floors[Math.min(floors.length - 1, idx + 1)];
+        this.game.audio.playUI('tick');
+        this.renderMap();
+        return true;
+      }
+      if (code === 'KeyS' || code === 'ArrowDown' || code === 'KeyA' || code === 'ArrowLeft') {
+        this.mapFloor = floors[Math.max(0, idx - 1)];
+        this.game.audio.playUI('tick');
+        this.renderMap();
+        return true;
+      }
+      if (code === 'KeyC' || code === 'KeyZ' || code === 'KeyM' || code === 'Escape') {
+        this.close();
+        return true;
+      }
+      return true;
+    }
+
+    if (this.activeTab === 'files') {
+      const btns = Array.from(document.querySelectorAll('#files-list .file-item-btn'));
+      if (btns.length > 0 && (code === 'KeyW' || code === 'ArrowUp' || code === 'KeyS' || code === 'ArrowDown')) {
+        const cur = Math.max(0, btns.findIndex((b) => b.classList.contains('active')));
+        const dir = (code === 'KeyW' || code === 'ArrowUp') ? -1 : 1;
+        btns[(cur + dir + btns.length) % btns.length]?.click();
+        return true;
+      }
+      if (code === 'KeyZ' || code === 'Escape') {
+        this.close();
+        return true;
+      }
+      return true;
+    }
+
+    // Items tab
+    const invLen = this.game.state.inventory.length;
+    const actionBtns = Array.from(this.actionsEl.querySelectorAll('.item-act-btn'));
+
+    if (this.kbdFocusZone === 'actions' && actionBtns.length > 0) {
+      if (code === 'KeyA' || code === 'ArrowLeft' || code === 'KeyW' || code === 'ArrowUp') {
+        this.kbdActionIdx = (this.kbdActionIdx - 1 + actionBtns.length) % actionBtns.length;
+        this.game.audio.playUI('tick');
+        this.renderSelectionDetails();
+        return true;
+      }
+      if (code === 'KeyD' || code === 'ArrowRight' || code === 'KeyS' || code === 'ArrowDown') {
+        this.kbdActionIdx = (this.kbdActionIdx + 1) % actionBtns.length;
+        this.game.audio.playUI('tick');
+        this.renderSelectionDetails();
+        return true;
+      }
+      if (code === 'KeyC' || code === 'Space' || code === 'Enter') {
+        actionBtns[this.kbdActionIdx]?.click();
+        return true;
+      }
+      if (code === 'KeyX' || code === 'KeyE') {
+        this.kbdFocusZone = 'grid';
+        this.game.audio.playUI('tick');
+        this.renderSelectionDetails();
+        return true;
+      }
+      return true;
+    }
+
+    // Grid navigation (2 columns)
+    if (invLen > 0) {
+      if (this.selectedIndex < 0 || this.selectedIndex >= invLen) this.selectedIndex = 0;
+      if (code === 'KeyD' || code === 'ArrowRight') {
+        this.selectedIndex = (this.selectedIndex + 1) % invLen;
+        this.game.audio.playUI('tick');
+        this.renderItems();
+        return true;
+      }
+      if (code === 'KeyA' || code === 'ArrowLeft') {
+        this.selectedIndex = (this.selectedIndex - 1 + invLen) % invLen;
+        this.game.audio.playUI('tick');
+        this.renderItems();
+        return true;
+      }
+      if (code === 'KeyS' || code === 'ArrowDown') {
+        this.selectedIndex = (this.selectedIndex + 2 < invLen) ? this.selectedIndex + 2 : this.selectedIndex % 2;
+        this.game.audio.playUI('tick');
+        this.renderItems();
+        return true;
+      }
+      if (code === 'KeyW' || code === 'ArrowUp') {
+        this.selectedIndex = (this.selectedIndex - 2 >= 0) ? this.selectedIndex - 2 : Math.min(invLen - 1, this.selectedIndex + Math.floor((invLen - 1) / 2) * 2);
+        this.game.audio.playUI('tick');
+        this.renderItems();
+        return true;
+      }
+      if (code === 'KeyC' || code === 'Space' || code === 'Enter') {
+        if (this.combineSourceIndex !== -1) {
+          this.onSlotClick(this.selectedIndex);
+        } else if (actionBtns.length > 0) {
+          this.kbdFocusZone = 'actions';
+          this.kbdActionIdx = 0;
+          this.game.audio.playUI('tick');
+          this.renderSelectionDetails();
+        }
+        return true;
+      }
+    }
+    if (code === 'KeyE' || code === 'KeyX') {
+      if (this.combineSourceIndex !== -1) {
+        this.combineSourceIndex = -1;
+        this.game.audio.playUI('cancel');
+        this.renderSelectionDetails();
+        return true;
+      }
+    }
+    return false;
   }
 
   // ==================== PUZZLES ====================
@@ -506,10 +949,17 @@ export class InventoryUI {
             screen.classList.add('hidden');
             this.game.paused = false;
             this.game.state.flags.shotgunUnlocked = true;
+            this.game.coop?.sendFlag?.('shotgunUnlocked', true);
             const added = this.game.addItem('shotgun', 6);
+            this.game.syncCoopInventory?.();
             this.game.saveCheckpoint();
             if (!added) {
-              this.game.state.itemBox.push({ id: 'shotgun', qty: 6 });
+              if (this.game.coop?.role === 'guest') {
+                this.game.coop.sendBoxPut('shotgun', 6);
+              } else {
+                this.game.state.itemBox.push({ id: 'shotgun', qty: 6 });
+                this.game.coop?.hostBroadcastItemBox?.(this.game.state.itemBox);
+              }
               this.game.showMessage('Şifre 1029 doğru! M870 Pompalı Tüfek açıldı, envanterin dolu olduğu için Emanet Dolabı\'na konuldu.');
             } else {
               this.game.showMessage('Şifre 1029 doğru! Kilit açıldı ve "M870 Pompalı Tüfek" (6 fişek) aldın!');
@@ -570,6 +1020,7 @@ export class InventoryUI {
         if (states[0] && !states[1] && states[2] && states[3]) {
           this.game.audio.playUI('pickup');
           this.game.state.flags.generatorPower = true;
+          this.game.coop?.sendFlag?.('generatorPower', true);
           screen.classList.add('hidden');
           this.game.paused = false;
           this.game.saveCheckpoint();

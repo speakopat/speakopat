@@ -79,6 +79,7 @@ export class CutsceneSystem {
     this.game = game;
     this.active = false;
     this.current = null;
+    this.currentId = null;
     this.slideIdx = 0;
     this.onDone = null;
 
@@ -98,6 +99,7 @@ export class CutsceneSystem {
 
     this.active = true;
     this.current = cs;
+    this.currentId = cutsceneId;
     this.slideIdx = 0;
     this.onDone = onDone;
     this.game.paused = true;
@@ -132,11 +134,16 @@ export class CutsceneSystem {
     }
   }
 
-  finish() {
+  finish(fromRemote = false) {
     if (!this.active) return;
+    const csId = this.currentId;
     this.active = false;
+    this.currentId = null;
     this.overlay.classList.add('hidden');
     this.game.paused = false;
+    if (!fromRemote) {
+      this.game.coop?.sendCutsceneSkip(csId);
+    }
     const cb = this.onDone;
     this.onDone = null;
     cb?.();

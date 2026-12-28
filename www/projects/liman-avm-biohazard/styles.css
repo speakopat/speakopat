@@ -38,7 +38,7 @@ html, body {
   box-shadow: 0 0 60px rgba(0, 0, 0, 0.95), 0 0 18px rgba(130, 15, 22, 0.25);
 }
 
-#bg-layer, #webgl-canvas, #debug-canvas, #crt-overlay, #damage-vignette, #door-overlay {
+#bg-layer, #webgl-canvas, #hud-fx-canvas, #debug-canvas, #crt-overlay, #damage-vignette, #door-overlay {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -64,6 +64,11 @@ html, body {
 #webgl-canvas {
   pointer-events: none;
   z-index: 2;
+}
+
+#hud-fx-canvas {
+  pointer-events: none;
+  z-index: 3;
 }
 
 #debug-canvas {
@@ -211,18 +216,37 @@ html, body {
 
 #interact-prompt {
   position: absolute;
-  bottom: 92px;
+  bottom: 22px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 11;
-  background: rgba(6, 10, 16, 0.88);
-  border: 1px solid rgba(215, 225, 240, 0.45);
+  z-index: 14;
+  background: rgba(6, 10, 16, 0.90);
+  border: 1px solid rgba(215, 225, 240, 0.52);
   padding: 6px 14px;
   font-family: 'Consolas', monospace;
   font-size: 12px;
   color: #f0f4fa;
   letter-spacing: 0.05em;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.75);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.78);
+  white-space: nowrap;
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prompt-sep {
+  margin: 0 6px 0 2px;
+  color: #88a0bc;
+}
+
+#aim-reload-hint {
+  font-size: 10px;
+  font-weight: bold;
+  color: #ffdf6e;
+  background: rgba(155, 24, 30, 0.9);
+  border: 1px solid #ff8c92;
+  padding: 2px 6px;
+  animation: pulseFade 0.65s infinite alternate;
 }
 
 .key-badge {
@@ -707,6 +731,15 @@ kbd {
   color: #c5d0e0;
   line-height: 1.4;
   flex: 1;
+  white-space: pre-line;
+}
+
+#selected-item-desc[data-feedback-kind="ok"] {
+  color: #8ef2a8;
+}
+
+#selected-item-desc[data-feedback-kind="err"] {
+  color: #ff9c9c;
 }
 
 .item-actions {
@@ -1249,172 +1282,1251 @@ kbd {
 
 
 /* ==================== MOBILE / TABLET TOUCH CONTROLS ==================== */
-html, body, #game-frame {
+html, body, #viewport-outer, #game-frame, #touch-controls {
   touch-action: none;
   -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior: none;
 }
 
 #utility-btns {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 60;
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  z-index: 65;
   display: flex;
   gap: 6px;
 }
 
 #touch-toggle-btn, #fullscreen-btn {
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
-  background: rgba(12, 16, 24, 0.76);
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(12, 16, 24, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   color: #e6eef8;
   font-size: 16px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.72;
+  opacity: 0.78;
 }
 #touch-toggle-btn:hover, #fullscreen-btn:hover { opacity: 1; border-color: #e66a73; }
 
 #touch-controls {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 22;
   pointer-events: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* Keep message box above touch controls so messages are always readable & tappable */
+#message-box {
+  z-index: 35;
+}
+
+/* When touch controls are active, position aim status & interact prompt cleanly away from right arc */
+body.touch-active #hud-controls-hint {
+  display: none;
+}
+
+body.touch-active #hud-aim-status {
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+
+body.touch-active #interact-prompt {
+  bottom: 58px;
 }
 
 .tc-top-bar {
-  position: absolute;
-  top: 44px;
-  right: 10px;
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  right: calc(max(8px, env(safe-area-inset-right)) + 88px);
   display: flex;
   gap: 6px;
   pointer-events: auto;
+  z-index: 26;
 }
 
 .tc-pill {
-  background: rgba(10, 15, 24, 0.82);
+  min-height: 44px;
+  min-width: 44px;
+  background: rgba(10, 15, 24, 0.84);
   border: 1px solid rgba(170, 190, 220, 0.45);
   color: #e6eef8;
-  padding: 6px 9px;
+  padding: 0 11px;
   font-family: 'Consolas', monospace;
   font-size: 10px;
+  font-weight: bold;
   letter-spacing: 0.06em;
-  border-radius: 4px;
-}
-
-.tc-left {
-  position: absolute;
-  bottom: 14px;
-  left: 14px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  pointer-events: auto;
-}
-
-.tc-aux-row {
-  display: flex;
-  gap: 8px;
-}
-
-.tc-small {
-  background: rgba(14, 20, 32, 0.82);
-  border: 1px solid rgba(160, 185, 220, 0.45);
-  color: #dce6f5;
-  padding: 5px 10px;
-  font-family: 'Consolas', monospace;
-  font-size: 10px;
-  border-radius: 4px;
-}
-
-.tc-dpad {
-  position: relative;
-  width: 132px;
-  height: 132px;
-}
-
-.tc-dir {
-  position: absolute;
-  width: 44px;
-  height: 44px;
-  background: rgba(14, 20, 30, 0.78);
-  border: 1px solid rgba(180, 200, 230, 0.42);
-  color: #eef4fc;
-  font-size: 16px;
   border-radius: 8px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
-.tc-up { top: 0; left: 44px; }
-.tc-down { bottom: 0; left: 44px; }
-.tc-left-btn { top: 44px; left: 0; }
-.tc-right-btn { top: 44px; right: 0; }
-
-.tc-right {
-  position: absolute;
-  bottom: 14px;
-  right: 14px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  pointer-events: auto;
-}
-
-.tc-action-row {
-  display: flex;
-  gap: 8px;
-}
-
-.tc-btn {
-  font-family: 'Consolas', monospace;
-  font-weight: bold;
-  letter-spacing: 0.06em;
-  border-radius: 10px;
-  color: #fff;
-  background: rgba(18, 26, 40, 0.82);
-  border: 1px solid rgba(175, 195, 225, 0.5);
-  padding: 10px 12px;
-  font-size: 11px;
-}
-
-.tc-aim.active {
-  background: rgba(180, 28, 38, 0.92);
-  border-color: #ff8e95;
-  box-shadow: 0 0 12px rgba(220, 30, 42, 0.75);
-}
-
-.tc-fire {
-  width: 118px;
-  height: 52px;
-  background: rgba(155, 22, 31, 0.88);
-  border: 2px solid #f07b82;
-  font-size: 13px;
-}
-
-.tc-dir.pressed, .tc-small.pressed, .tc-btn:active, .tc-pill:active {
+.tc-pill:active {
   background: rgba(190, 32, 42, 0.92);
   border-color: #ff9ea4;
   transform: scale(0.95);
 }
 
+/* Floating Analog Stick (left ~40% of screen) */
+.tc-stick-zone {
+  position: fixed;
+  left: env(safe-area-inset-left);
+  top: calc(max(52px, env(safe-area-inset-top)) + 6px);
+  bottom: env(safe-area-inset-bottom);
+  width: 40vw;
+  pointer-events: auto;
+  touch-action: none;
+  z-index: 23;
+}
+
+.tc-stick-hint {
+  position: absolute;
+  left: 24px;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  font-family: 'Consolas', monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: rgba(190, 210, 235, 0.42);
+  pointer-events: none;
+}
+
+.tc-stick-base {
+  position: absolute;
+  width: 118px;
+  height: 118px;
+  margin-left: -59px;
+  margin-top: -59px;
+  left: 84px;
+  bottom: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(22, 32, 48, 0.36) 0%, rgba(10, 15, 24, 0.62) 100%);
+  border: 2px solid rgba(180, 205, 235, 0.34);
+  opacity: 0.42;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.tc-stick-base.active {
+  bottom: auto;
+  opacity: 0.95;
+  border-color: rgba(235, 110, 118, 0.78);
+  box-shadow: 0 0 18px rgba(180, 32, 42, 0.32);
+}
+
+.tc-stick-base.running {
+  border-color: rgba(99, 226, 122, 0.92);
+  box-shadow: 0 0 20px rgba(78, 220, 112, 0.42);
+}
+
+.tc-stick-knob {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  left: 50%;
+  top: 50%;
+  margin-left: -26px;
+  margin-top: -26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(235, 242, 252, 0.92), rgba(120, 138, 165, 0.72));
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+/* Right drag area for manual aim turn / target switching */
+.tc-aim-drag-zone {
+  position: fixed;
+  right: env(safe-area-inset-right);
+  top: calc(max(56px, env(safe-area-inset-top)) + 4px);
+  bottom: env(safe-area-inset-bottom);
+  width: 60vw;
+  pointer-events: auto;
+  touch-action: none;
+  z-index: 22;
+}
+
+/* Quick 180° button on upper-left below room HUD */
+.tc-turn {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  top: calc(max(50px, env(safe-area-inset-top)) + 8px);
+  width: 56px;
+  height: 56px;
+  z-index: 26;
+  pointer-events: auto;
+}
+
+/* Right Thumb Ergonomic Button Arc */
+.tc-right-arc {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: 222px;
+  height: 214px;
+  pointer-events: none;
+  z-index: 26;
+}
+
+.tc-arc-btn {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(14, 20, 32, 0.84);
+  border: 2px solid rgba(175, 198, 228, 0.5);
+  color: #eef4fc;
+  font-family: 'Consolas', monospace;
+  font-weight: bold;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 2px;
+  pointer-events: auto;
+  touch-action: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.62);
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.tc-ico {
+  font-size: 18px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.tc-lbl {
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  line-height: 1.05;
+  pointer-events: none;
+}
+
+.tc-sub {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  right: 0;
+  background: rgba(6, 12, 18, 0.92);
+  border: 1px solid #63e27a;
+  color: #c8ffd6;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 10px;
+  white-space: nowrap;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.tc-cd {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(5, 8, 14, 0.72);
+  color: #ffcf6e;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* Primary Fire anchor (76px) */
+.tc-fire {
+  width: 76px;
+  height: 76px;
+  right: 4px;
+  bottom: 4px;
+  background: radial-gradient(circle at 35% 30%, rgba(196, 30, 40, 0.94), rgba(128, 14, 22, 0.92));
+  border: 2.5px solid #ff8c93;
+  box-shadow: 0 0 18px rgba(205, 28, 38, 0.55), 0 4px 14px rgba(0, 0, 0, 0.7);
+}
+.tc-fire .tc-ico { font-size: 22px; }
+.tc-fire .tc-lbl { font-size: 10px; }
+
+/* Arc satellites (>= 56px each, zero overlap) */
+.tc-dodge {
+  width: 58px;
+  height: 58px;
+  right: 92px;
+  bottom: 4px;
+}
+
+.tc-aim {
+  width: 60px;
+  height: 60px;
+  right: 92px;
+  bottom: 74px;
+}
+
+.tc-interact {
+  width: 58px;
+  height: 58px;
+  right: 158px;
+  bottom: 42px;
+  opacity: 0.58;
+}
+
+.tc-interact.ready {
+  width: 68px;
+  height: 68px;
+  right: 153px;
+  bottom: 37px;
+  opacity: 1;
+  background: radial-gradient(circle at 35% 30%, rgba(36, 152, 86, 0.95), rgba(16, 86, 48, 0.94));
+  border-color: #7effa6;
+  box-shadow: 0 0 18px rgba(72, 232, 126, 0.72);
+  transform: scale(1.04);
+}
+
+.tc-reload {
+  width: 56px;
+  height: 56px;
+  right: 14px;
+  bottom: 92px;
+}
+
+.tc-reload.needs-reload {
+  background: rgba(175, 108, 16, 0.94);
+  border-color: #ffe078;
+  box-shadow: 0 0 14px rgba(255, 200, 65, 0.7);
+}
+
+.tc-aim.active {
+  background: rgba(185, 28, 38, 0.94);
+  border-color: #ff949b;
+  box-shadow: 0 0 16px rgba(225, 34, 46, 0.82);
+}
+
+.tc-dodge.on-cooldown {
+  opacity: 0.62;
+  border-color: rgba(140, 155, 178, 0.35);
+}
+
+.tc-arc-btn.pressed, .tc-arc-btn:active {
+  transform: scale(0.92);
+  border-color: #fff;
+}
+
+/* Minimum 44px touch targets on inventory slots & all menu buttons on touch devices */
+@media (pointer: coarse) {
+  .re-menu-btn, .re-action-btn, .re-back-btn, .cs-btn,
+  .inv-tab, .inv-close-btn, .floor-btn, .item-act-btn,
+  .file-item-btn, .box-row, .keypad-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .inv-slot {
+    min-height: 64px;
+  }
+  #hud-controls-hint {
+    display: none;
+  }
+}
+
+body.touch-active .re-menu-btn,
+body.touch-active .re-action-btn,
+body.touch-active .re-back-btn,
+body.touch-active .cs-btn,
+body.touch-active .inv-tab,
+body.touch-active .inv-close-btn,
+body.touch-active .floor-btn,
+body.touch-active .item-act-btn,
+body.touch-active .file-item-btn,
+body.touch-active .box-row,
+body.touch-active .keypad-btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Portrait phones (e.g. 390x844): place 4:3 frame upper-middle so touch controls sit cleanly below */
+@media (orientation: portrait) and (max-width: 600px) {
+  #viewport-outer {
+    align-items: flex-start;
+    padding-top: calc(max(54px, env(safe-area-inset-top)) + 4px);
+  }
+  .tc-stick-zone {
+    top: calc(54px + 75vw);
+    width: 40vw;
+  }
+  .tc-aim-drag-zone {
+    top: calc(54px + 75vw);
+    width: 60vw;
+  }
+  .tc-turn {
+    top: auto;
+    bottom: max(180px, calc(env(safe-area-inset-bottom) + 172px));
+    left: max(14px, env(safe-area-inset-left));
+  }
+  .tc-top-bar {
+    left: max(8px, env(safe-area-inset-left));
+    right: calc(max(8px, env(safe-area-inset-right)) + 88px);
+    justify-content: flex-start;
+  }
+  body.touch-active #hud-aim-status {
+    bottom: 10px;
+  }
+  body.touch-active #interact-prompt {
+    bottom: 12px;
+  }
+  .inv-body {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .inv-left, .inv-right {
+    width: 100%;
+  }
+}
+
+/* Compact landscape phones (e.g. 667x375, 844x390) */
+@media (max-height: 440px) {
+  #hud-controls-hint { display: none; }
+  .char-cards { grid-template-columns: 1fr 1fr; overflow-y: auto; }
+  .tc-right-arc {
+    width: 212px;
+    height: 196px;
+  }
+  .tc-reload {
+    right: 12px;
+    bottom: 88px;
+  }
+  .tc-aim {
+    right: 88px;
+    bottom: 70px;
+  }
+  .tc-interact {
+    right: 150px;
+    bottom: 36px;
+  }
+  .tc-interact.ready {
+    right: 145px;
+    bottom: 31px;
+  }
+  .tc-dodge {
+    right: 88px;
+    bottom: 4px;
+  }
+  #inventory-screen {
+    padding: 8px;
+  }
+  .inv-slot {
+    height: 58px;
+    min-height: 54px;
+    padding: 6px;
+  }
+  .title-logo .blood-accent { font-size: 32px; }
+  .title-logo .title-sub { font-size: 20px; }
+  .title-tagline { margin-bottom: 12px; }
+}
+
 @media (max-width: 720px) {
   #hud-controls-hint { display: none; }
   .char-cards { grid-template-columns: 1fr; overflow-y: auto; }
-  .tc-dpad { width: 108px; height: 108px; }
-  .tc-dir { width: 36px; height: 36px; font-size: 14px; }
-  .tc-up { top: 0; left: 36px; }
-  .tc-down { bottom: 0; left: 36px; }
-  .tc-left-btn { top: 36px; left: 0; }
-  .tc-right-btn { top: 36px; right: 0; }
-  .tc-fire { width: 96px; height: 44px; font-size: 11px; }
-  .tc-btn { padding: 8px 10px; font-size: 10px; }
-  .tc-top-bar { top: 48px; right: 8px; }
+}
+
+/* ==================== CO-OP HUD, MENUS & SPLIT SCREEN ==================== */
+.kbd-focus {
+  outline: 2px solid #ffe066 !important;
+  background: rgba(155, 24, 34, 0.92) !important;
+  color: #fff !important;
+}
+
+#coop-partner-hud {
+  position: absolute;
+  top: 44px;
+  left: 12px;
+  z-index: 12;
+  min-width: 158px;
+  max-width: 220px;
+  background: rgba(8, 13, 21, 0.86);
+  border: 1px solid rgba(110, 198, 255, 0.55);
+  padding: 5px 8px;
+  font-family: 'Consolas', monospace;
+  pointer-events: none;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.7);
+}
+
+.cp-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: bold;
+  color: #e4f0ff;
+}
+
+.cp-hp-bg {
+  width: 100%;
+  height: 6px;
+  background: #141c29;
+  border: 1px solid #354761;
+  margin: 4px 0 3px 0;
+}
+
+#cp-hp-fill {
+  width: 100%;
+  height: 100%;
+  background: #4de074;
+  transition: width 0.15s ease;
+}
+
+#cp-room {
+  font-size: 9px;
+  color: #8cc8f5;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#coop-conn-banner {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 28;
+  background: rgba(145, 78, 12, 0.94);
+  border: 1px solid #ffd470;
+  color: #fff5d6;
+  padding: 5px 14px;
+  font-family: 'Consolas', monospace;
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+}
+
+#coop-down-banner {
+  position: absolute;
+  top: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 24;
+  background: rgba(120, 12, 18, 0.92);
+  border: 2px solid #ff6b72;
+  padding: 8px 18px;
+  text-align: center;
+  font-family: 'Consolas', monospace;
+  pointer-events: none;
+}
+
+#coop-down-title {
+  font-size: 13px;
+  font-weight: bold;
+  color: #ffe2e4;
+  letter-spacing: 0.1em;
+}
+
+#coop-down-timer {
+  font-size: 20px;
+  font-weight: bold;
+  color: #ffcf5c;
+  margin-top: 2px;
+}
+
+#coop-revive-bar {
+  position: absolute;
+  bottom: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 240px;
+  z-index: 25;
+  background: rgba(8, 18, 14, 0.92);
+  border: 1px solid #5ef293;
+  padding: 6px 10px;
+  font-family: 'Consolas', monospace;
+  text-align: center;
+  pointer-events: none;
+}
+
+.revive-lbl {
+  font-size: 10px;
+  color: #9effbe;
+  margin-bottom: 4px;
+}
+
+.revive-bg {
+  width: 100%;
+  height: 8px;
+  background: #102418;
+  border: 1px solid #357a52;
+}
+
+#coop-revive-fill {
+  width: 0%;
+  height: 100%;
+  background: #5ef293;
+}
+
+#coop-ping-toast {
+  position: absolute;
+  top: 96px;
+  right: 14px;
+  z-index: 26;
+  background: rgba(12, 24, 38, 0.94);
+  border: 1px solid #6ec6ff;
+  color: #e6f4ff;
+  padding: 7px 12px;
+  font-family: 'Consolas', monospace;
+  font-size: 12px;
+  font-weight: bold;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.75);
+}
+
+#coop-ping-menu {
+  position: absolute;
+  bottom: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 29;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(8, 12, 20, 0.92);
+  border: 1px solid #5982b0;
+  padding: 6px;
+}
+
+.ping-opt {
+  min-height: 36px;
+  padding: 5px 10px;
+  background: #142033;
+  border: 1px solid #4d6c94;
+  color: #e6f0ff;
+  font-family: 'Consolas', monospace;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ping-opt:hover, .ping-opt:active {
+  background: #8f1b24;
+  border-color: #ff8c93;
+}
+
+/* Co-op Menu Panel — Vertically centered in a 640px card, readable >=14px text */
+#coop-screen {
+  padding: 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.coop-card {
+  width: 100%;
+  max-width: 640px;
+  max-height: 100%;
+  margin: auto;
+  overflow-y: auto;
+  background: rgba(10, 14, 22, 0.94);
+  border: 1px solid #485873;
+  box-shadow: 0 12px 38px rgba(0, 0, 0, 0.88), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.coop-card .screen-header {
+  margin-bottom: 12px;
+}
+
+.coop-error {
+  width: 100%;
+  max-width: 560px;
+  background: rgba(135, 18, 24, 0.92);
+  border: 1px solid #ff7b82;
+  color: #fff2f2;
+  padding: 8px 14px;
+  margin-bottom: 12px;
+  font-family: 'Consolas', monospace;
+  font-size: 14px;
+  text-align: center;
+}
+
+.coop-panel {
+  width: 100%;
+  max-width: 580px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.coop-step-block {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.coop-step-title {
+  font-family: 'Consolas', monospace;
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 0.12em;
+  color: #f0b868;
+  text-align: center;
+}
+
+.coop-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 400px;
+  font-family: 'Consolas', monospace;
+  font-size: 14px;
+  color: #d0dcef;
+}
+
+#coop-name-input, #coop-code-input {
+  flex: 1;
+  min-height: 44px;
+  padding: 6px 12px;
+  background: #0b111c;
+  border: 1px solid #4d6280;
+  color: #eef4fc;
+  font-family: 'Consolas', monospace;
+  font-size: 15px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#coop-code-input {
+  max-width: 185px;
+  font-size: 24px;
+  letter-spacing: 0.25em;
+  text-align: center;
+}
+
+.coop-mode-btns {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.coop-sub-lbl {
+  font-family: 'Consolas', monospace;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  color: #b7c8de;
+  text-align: center;
+  margin-bottom: 2px;
+}
+
+.coop-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 4px 0;
+  flex-wrap: wrap;
+}
+
+#coop-code {
+  font-family: 'Consolas', monospace;
+  font-size: 32px;
+  font-weight: bold;
+  letter-spacing: 0.24em;
+  color: #63e27a;
+  background: #08120c;
+  border: 2px solid #357a50;
+  padding: 6px 16px;
+}
+
+.coop-status, .coop-lobby-info {
+  font-family: 'Consolas', monospace;
+  font-size: 14px;
+  color: #e0ecfc;
+  text-align: center;
+  margin: 2px 0;
+}
+
+.coop-char-pick {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.coop-char-row, .coop-save-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 4px 0;
+  flex-wrap: wrap;
+}
+
+.coop-char-btn, .coop-save-opt {
+  min-height: 44px;
+  padding: 6px 14px;
+  background: #141d2c;
+  border: 1px solid #485b78;
+  color: #d6e2f2;
+  font-family: 'Consolas', monospace;
+  font-size: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.coop-char-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+
+.coop-char-avatar.elif-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #1d3c63, #12243b);
+  border-color: #d4b455;
+  font-size: 18px;
+}
+
+.coop-char-btn.active, .coop-save-opt.active {
+  background: #8f1b24;
+  border-color: #f28489;
+  color: #fff;
+}
+
+.coop-save-opt:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.coop-big-go {
+  min-height: 46px;
+  padding: 10px 24px;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+#coop-screen .re-action-btn,
+#coop-screen .re-back-btn {
+  font-size: 14px;
+  min-height: 42px;
+  padding: 8px 16px;
+}
+
+.coop-split-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 100%;
+}
+
+.coop-split-box {
+  background: rgba(14, 20, 32, 0.9);
+  border: 1px solid #3f5270;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.coop-keys-hint {
+  font-family: 'Consolas', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #b7c9e0;
+  text-align: center;
+}
+
+.coop-split-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* Split-Screen Host Page */
+#split-host-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: #020305;
+}
+
+#split-panes {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: row;
+  gap: 3px;
+  background: #151b26;
+}
+
+#split-panes.stacked {
+  flex-direction: column;
+}
+
+.split-pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.split-pane iframe {
+  border: 0;
+  display: block;
+  background: #000;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#split-host-screen.touch-enabled .split-pane iframe {
+  pointer-events: auto;
+}
+
+.tc-pill {
+  gap: 4px;
+}
+
+.tc-pill-ico {
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* Inside a split-screen iframe: hide utility buttons & desktop key strip */
+body.split-mode #utility-btns {
+  display: none;
+}
+
+body.split-mode #hud-controls-hint {
+  display: none;
+}
+
+/* Narrow frames (< 560px, e.g. split frames 420x315 & 390x292):
+   strict non-overlapping layout for all HUD & touch elements */
+@media (max-width: 559px) {
+  .tc-pill-txt {
+    display: none;
+  }
+  .tc-pill {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 8px;
+  }
+  .tc-pill-ico {
+    font-size: 17px;
+  }
+
+  /* Short narrow frames & split frames (420x315, 390x292) */
+  body.split-mode .tc-top-bar,
+  .tc-top-bar {
+    top: 4px;
+    right: 4px;
+    left: auto;
+    gap: 3px;
+  }
+
+  #hud-top {
+    top: 4px;
+    left: 4px;
+    right: 178px;
+  }
+
+  #hud-room-tag {
+    padding: 3px 6px;
+    font-size: 9px;
+    line-height: 1.2;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #coop-partner-hud {
+    top: 28px;
+    left: 4px;
+    min-width: 118px;
+    max-width: calc(100% - 184px);
+    padding: 3px 6px;
+  }
+
+  #coop-partner-hud .cp-row {
+    font-size: 9px;
+  }
+
+  #coop-partner-hud .cp-hp-bg {
+    height: 4px;
+    margin: 2px 0;
+  }
+
+  #coop-partner-hud #cp-room {
+    font-size: 8px;
+  }
+
+  #radio-box {
+    top: 68px;
+    left: 4px;
+    width: 176px;
+    max-width: calc(100% - 188px);
+    padding: 4px 6px;
+  }
+
+  #radio-box .radio-header {
+    font-size: 8px;
+    margin-bottom: 1px;
+  }
+
+  #radio-box #radio-text {
+    font-size: 11px;
+    line-height: 1.2;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  #boss-hud {
+    top: 48px;
+    right: 4px;
+    left: auto;
+    transform: none;
+    width: 168px;
+    padding: 3px 6px;
+  }
+
+  #boss-hud .boss-label {
+    font-size: 8px;
+    margin-bottom: 2px;
+  }
+
+  #coop-ping-toast {
+    top: 48px;
+    right: 4px;
+    max-width: 168px;
+    font-size: 10px;
+    padding: 4px 6px;
+  }
+
+  #coop-ping-menu {
+    bottom: 120px;
+    padding: 4px;
+    gap: 4px;
+    max-width: 94%;
+  }
+
+  #coop-ping-menu .ping-opt {
+    min-height: 30px;
+    padding: 3px 7px;
+    font-size: 10px;
+  }
+
+  #checkpoint-toast {
+    top: auto;
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 144px;
+    padding: 3px 8px;
+    font-size: 9px;
+    white-space: nowrap;
+  }
+
+  #interact-prompt,
+  body.touch-active #interact-prompt {
+    bottom: 118px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    padding: 3px 8px;
+    max-width: 82%;
+  }
+
+  body.touch-active #hud-aim-status {
+    bottom: 118px;
+    padding: 3px 8px;
+    gap: 6px;
+  }
+
+  body.touch-active #aim-weapon-name {
+    font-size: 10px;
+  }
+
+  body.touch-active #aim-ammo-count {
+    font-size: 14px;
+  }
+
+  /* ~20% smaller action buttons (>= 44px) with 180° beside right-hand arc */
+  .tc-right-arc {
+    right: 4px;
+    bottom: 4px;
+    width: 174px;
+    height: 114px;
+  }
+
+  .tc-arc-btn .tc-ico {
+    font-size: 14px;
+  }
+
+  .tc-arc-btn .tc-lbl {
+    font-size: 7.5px;
+  }
+
+  .tc-fire {
+    width: 60px;
+    height: 60px;
+    right: 0;
+    bottom: 0;
+  }
+  .tc-fire .tc-ico { font-size: 18px; }
+  .tc-fire .tc-lbl { font-size: 8.5px; }
+
+  .tc-reload {
+    width: 45px;
+    height: 45px;
+    right: 8px;
+    bottom: 65px;
+  }
+
+  .tc-dodge {
+    width: 46px;
+    height: 46px;
+    right: 65px;
+    bottom: 0;
+  }
+
+  .tc-aim {
+    width: 48px;
+    height: 48px;
+    right: 65px;
+    bottom: 52px;
+  }
+
+  .tc-interact {
+    width: 46px;
+    height: 46px;
+    right: 117px;
+    bottom: 0;
+  }
+
+  .tc-interact.ready {
+    width: 50px;
+    height: 50px;
+    right: 115px;
+    bottom: 0;
+  }
+
+  .tc-turn {
+    left: auto;
+    top: auto;
+    right: 121px;
+    bottom: 56px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .tc-stick-base {
+    width: 76px;
+    height: 76px;
+    margin-left: -38px;
+    margin-top: -38px;
+    left: 46px;
+    bottom: 14px;
+  }
+
+  .tc-stick-knob {
+    width: 34px;
+    height: 34px;
+    margin-left: -17px;
+    margin-top: -17px;
+  }
+
+  .tc-stick-hint {
+    left: 16px;
+    bottom: 6px;
+    font-size: 8px;
+  }
+}
+
+/* Preserve utility buttons clearance on tall portrait phones (e.g. 390x844, non-split) */
+@media (max-width: 559px) and (max-height: 499px) {
+  #utility-btns {
+    display: none;
+  }
+}
+
+@media (max-width: 559px) and (min-height: 500px) {
+  body:not(.split-mode) .tc-top-bar {
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    right: calc(max(8px, env(safe-area-inset-right)) + 88px);
+    justify-content: flex-start;
+  }
+  body:not(.split-mode) #hud-top {
+    right: 12px;
+  }
+  body:not(.split-mode) #coop-partner-hud {
+    max-width: 210px;
+  }
+}
+
+/* Responsive Co-op Panel for compact landscape (e.g. 844x390) & narrow portrait (390x844) */
+@media (max-height: 440px) {
+  #coop-screen { padding: 6px 10px; }
+  .coop-card { padding: 10px 14px; }
+  #coop-screen .screen-header { font-size: 16px; margin-bottom: 6px; padding-bottom: 4px; }
+  .coop-panel, .coop-step-block { gap: 6px; }
+  .coop-mode-btns { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+  .coop-mode-btns .re-menu-btn { width: 175px; padding: 8px 10px; font-size: 14px; }
+  #coop-code { font-size: 24px; padding: 4px 12px; }
+  .coop-keys-hint { font-size: 11px; line-height: 1.3; }
+  .coop-char-avatar { width: 26px; height: 26px; }
+}
+
+@media (max-width: 520px) {
+  .coop-split-cols { grid-template-columns: 1fr; }
+  .coop-char-btn, .coop-save-opt, .ping-opt, #coop-copy-btn, #coop-join-go {
+    min-height: 44px;
+  }
+}
+
+/* Arkadaş göstergesi açıkken telsiz kutusu onun altına iner */
+@media (min-width: 561px) {
+  #coop-partner-hud:not(.hidden) ~ #radio-box { top: 104px; }
 }

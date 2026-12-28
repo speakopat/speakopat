@@ -14,6 +14,17 @@ export class AudioSystem {
     this.musicTimer = null;
     this.currentMood = null;
     this.stepIdx = 0;
+    this.musicMuted = false;
+  }
+
+  setMusicMuted(muted) {
+    this.musicMuted = !!muted;
+    if (this.musicMuted) {
+      this.stopAmbient();
+    }
+    if (this.musicGain) {
+      this.musicGain.gain.value = this.musicMuted ? 0 : 0.42;
+    }
   }
 
   init() {
@@ -29,7 +40,7 @@ export class AudioSystem {
     this.master.connect(this.ctx.destination);
 
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = 0.42;
+    this.musicGain.gain.value = this.musicMuted ? 0 : 0.42;
     this.musicGain.connect(this.master);
 
     this.sfxGain = this.ctx.createGain();
@@ -76,6 +87,7 @@ export class AudioSystem {
   }
 
   setAmbient(mood) {
+    if (this.musicMuted) return;
     if (!this.ctx || this.currentMood === mood) return;
     this.stopAmbient();
     this.currentMood = mood;
@@ -301,6 +313,28 @@ export class AudioSystem {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
     src.connect(filter); filter.connect(gain); gain.connect(this.sfxGain);
     src.start(now);
+  }
+
+  playHeartbeat(intensity = 1.0) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const vol = Math.min(0.28, 0.16 * intensity);
+    // Double thump: "lub-dub"
+    for (const [offset, freq, mult] of [[0, 56, 1.0], [0.19, 46, 0.72]]) {
+      const t = now + offset;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(28, t + 0.14);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(vol * mult, t + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.17);
+    }
   }
 
   playWeapon(weaponId) {
