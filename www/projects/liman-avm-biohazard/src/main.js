@@ -270,6 +270,11 @@ class LimanREGame {
         return;
       }
 
+      if (code === 'KeyF') {
+        this.toggleFullscreen();
+        return;
+      }
+
       if (this.paused || this.doorTransition.active) return;
 
       // 180-degree Quick Turn (Q)
@@ -327,7 +332,13 @@ class LimanREGame {
 
     const tcEl = document.getElementById('touch-controls');
     const toggleBtn = document.getElementById('touch-toggle-btn');
+    const fsBtn = document.getElementById('fullscreen-btn');
     const aimBtn = document.getElementById('tc-aim-btn');
+
+    fsBtn.addEventListener('click', () => this.toggleFullscreen());
+    document.addEventListener('fullscreenchange', () => {
+      fsBtn.textContent = document.fullscreenElement ? '✕' : '⛶';
+    });
 
     const syncVisibility = () => {
       const show = this.touchEnabled && this.inGameplay && !this.paused && !this.cutscene.active && !this.doorTransition.active;
@@ -407,6 +418,17 @@ class LimanREGame {
       aimBtn.classList.toggle('active', this.touchAimToggle);
       this.audio.playUI('tick');
     });
+  }
+
+  toggleFullscreen() {
+    const el = document.getElementById('viewport-outer');
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    } else {
+      if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    }
   }
 
   startNewGame(charId) {

@@ -1254,25 +1254,30 @@ html, body, #game-frame {
   -webkit-touch-callout: none;
 }
 
-#touch-toggle-btn {
+#utility-btns {
   position: absolute;
   bottom: 10px;
   left: 10px;
-  z-index: 35;
+  z-index: 45;
+  display: flex;
+  gap: 6px;
+}
+
+#touch-toggle-btn, #fullscreen-btn {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: rgba(12, 16, 24, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(12, 16, 24, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.28);
   color: #e6eef8;
   font-size: 16px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.65;
+  opacity: 0.72;
 }
-#touch-toggle-btn:hover { opacity: 1; }
+#touch-toggle-btn:hover, #fullscreen-btn:hover { opacity: 1; border-color: #e66a73; }
 
 #touch-controls {
   position: absolute;
