@@ -1256,9 +1256,9 @@ html, body, #game-frame {
 
 #utility-btns {
   position: absolute;
-  bottom: 10px;
-  left: 10px;
-  z-index: 45;
+  top: 8px;
+  right: 8px;
+  z-index: 60;
   display: flex;
   gap: 6px;
 }
@@ -1408,4 +1408,13 @@ html, body, #game-frame {
 @media (max-width: 720px) {
   #hud-controls-hint { display: none; }
   .char-cards { grid-template-columns: 1fr; overflow-y: auto; }
+  .tc-dpad { width: 108px; height: 108px; }
+  .tc-dir { width: 36px; height: 36px; font-size: 14px; }
+  .tc-up { top: 0; left: 36px; }
+  .tc-down { bottom: 0; left: 36px; }
+  .tc-left-btn { top: 36px; left: 0; }
+  .tc-right-btn { top: 36px; right: 0; }
+  .tc-fire { width: 96px; height: 44px; font-size: 11px; }
+  .tc-btn { padding: 8px 10px; font-size: 10px; }
+  .tc-top-bar { top: 48px; right: 8px; }
 }
