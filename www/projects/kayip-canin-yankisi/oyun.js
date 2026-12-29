@@ -435,7 +435,7 @@ function ortakBolum(){
  if(OD.mesgul)return '<div class="ortak"><h3>Ortak dünya</h3><p>Bağlanılıyor…</p></div>';
  if(OD.mod==='kur')return '<div class="ortak"><h3>Dünyan açık · '+OD.kisi+' kişi</h3><p>Arkadaşların Topluluk’ta bu kodu yazsın. Oyunu kapatırsan dünya da kapanır.</p><strong class="kod">'+OD.pin+'</strong>'+btn('Bağlantıyı kopyala',()=>navigator.clipboard.writeText(adres()).then(()=>notify('Bağlantı kopyalandı.'),()=>notify(adres())))+btn('Dünyayı kapat',()=>Ortak.ayril())+'</div>';
  if(OD.mod==='katil')return '<div class="ortak"><h3>'+OD.pin+' kodlu dünyadasın</h3><p>Kahramanın ve kazandıkların bu tarayıcıya kaydediliyor.</p>'+btn('Kendi dünyama dön',()=>Ortak.ayril())+'</div>';
- return '<div class="ortak"><h3>Arkadaşlarınla oyna</h3><p>Biriniz dünyayı açsın, diğerleri 6 haneli kodla katılsın. En çok 8 kişi. Herkes kendi kahramanıyla gelir.</p>'+btn('Dünyamı aç',()=>Ortak.kur())+'<form id="kodForm"><input id="kodYaz" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="Dünya kodu" aria-label="Dünya kodu"><button>Katıl</button></form></div>'
+ return '<div class="ortak"><h3>Arkadaşlarınla oyna</h3><p>Biriniz dünyayı açsın, diğerleri 6 haneli kodla katılsın. En çok 15 kişi. Herkes kendi kahramanıyla gelir.</p>'+btn('Dünyamı aç',()=>Ortak.kur())+'<form id="kodForm"><input id="kodYaz" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="Dünya kodu" aria-label="Dünya kodu"><button>Katıl</button></form></div>'
 }
 $('content').addEventListener('submit',e=>{if(e.target.id!=='kodForm')return;e.preventDefault();const k=$('kodYaz').value;$('kodYaz').blur();Ortak.katil(k)});
 function isMuted(){return !!localStorage.getItem('b105sessiz')}

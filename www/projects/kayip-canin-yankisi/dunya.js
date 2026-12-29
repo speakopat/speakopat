@@ -478,7 +478,7 @@ function botOffer(p,b,kind,a){
  }
  function view(p,last=0){
  const others=live().filter(a=>a!==p&&!arena.inside(a)).concat(visitors(p.zone)).map(({id,bot,name,c,lv,x,z,yaw,hp,zone,run,act,horse,guild,party,duel,gear,dress,spouse,charms,companion,hero})=>({id,bot,name,c,lv,x,z,yaw,hp,zone,run,act,horse,guild,party,duel,gear,dress,spouse,charms,companion,hero}));
- return {p,match:arena.view(p),ranking:live().map(a=>[a.name,a.study.crowns,a.study.right]).sort((a,b)=>b[1]-a[1]||b[2]-a[2]).slice(0,10),others,zone:{m:zones[p.zone].m.filter(e=>!e.sector||dist(e,p)<100||p.target===e.id),drops:zones[p.zone].drops},chat,market,fx:effects.filter(f=>f.id>last&&f.zone===p.zone),last:seq-1}
+ return {p,match:arena.view(p),ranking:live().map(a=>[a.name,a.study.crowns,a.study.right]).sort((a,b)=>b[1]-a[1]||b[2]-a[2]).slice(0,active.size>8?15:10),others,zone:{m:zones[p.zone].m.filter(e=>!e.sector||dist(e,p)<100||p.target===e.id),drops:zones[p.zone].drops},chat,market,fx:effects.filter(f=>f.id>last&&f.zone===p.zone),last:seq-1}
  }
  return {connect,leave,act,tick,view,P,active,zones,market}
 }
