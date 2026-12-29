@@ -6,8 +6,16 @@ const commuters=Array.from({length:10},(_,i)=>{
 });
 const visitors=[];
 let roadTimer=0;
+async function seedTravellersSliced(){
+ for(let i=visitors.length;i<16;i++){
+  let m=person();dressCivilian(m,i%6);m.root.position.set(-6000,0,i);m.root.visible=false;
+  let a={model:m,local:true,v:i%2?1.35:-1.24,hi:0,lo:0};
+  visitors.push(a);people.push(a);
+  await yieldFrame()
+ }
+}
 function seedTravellers(){
- for(let i=0;i<16;i++){
+ for(let i=visitors.length;i<16;i++){
   let m=person();dressCivilian(m,i%6);m.root.position.set(-6000,0,i);m.root.visible=false;
   let a={model:m,local:true,v:i%2?1.35:-1.24,hi:0,lo:0};
   visitors.push(a);people.push(a)
@@ -57,7 +65,8 @@ function restStop(){
  for(let stop of stops){
   if(stop===nearest)continue;
   let [n,x,z]=stop,b=document.createElement('button');b.textContent=n+'    •    '+(hypot(x-here().x,z-here().z)/1000).toFixed(1)+' km';
-  b.onclick=()=>{
+  b.onclick=async()=>{
+   if(typeof buildFarRegions==='function')await buildFarRegions(true);
    let p=actor.position;
    for(let j=0;j<34;j++){
     let u=x+cos(j)*6,v=z+sin(j)*6;

@@ -3,7 +3,7 @@ const grounds=new Map();
 function surface(name,x,y,tint=0xffffff){
  let key=[name,x,y,tint].join();
  if(!grounds.has(key)){
-  let tex=new T.TextureLoader().load(SURFACES[name]);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(x,y);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
+  let tex=assetTexture(name);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(x,y);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
   grounds.set(key,new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:.038,roughness:name==='asphalt_02'?.68:.89,color:tint}))
  }
  return grounds.get(key)

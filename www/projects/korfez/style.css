@@ -3,20 +3,80 @@
 #cheat{margin-top:9px}#cheat input{padding:10px 12px;color:#fff9ee;background:#101123;border:1px solid #4c4563;font:inherit;max-width:55%;border-radius:4px}
 #partner{position:absolute;inset:0 0 0 50%;padding:3vh 2vw;color:#fff3cc;border-left:3px solid #1d1723;pointer-events:none;text-shadow:0 1px 5px black}body.split #ui{right:50%}body.split #mission{max-width:66%;padding:8px}body.split #brand b{font-size:18px}body.split #goal,body.split #chapter{font-size:11px}body.split #keys{display:none}body.split #speed{bottom:5%}body.split #map{width:16vh}#tandem{position:absolute;inset:0;background:#110e22c9;display:grid;place-items:center;z-index:20}#pairHelp{line-height:1.42;font-weight:400;margin-bottom:10px}#tandem textarea{font:13px Consolas;display:block;margin:8px 0;padding:10px;color:#e4dcd6;background:#100b1c;width:100%;height:58px;resize:none;border:1px solid #7d687b}#tandem button{font-size:14px}#remote{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:15;background:#080910}body.guest #menu{display:none}
 
-#pad{position:fixed;inset:0;z-index:9;pointer-events:none;color:white}
-#pad>div{position:absolute;display:flex;justify-content:center}
-#pad button,#stick{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;backdrop-filter:blur(4px);background:#10192baf;border:1px solid #ecf3ff57;box-shadow:0 3px 9px #0b132933}
-#pad button{color:#fff;min-width:clamp(40px,6vw,62px);height:clamp(35px,9vh,52px);font-size:clamp(11px,1.3vw,14px);padding:4px;margin:2px;border-radius:15px}
-#pad button:active,#pad button[data-key=fire]{color:#ffdb92;border-color:#ffd18e;background:#38231abf}
-#pad .top{left:50%;transform:translateX(-50%);top:1%}
-#pad .right{right:2%;bottom:4%;display:grid;grid-template-columns:repeat(3,1fr)}
-#pad .bottom{left:50%;transform:translateX(-50%);bottom:2%}
-#pad #stick{left:5%;bottom:6%;width:clamp(100px,27vh,164px);aspect-ratio:1;border-radius:100%;align-items:center;background:#10192b66}
-#stick i{width:36%;height:36%;border-radius:50%;background:#fff9e3c9}
-.pad #keys,.pad #place{display:none}.pad #map:not([style*="transform"]){width:17vh;bottom:39%}
-.pad #speed{bottom:auto;top:26%;font-size:21px}.pad #toast{bottom:26%;max-width:38vw;font-size:12px}.pad #action{font-size:12px;max-width:34vw}
-.pad #mission{max-width:26%;padding:7px}.pad #title{font-size:15px}.pad #brand b{font-size:17px}
-.pad #brand,.pad #time,.pad #goal,.pad #chapter{font-size:11px}
-.pad canvas{touch-action:none}
-@media(orientation:portrait){#pad .top{top:17%}.pad #mission{max-width:56%}#pad .right{bottom:7%}#pad .bottom{bottom:0}.pad #toast,.pad #ui #action{bottom:40%}}
+#loading{display:block;width:min(68vw,320px);height:7px;margin-top:18px;accent-color:#ffce75}
+#load{text-align:center;z-index:30}
+#padSettings label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;font-size:14px}
+#padSettings input{width:38%;height:44px;accent-color:#ffce75}
+html,body{width:100%;height:100%;margin:0;overflow:hidden}
+html.pad,body.pad,#pad{touch-action:none}
+.pad{--l:max(10px,env(safe-area-inset-left));--r:max(10px,env(safe-area-inset-right));--t:max(8px,env(safe-area-inset-top));--d:max(10px,env(safe-area-inset-bottom))}
+.pad canvas,#pad button{touch-action:none;-webkit-user-select:none}
+.pad main,.pad #jobList{touch-action:pan-y}
+.pad main{padding:16px;max-height:calc(100dvh - var(--t) - var(--d));overscroll-behavior:contain}
+.pad button{min-width:48px;min-height:48px}
+#pad{position:fixed;inset:0;pointer-events:none;z-index:9;--f:calc(var(--b) + 24px)}
+#pad button,#stick{background:#0d172bea;border:1px solid #fff6dc88;color:#fff9ea;box-shadow:0 2px 6px #07102050;border-radius:50%}
+#pad button{pointer-events:auto;margin:0;padding:2px;font:bold 12px 'Segoe UI',sans-serif}
+#pad button.held,#pad button:active{background:#ffcb76;color:#21172b}
+#pad>button{position:absolute;right:var(--r);top:var(--t);border-radius:16px;padding:0 12px}
+#pad #pad-drawer{font-size:22px}
+#cluster{position:absolute;right:var(--r);bottom:var(--d);display:grid;grid-template-columns:var(--b) var(--f) var(--b);grid-template-rows:var(--b) var(--f);gap:9px;place-items:center;z-index:1}
+#cluster button{width:var(--b);height:var(--b)}
+#pad-aim,#pad-KeyS{grid-area:1/1}
+#pad-cycle,#pad-KeyC{grid-area:1/2}
+#pad-KeyR{grid-area:1/3}
+#pad-context{grid-area:2/1}
+#cluster #pad-fire,#cluster #pad-KeyW{grid-area:2/2;width:var(--f);height:var(--f);background:#58251ce6;border:2px solid #ffce75;font-size:17px;color:#ffda96}
+#pad-Space{grid-area:2/3}
+#cluster.driving #pad-fire{grid-area:1/1;width:var(--b);height:var(--b);font-size:13px;background:#0d172bea;border:1px solid #fff6dc88;color:#fff9ea}
+#cluster.driving #pad-KeyS{grid-area:2/1}
+#cluster.driving #pad-context{grid-area:2/3}
+#lookZone{position:absolute;inset:0;touch-action:none;pointer-events:none}
+#pad>button{z-index:2}
+#tray #pad-KeyM,#tray #pad-KeyB,#tray #pad-Escape{min-height:58px;font-size:15px;background:#304464}
+#tray #pad-KeyG{color:#ffad95}
+#tray hr{grid-column:1/-1;width:100%;height:1px;border:0;margin:2px 0;background:#ffffff2b}
+#tray button{min-width:0;overflow-wrap:anywhere}
+#tray{position:absolute;pointer-events:auto;right:var(--r);top:calc(var(--t) + 56px);max-height:calc(100% - var(--t) - var(--d) - 56px);overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:min(356px,calc(100vw - var(--l) - var(--r)));background:#101425fa;padding:10px;border-radius:16px;touch-action:pan-y;z-index:2}
+#tray button{border-radius:10px;touch-action:pan-y}
+#stick{position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);width:98px;height:98px;background:#11192c55;left:auto}
+#nub{border-radius:50%;background:#fff5dddc;width:34px;height:34px}
+.pad #keys,.pad #place,.pad #brand b,.pad #chapter,.pad #time,.pad #talk small{display:none}
+.pad #map:not([style*="transform"]){top:var(--t);left:var(--l);bottom:auto;width:clamp(74px,19vh,106px)}
+.pad #mission{left:calc(var(--l) + clamp(74px,19vh,106px) + 9px);top:var(--t);padding:4px 8px;max-width:calc(100% - var(--l) - var(--r) - 364px)}
+.pad #title{font-size:15px;margin:0}
+.pad #goal{font-size:12px;line-height:15px}
+.pad #brand{top:var(--t);right:calc(var(--r) + 56px);font-size:12px}
+.pad #brand>div,.pad #stars{font-size:13px!important;margin:0!important}
+.pad #ui #stats{top:calc(var(--t) + 36px)!important;right:calc(var(--r) + 56px)!important;font-size:12px!important;max-width:176px}
+.pad #speed{top:calc(var(--t) + 92px);right:var(--r);bottom:auto;font-size:18px}
+.pad #toast,.pad #ui #action{font-size:12px;padding:5px 9px;max-width:46vw;text-align:center;line-height:16px}
+.pad #toast{top:calc(var(--t) + 99px);bottom:auto;max-width:52vw;max-height:74px;overflow:hidden}
+.pad #brand{max-width:190px}
+.pad #stars{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pad #mission{max-height:96px;overflow:hidden}
+.pad #goal{overflow-wrap:anywhere}
+.pad #talk{padding:0 12px}
+.pad #ui #stats{font-variant-numeric:tabular-nums}
+.pad #map{touch-action:none}
+.pad #pad-Enter{top:calc(var(--t) + 8px)}
+.pad #ui #action{bottom:var(--d);max-width:calc(100vw - 470px - var(--r) - var(--r))}
+body.pad.atlas-open #ui #map{width:min(84vh,78vw)!important;left:50%!important}
+body.pad.atlas-open #guide,body.pad.atlas-open #brand{display:none}
+@media(orientation:portrait){
+ .pad #mission{max-width:calc(100% - var(--l) - var(--r) - 175px)}
+ .pad #brand{top:calc(var(--t) + 116px);left:var(--l);right:auto;text-align:left}
+ .pad #ui #stats{top:calc(var(--t) + 116px)!important;right:var(--r)!important}
+ .pad #speed{top:calc(var(--t) + 172px)}
+ .pad #toast{top:calc(var(--t) + 210px);max-width:87vw}
+ .pad #ui #action{bottom:calc(var(--d) + 180px);max-width:86vw}
+}
 
+#lock{width:26px;height:26px;border:2px solid #ff784f;box-shadow:0 0 0 1px #190f1c;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.pad #toast.lower{top:auto;bottom:calc(var(--d) + 50px);max-width:calc(100vw - 500px)}
+@media(orientation:portrait){
+ .pad #toast.lower{bottom:calc(var(--d) + 252px);max-width:87vw}
+}
+.pad #toast.obscured{visibility:hidden}
+
+#pad button,#stick,canvas{-webkit-tap-highlight-color:transparent}

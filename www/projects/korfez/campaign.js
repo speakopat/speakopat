@@ -113,7 +113,7 @@ function missionAction(dt,d){
 }
 function resetTask(){taskState=null;informant.root.visible=false;marker.visible=false}
 function taskView(t){
- cashEl.textContent='₺ '+funds.toLocaleString('tr-TR');
+ if(cashEl.lastFunds!==funds){cashEl.lastFunds=funds;cashEl.textContent='₺ '+funds.toLocaleString('tr-TR')}
  marker.visible=!!(job&&t&&isFinite(t[0])&&onTaskSite()&&missionKind()&&dist(here(),{x:t[0],z:t[1]})<60);
  if(marker.visible){
   marker.position.set(t[0],0,t[1]);pickup.visible=['collect','drop','evidence','search','repair'].includes(missionKind());pickup.rotation.y=clock;

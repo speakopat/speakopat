@@ -1,8 +1,8 @@
 ﻿'use strict';
 // Regional blocks share the facade atlas. Clear the carriageway on both
 // sides of a junction even when a village road meets the avenue at an angle.
-function buildBoroughs(){
- const urban=group(scene),prior=seed;seed=7781;urban.userData.cell=165;
+async function buildBoroughs(sync=false){
+ let urban=group(scene),t0=performance.now();const prior=seed;seed=7781;urban.userData.cell=165;
  const pavement=surface('pavement_02',3.4,3.4,0xb7b5a9);
  const shades=[0xf1c8a3,0xdeb486,0xb8b6a5,0xac8070,0x83acaa];
  const count={};
@@ -52,9 +52,14 @@ function buildBoroughs(){
     ball(urban,0xffdeae,x0,5.71,z0,.256,.326,.256);
     wall(x0,z0,.16,.16,5.7)
    }
+   if(!sync&&performance.now()-t0>4){
+    batch(urban);indexWalls();if(typeof freezeNewBatches==='function')freezeNewBatches();
+    await yieldFrame();t0=performance.now();
+    urban=group(scene);urban.userData.cell=165
+   }
   }
  }
- batch(urban);seed=prior;return count
+ batch(urban);indexWalls();if(typeof freezeNewBatches==='function')freezeNewBatches();seed=prior;return count
 }
-const regionalBuildings=buildBoroughs();
+let regionalBuildings=null;
 

@@ -57,7 +57,9 @@ function patrolStep(dt){
  if(!heat||room>=0)return;
  // Prevent patrol from ever overlapping/pinning the player's car
  if(ride&&!ride.kind&&d<4.6){
-  let ux=q.x-p.x,uz=q.z-p.z,ul=hypot(ux,uz)||1;
+  let ux=q.x-p.x,uz=q.z-p.z;
+  if(d<.01){ux=sin(ride.a);uz=cos(ride.a)}
+  const ul=hypot(ux,uz);
   let nx=p.x+(ux/ul)*4.9,nz=p.z+(uz/ul)*4.9;
   if(!block(nx,nz,.9,true))q.set(nx,0,nz);
  }
@@ -97,7 +99,7 @@ function patrolStep(dt){
    let ang=Math.atan2(q.z-p.z,q.x-p.x);
    cand=projection({x:p.x+cos(ang)*14,z:p.z+sin(ang)*14});
   }
-  if(!block(cand.x,cand.z,.95,true)&&!carHit(cand.x,cand.z,.8,patrol)){q.set(cand.x,0,cand.z);s.next=0}
+  if(dist(cand,p)>8.5&&!block(cand.x,cand.z,.95,true)&&!carHit(cand.x,cand.z,.8,patrol)){q.set(cand.x,0,cand.z);s.next=0}
  }
 }
 function searchText(){
@@ -108,12 +110,6 @@ function searchText(){
 }
 function searchZone(c,s){
  if(!heat||room>=0)return;
- // Prevent patrol from ever overlapping/pinning the player's car
- if(ride&&!ride.kind&&d<4.6){
-  let ux=q.x-p.x,uz=q.z-p.z,ul=hypot(ux,uz)||1;
-  let nx=p.x+(ux/ul)*4.9,nz=p.z+(uz/ul)*4.9;
-  if(!block(nx,nz,.9,true))q.set(nx,0,nz);
- }
  c.save();c.beginPath();c.arc(search.center.x,search.center.z,search.radius,0,TAU);
  c.fillStyle=search.seen?'#ff3d513d':'#3084ff40';c.fill();
  c.lineWidth=2.7/s;c.strokeStyle=search.seen?'#ff6b70':'#64aaff';c.stroke();c.restore()

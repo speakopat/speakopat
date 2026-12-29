@@ -45,13 +45,14 @@ function directions(from,to){
    if(k<(cost.get(n)??Infinity)){cost.set(n,k);via.set(n,a);open.add(n)}
   }
  }
+ if(!via.has(end))return [start,to];
  let list=[to];for(let p=end;p;p=via.get(p))list.unshift({x:p.x,z:p.z});return list
 }
 let routing=[],lastAt=-Infinity,activeEnd='';
 function drawRoute(c,p,t,s){
  let end={x:t[0],z:t[1]},k=t[0]+'/'+t[1];
  if((k!==activeEnd&&(!chase||clock-lastAt>.22))||clock-lastAt>.5){
-  lastAt=clock;activeEnd=k;routing=room>=0||dist(p,end)<26||islandLand(p.x,p.z)||end.x< -14&&end.x> -140&&abs(end.z)<120&&p.x<10||['boat','heli'].includes(ride?.kind)?[end]:directions(p,end)
+  lastAt=clock;activeEnd=k;routing=room>=0||dist(p,end)<26&&lineClear(p,end,.6)||islandLand(p.x,p.z)||end.x< -14&&end.x> -140&&abs(end.z)<120&&p.x<10||['boat','heli'].includes(ride?.kind)?[end]:directions(p,end)
  }
  c.lineCap='round';c.lineJoin='round';c.beginPath();c.moveTo(p.x,p.z);
  for(let v of routing)c.lineTo(v.x,v.z);
@@ -105,7 +106,8 @@ function roadUpdate(){
  if(!job&&waypoint&&room===-1&&dist(here(),{x:waypoint[0],z:waypoint[1]})<5){
   waypoint=null;notify(say('İşaretli yere ulaştın.','Waypoint reached.'))
  }
- map.style.pointerEvents=freeMap?'auto':'none';
+ const events=freeMap?'auto':'none';
+ if(map.style.pointerEvents!==events)map.style.pointerEvents=events;
  if(!ride||paused||cinema>=0){if(!stereo.paused)stereo.pause()}
  else if(channel>=0&&stereo.paused)stereo.play().catch(()=>{channel=-1})
 }
@@ -121,13 +123,15 @@ const pools=Array.from({length:5},()=>{
 });
 function evening(dt){
  if(!sequence)minutes=(minutes+dt*.51)%1440;
+ if(touchDevice&&!sequence&&clock-(evening.last??-1)<.12)return;
+ evening.last=clock;
  let hour=minutes/60,night=sequence?0:clamp(min((hour-17.82)/1.65,(30.45-hour)/1.6),0,1);
  if(!sequence&&hour<6.4)night=clamp((6.4-hour)/1.6,0,1);
  let noon=sequence?0:clamp(min((hour-6.15)/1.2,(17.7-hour)/1.85),0,1);
  nightU.value=night;dayU.value=noon;
  scene.fog.color.copy(warmSky).lerp(blueHour,night).lerp(dayFog,noon);
  sun.intensity=2.25-night*2.03;skyLight.intensity=1.68-night*.8;bounce.intensity=.63-night*.42;
- let near=streetLights.filter(q=>dist(q,here())<26).sort((a,b)=>dist(a,here())-dist(b,here()));
+ let near=low||!night?emptySector:streetLights.filter(q=>dist(q,here())<26).sort((a,b)=>dist(a,here())-dist(b,here()));
  for(let i=0;i<pools.length;i++){
   let q=near[i];pools[i].intensity=q&&!low?night*41:0;
   if(q)pools[i].position.set(q.x,3.45,q.z)

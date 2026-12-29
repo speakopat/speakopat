@@ -35,6 +35,7 @@ addEventListener('mousedown',e=>{
 },true);
 function turnView(dx,dy,touch=false){
  if(!canLook()||!Number.isFinite(dx+dy))return;
+ if(controlPrefs.aim&&(fire||aiming)&&dx*dx+dy*dy>1){manualAimUntil=clock+.55;lockedFoe=null}
  const zoom=aiming&&weapon&&!ride;
  const rate=(touch?1.4:mouseGain)*(zoom?.00195:.00325);
  camYaw-=dx*rate;
@@ -69,6 +70,7 @@ function footTravel(m,x,z,dt,face=true,crouch=0){
  }
  m.pose(dt,speed,crouch);return speed
 }
+const _dsVec=new V();
 function directionalSteps(m,dt,motion){
  const r=m.rig,b=r.bind,side=r.lateral||0,forward=r.forward??1;
  if(m===player&&(ride||board||swim||roll||actor.position.y>.01)||r.inCar||m.rag)return;
@@ -83,7 +85,7 @@ function directionalSteps(m,dt,motion){
   const k=s>0?'Right':'Left',thigh=b[k+'UpLeg'],shin=b[k+'Leg'],foot=b[k+'Foot'];
   const t=phase+(s<0?pi:0),lift=max(0,sin(t)),stride=-cos(t)*amp;
   const dx=side*stride,dz=-forward*stride,bend=.09+lift*.22+r.crouch*.19;
-  const world=(x,y,z)=>new V(x,y,z).applyAxisAngle(vecUp,m.root.rotation.y);
+  const world=(x,y,z)=>_dsVec.set(x,y,z).applyAxisAngle(vecUp,m.root.rotation.y);
   boneDirection(thigh,shin,world(s*.046+dx*.47,-.44+lift*.088,dz*.5-bend),motion);
   boneDirection(shin,foot,world(s*.016+dx*.53,-.45+lift*.024,dz*.5+bend),motion);
   boneDirection(foot,b[k+'ToeBase'],world(s*.07+side*.13,-.29-.25*lift,-1),r.strafeMix)

@@ -47,6 +47,7 @@ function strikeHit(a,yaw,damage,force,byPlayer=true){
  impact(.78);let enemy=encounter.includes(a);
  if(byPlayer&&!enemy&&!heat)alertPolice();
  a.hp=(a.hp??2)-damage;
+ if(byPlayer&&enemy){hitTimer=.17;if(a.hp<=0)killUntil=clock+.38}
  if(a.hp>0){recoil(a,yaw,force*.65);return}
  fall(a,yaw,force)
 }
@@ -120,6 +121,7 @@ function applyFall(m){
  boneDirection(bind.neck,bind.Head,dir(1,2),.8)
 }
 let airBlend=0,landSquash=0,peakAirY=0;
+const _apVec=new V();
 function actPose(m,dt){
  let {bind:b,pivot}=m.rig,is=m===player;
  if(m.rag){applyFall(m);return}
@@ -166,9 +168,10 @@ function actPose(m,dt){
   if(b.LeftLeg)b.LeftLeg.rotation.x+=max(0,-kick)*.8+.15;
   if(b.RightLeg)b.RightLeg.rotation.x+=max(0,kick)*.8+.15;
  }
+ const yaw=m.root.rotation.y;
  for(let s of [-1,1]){
   let k=s===1?'Right':'Left',u=b[k+'Arm'],l=b[k+'ForeArm'],h=b[k+'Hand'];
-  let world=(x,y,z)=>new V(s*x,y,-z).applyAxisAngle(vecUp,m.root.rotation.y);
+  let world=(x,y,z)=>_apVec.set(s*x,y,-z).applyAxisAngle(vecUp,yaw);
   if(is&&swim){
    let a=clock*(swimMoving?4.2:1.9)+(swimMoving?s*1.571:0);
    let reach=swimMoving?1:.45;

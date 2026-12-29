@@ -1,21 +1,25 @@
 'use strict';
-// Local atlas textures are packed as data URIs so file:// also works offline.
 const atlasCache=new Map(),textureCache=new Map();
 function atlas(name){
  if(!atlasCache.has(name)){
-  let t=new THREE.TextureLoader().load(TEXTURES[name]);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+  let t=assetTexture(name);
   atlasCache.set(name,t)
  }
  return atlasCache.get(name)
 }
+let sharedFacadeMat=null;
+function facadeBatchMaterial(){
+ if(!sharedFacadeMat){
+  const t=atlas('facade');
+  sharedFacadeMat=new T.MeshStandardMaterial({map:t,roughness:.78,emissiveMap:t,emissive:0xffc488,emissiveIntensity:.245})
+ }
+ return sharedFacadeMat
+}
 function panelMaterial(i){
  if(!textureCache.has(i)){
-  let t=atlas('facade').clone();t.repeat.set(.493,.493);t.offset.set((i%2)*.5+.0035,(i<2?.5:0)+.0035);
-  let refresh=()=>t.needsUpdate=true;
-  const src=atlas('facade');if(!src.image){
-   let wait=()=>{if(src.image)refresh();else requestAnimationFrame(wait)};wait()
-  }else refresh();
+  let t=assetTexture('facade');t.repeat.set(.493,.493);t.offset.set((i%2)*.5+.0035,(i<2?.5:0)+.0035);
   let mat=new T.MeshStandardMaterial({map:t,roughness:.78,emissiveMap:t,emissive:0xffc488,emissiveIntensity:.245});
+  mat.userData.facadeIndex=i;
   textureCache.set(i,mat)
  }
  return textureCache.get(i)
@@ -127,17 +131,21 @@ function palmCanopy(b,h){
 
 
 // Generate a reflection probe from the actual Erdek scene, once at launch.
+const streetTarget=new THREE.WebGLCubeRenderTarget(matchMedia("(pointer:coarse)").matches?64:256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
 let cityReflection=null;
 function sampleStreet(){
- const rt=new T.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+ const rt=streetTarget;
  const probe=new T.CubeCamera(.3,235,rt);probe.position.set(-2,1.8,31);scene.add(probe);
  const shadows=renderer.shadowMap.enabled;renderer.shadowMap.enabled=false;
+ illuminate(-2,31);
+ for(const o of inside.children)if(o.userData.roomIndex!==undefined)o.visible=false;
  probe.update(renderer,scene);renderer.shadowMap.enabled=shadows;
- scene.remove(probe);cityReflection=rt.texture
+ scene.remove(probe);cityReflection=rt.texture;
+ for(const m of finishes.values()){m.envMap=cityReflection;m.needsUpdate=true}
 }
 const finishes=new Map();
 function finishMat(color,glass=false){
- if(!cityReflection)sampleStreet();
+
  let key=color+'|'+glass;
  if(!finishes.has(key)){
   let m=new T.MeshStandardMaterial({color,metalness:glass?.76:.49,roughness:glass?.095:.235,envMap:cityReflection,envMapIntensity:glass?1.24:1.43});

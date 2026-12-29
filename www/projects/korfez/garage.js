@@ -26,8 +26,8 @@ function coachwork(color,police=false){
 }
 function buildWheel(type,s){
  let g=new T.Group(),r=type===0?.25:.223;
- const ring=(radius,tube,color,x)=>mesh(g,new T.TorusGeometry(radius,tube,8,40),color,x*s,0,0).rotation.y=pi/2;
- const hub=(radius,width,color,x)=>mesh(g,new T.CylinderGeometry(radius,radius,width,40),color,x*s,0,0).rotation.z=pi/2;
+ const ring=(radius,tube,color,x)=>mesh(g,new T.TorusGeometry(radius,tube,touchDevice?6:8,touchDevice?18:40),color,x*s,0,0).rotation.y=pi/2;
+ const hub=(radius,width,color,x)=>mesh(g,new T.CylinderGeometry(radius,radius,width,touchDevice?18:40),color,x*s,0,0).rotation.z=pi/2;
  hub(.337,.182,0x121118,0);hub(.327,.208,0x201e21,0);ring(.32,.027,0x1d1c22,.079);
  ring(.306,.004,0x383439,.104);ring(r+.012,.007,0x14141b,.105);
  hub(r,.024,0x121321,.101);hub(.179,.01,0x74737a,.113);ring(.158,.003,0x494851,.12);
@@ -85,15 +85,15 @@ function buildBody(type,police){
  for(let s of [-1,1]){
   let door=group(car,.923*s,0,-.941);door.name='hinge';
   let relative=([x,y,z])=>[x-s*.923,y,z+.941];
-  for(let [a,b,count] of [[-2.18,-.941,70],[-.935,endDoor,18],[endDoor+.006,2.18,88]]){
-   let mid=count===18;
-   skin(mid?door:car,paint,count,9,(u,v)=>{
+  for(let [a,b,count] of (touchDevice?[[-2.18,-.941,24],[-.935,endDoor,8],[endDoor+.006,2.18,28]]:[[-2.18,-.941,70],[-.935,endDoor,18],[endDoor+.006,2.18,88]])){
+   let mid=a===-.935;
+   skin(mid?door:car,paint,count,touchDevice?5:9,(u,v)=>{
     let z=lerp(a,b,u),xyz=outside(s,z,v);return mid?relative(xyz):xyz
    },s>0);
   }
   for(let z of [-1.395,1.395]){
-   skin(car,ink,36,1,(u,v)=>{let a=u*pi,q=z+.397*cos(a);return [s*lerp(width(q)-.028,.76,v),.345+.404*sin(a),q]},s<0);
-   skin(car,paint,36,2,(u,v)=>{let a=u*pi,q=z+(.393+v*.018)*cos(a);return [s*(width(q)+.003),.344+(.394+v*.022)*sin(a),q]},s<0)
+   skin(car,ink,touchDevice?16:36,1,(u,v)=>{let a=u*pi,q=z+.397*cos(a);return [s*lerp(width(q)-.028,.76,v),.345+.404*sin(a),q]},s<0);
+   skin(car,paint,touchDevice?16:36,2,(u,v)=>{let a=u*pi,q=z+(.393+v*.018)*cos(a);return [s*(width(q)+.003),.344+(.394+v*.022)*sin(a),q]},s<0)
   }
   box(car,ink,.90*s,.192,0,.108,.071,1.97);
   box(car,paint,.934*s,.225,0,.046,.048,1.929);
@@ -246,18 +246,19 @@ function sitIn(c,m,s){
  m.pose(0,0);m.rig.inCar=c;m.rig.seat=s
 }
 // Two joint reach with an explicit bend direction for each elbow or knee.
+const _rlA=new V(),_rlB=new V(),_rlC=new V(),_rlAxis=new V(),_rlLat=new V(),_rlEnd=new V();
 function reachLimb(first,second,end,goal,bend,weight=1){
  if(!first||!second||!end)return;
- const a=first.getWorldPosition(new V()),b=second.getWorldPosition(new V()),c=end.getWorldPosition(new V());
- const u=a.distanceTo(b),v=b.distanceTo(c),axis=goal.clone().sub(a);
+ first.getWorldPosition(_rlA);second.getWorldPosition(_rlB);end.getWorldPosition(_rlC);
+ const u=_rlA.distanceTo(_rlB),v=_rlB.distanceTo(_rlC),axis=_rlAxis.copy(goal).sub(_rlA);
  if(axis.lengthSq()<1e-7||u*v<1e-6)return;
  const d=clamp(axis.length(),abs(u-v)+.001,u+v-.001);
  axis.normalize();
  const along=(u*u-v*v+d*d)/(2*d);
- const lateral=bend.addScaledVector(axis,-axis.dot(bend)).normalize();
+ const lateral=_rlLat.copy(bend).addScaledVector(axis,-axis.dot(bend)).normalize();
  const mid=axis.multiplyScalar(along).addScaledVector(lateral,Math.sqrt(max(0,u*u-along*along)));
  boneDirection(first,second,mid,weight);
- boneDirection(second,end,goal.clone().sub(second.getWorldPosition(new V())),weight)
+ boneDirection(second,end,_rlEnd.copy(goal).sub(second.getWorldPosition(_rlB)),weight)
 }
 function entryPose(m,b){
  const c=b.c,{pivot,bind}=m.rig,side=b.side,sit=b.sit||0,contact=b.handle||0;
@@ -330,3 +331,23 @@ function cabinStep(){
  for(let c of cars)if(c.civilian)c.civilian.visible=c===runner?!!chase:c.auto
 }
 
+
+
+// Distant traffic in performance mode uses one joined mesh per paint colour.
+const trafficModels=new Map(),trafficProxies=[];
+function makeTrafficProxy(c){
+ let base=trafficModels.get(c.paintColor);
+ if(!base){
+  const g=new T.Group();
+  box(g,c.paintColor,0,.65,0,1.86,.69,4.35);
+  box(g,0x29354b,0,1.19,.12,1.61,.51,2.38);
+  box(g,c.paintColor,0,1.475,.13,1.62,.09,2.32);
+  for(const s of [-1,1]){
+   for(const z of [-1.39,1.39])cyl(g,0x191923,s*.88,.34,z,.34,.21).rotation.z=pi/2;
+   box(g,0xffdfb1,s*.65,.72,-2.18,.4,.16,.04);
+   box(g,0xad1821,s*.65,.73,2.18,.4,.16,.04)
+  }
+  bake(g);base=g.children[0];trafficModels.set(c.paintColor,base)
+ }
+ c.proxy=base.clone();scene.add(c.proxy);c.proxy.visible=false;skipHidden(c.proxy)
+}

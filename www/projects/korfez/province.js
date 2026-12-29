@@ -2,7 +2,7 @@
 // Independent sketch of the Marmara coast in metres. North points toward -Z.
 const extent=[-5272,-5200,7292,12812];
 const atlasView={x:1010,z:3806,scale:.0218};
-let mapPointer=null;
+
 const coastLine=[
  [-14.2,78],[-14.2,-680],[-210,-1050],[-160,-1350],[-660,-1680],[-1040,-1710],[-1180,-2000],
  [-1730,-2280],[-1560,-2410],[-2180,-2610],[-2840,-2540],[-3110,-2850],[-2960,-3390],[-3450,-3700],[-3290,-4350],[-2940,-4260],
@@ -88,7 +88,7 @@ function makeIsland(outline,holes){
  g.setAttribute('uv',new T.Float32BufferAttribute(v.flatMap(([x,z])=>[x/12,z/12]),2));
  g.setIndex(faces.reverse());g.computeVertexNormals();
  let m=surface('grass_path_2',1,1,0xc7bd8e);m.side=T.DoubleSide;
- let land=new T.Mesh(g,m);scene.add(land);land.receiveShadow=true
+ let land=new T.Mesh(g,m);scene.add(land);land.receiveShadow=true;land.matrixAutoUpdate=false;land.matrixWorldAutoUpdate=false
 }
 makeIsland(coastLine,[lakeLine]);makeIsland(isletLine,[]);
 function layAsphalt(){
@@ -96,27 +96,42 @@ function layAsphalt(){
  let paint=document.createElement('canvas');paint.width=256;paint.height=128;
  let c=paint.getContext('2d');c.fillStyle='#ffefe1';c.fillRect(9,0,3,128);c.fillRect(244,0,3,128);
  c.fillStyle='#ffd698';c.fillRect(126,0,4,62);
- let lines=new T.CanvasTexture(paint);lines.wrapS=lines.wrapT=T.RepeatWrapping;lines.anisotropy=4;
+ let lines=new T.CanvasTexture(paint);lines.wrapS=lines.wrapT=T.RepeatWrapping;lines.anisotropy=touchDevice?2:4;
  let paintMat=new T.MeshBasicMaterial({map:lines,transparent:true,opacity:.73,depthWrite:false});
+ const roadCells=new Map(),paintCells=new Map();
  for(let [x,z,u,v] of tracks){
-  let h=hypot(u-x,v-z),angle=Math.atan2(u-x,v-z);
+  let h=hypot(u-x,v-z),angle=Math.atan2(u-x,v-z),mx=(x+u)/2,mz=(z+v)/2;
+  const key=floor(mx/600)+'|'+floor(mz/600);
   for(let band of [false,true]){
    let g=new T.PlaneGeometry(11,band?h:h+10.9);
    let uv=g.attributes.uv;
    for(let i=0;i<4;i++)uv.setXY(i,uv.getX(i),uv.getY(i)*(h/(band?6.6:10)));
    g.rotateX(-pi/2);g.rotateY(angle);
-   let o=new T.Mesh(g,band?paintMat:material);o.position.set((x+u)/2,band?.004:-.012,(z+v)/2);
-   o.receiveShadow=true;scene.add(o)
+   let o=new T.Mesh(g,band?paintMat:material);o.position.set(mx,band?.004:-.012,mz);
+   o.receiveShadow=true;o.updateMatrixWorld(true);
+   const map=band?paintCells:roadCells;
+   if(!map.has(key))map.set(key,[]);
+   map.get(key).push(o)
   }
+ }
+ for(const list of roadCells.values()){
+  const m=mergeStaticList(list,material,'uv');m.castShadow=false;m.receiveShadow=true;scene.add(m);
+  for(const o of list)o.geometry.dispose()
+ }
+ for(const list of paintCells.values()){
+  const m=mergeStaticList(list,paintMat,'uv');m.castShadow=false;m.receiveShadow=false;scene.add(m);
+  for(const o of list)o.geometry.dispose()
  }
 }
 layAsphalt();
 function roadFree(x,z,r){
  return tracks.every(t=>roadGap(x,z,t)>r+6)
 }
-function newProvince(){
- const b=group(scene),prior=seed;seed=1989;b.userData.cell=350;
- villageData.forEach(([x,z,label],i)=>{
+async function newProvince(sync=false){
+ const prior=seed;seed=1989;
+ let t0=performance.now();
+ for(let i=0;i<villageData.length;i++){
+  const [x,z,label]=villageData[i],b=group(scene);b.userData.cell=350;
   let g=group(b,x,0,z);sign(g,label,-8,2.23,9,5.22,1.1,'#efedf0',0,'#113153');
   for(let s of [-1,1])cyl(g,0x858288,-8+s*2.12,1.1,9,.052,2.18);
   for(let n=-4;n<=4;n++)for(let s of [-1,1]){
@@ -135,10 +150,12 @@ function newProvince(){
    let q=group(g,-41,0,-29);cyl(q,cream,0,4,0,6.3,8);ball(q,0x62697a,0,8,0,6.63,5.75,6.63);
    cyl(q,cream,-6,10,3,.75,20);cyl(q,cream,-6,14,3,1.48,1);mesh(q,cone,0x465062,-6,22,3,1.05,5,1.05);wall(x-41,z-29,14,13,15)
   }
- });
- batch(b);
- const countryside=group(scene);countryside.userData.cell=560;
- for(let [a,b,c,d] of tracks){
+  batch(b);indexWalls();if(typeof freezeNewBatches==='function')freezeNewBatches();
+  if(!sync&&performance.now()-t0>4){await yieldFrame();t0=performance.now()}
+ }
+ let countryside=group(scene);countryside.userData.cell=560;
+ for(let ti=0;ti<tracks.length;ti++){
+  const [a,b,c,d]=tracks[ti];
   let len=hypot(c-a,d-b),nx=(c-a)/len,nz=(d-b)/len;
   for(let l=68;l<len-48;l+=27+rnd()*24){
    let offset=(rnd()<.5?1:-1)*(14+rnd()*41);
@@ -151,21 +168,35 @@ function newProvince(){
    }else ball(countryside,0x626e39,x,h*.72,z,h*.43,h*.38,h*.39);
    wall(x,z,.48,.48,h)
   }
+  if(!sync&&performance.now()-t0>4){
+   batch(countryside);indexWalls();if(typeof freezeNewBatches==='function')freezeNewBatches();
+   await yieldFrame();t0=performance.now();
+   countryside=group(scene);countryside.userData.cell=560
+  }
  }
- const ridges=group(scene);ridges.userData.cell=650;
+ batch(countryside);indexWalls();if(typeof freezeNewBatches==='function')freezeNewBatches();
+ let ridges=group(scene);ridges.userData.cell=650;
  for(let i=0;i<4600;i++){
   let x=-5000+rnd()*12000,z=-4900+rnd()*17400,r=46+rnd()*154;
   if(!onLand(x,z)||!onLand(x+r,z)||!onLand(x-r,z)||!onLand(x,z+r)||!onLand(x,z-r)||!roadFree(x,z,r*1.44+9)||hypot(x,z)<480)continue;
   let h=r*(z<0?.58+rnd()*.52:.13+rnd()*.23);
   ball(ridges,pick(z<0?[0x465e44,0x4e704b,0x3e6946]:[0x828251,0x707d47,0x84854c]),x,-2,z,r,h,r);
-  wall(x,z,r*1.65,r*1.65,h)
+  wall(x,z,r*1.65,r*1.65,h);
+  if(!sync&&i%120===119&&performance.now()-t0>4){
+   batch(ridges);indexWalls();if(typeof freezeNewBatches==='function')freezeNewBatches();
+   await yieldFrame();t0=performance.now();
+   ridges=group(scene);ridges.userData.cell=650
+  }
  }
- batch(ridges);batch(countryside);seed=prior
+ batch(ridges);indexWalls();if(typeof freezeNewBatches==='function')freezeNewBatches();
+ seed=prior
 }
-// Cache the land tint, hill shading and coastline separately from roads and symbols.
+// Draw fast coastline & base relief immediately; defer decorative terrain ellipses until after frame 1.
 const relief=document.createElement('canvas');relief.width=1510;relief.height=2165;
+const reliefCtx=relief.getContext('2d');
+let reliefDone=false,reliefStarted=false;
 {
- const c=relief.getContext('2d'),prior=seed;seed=870;
+ const c=reliefCtx;
  c.scale(1510/12564,2165/18012);c.translate(5272,5200);
  c.beginPath();for(let path of [coastLine,lakeLine,isletLine]){
   c.moveTo(...path[0]);for(let v of path.slice(1))c.lineTo(...v);c.closePath()
@@ -174,20 +205,36 @@ const relief=document.createElement('canvas');relief.width=1510;relief.height=21
  let g=c.createLinearGradient(0,-5200,0,12812);
  ['#44674e','#85945c','#ccb779','#c5a875','#938853'].forEach((t,i)=>g.addColorStop(i/4,t));
  c.fillStyle=g;c.fillRect(-5272,-5200,12564,18012);
- for(let i=0;i<17000;i++){
-  let x=-5272+rnd()*12564,z=-5200+rnd()*18012,r=22+rnd()*(z<0?242:114);
-  c.fillStyle=pick(['#2c573840','#54834a69','#ffdf8d34','#5e793254']);c.beginPath();c.ellipse(x,z,r,r*.55,sin(x*.002+z*.0003)*1.6,0,TAU);c.fill()
+ for(let [x,z] of townCenters){
+  let r=x===4820?475:z===9750||z===11280||z===1790?290:69;
+  c.fillStyle='#b6aaa0';c.beginPath();c.ellipse(x,z,r,r*.77,0,0,TAU);c.fill()
+ }
+ c.fillStyle='#c0a898';c.fillRect(-14,-150,182,243);
+}
+async function finishRelief(sync=false){
+ if(reliefDone||reliefStarted)return;
+ reliefStarted=true;
+ const c=reliefCtx,total=touchDevice?2600:17000,speckles=touchDevice?900:5300;
+ let s=870;
+ const nextRnd=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296};
+ const cols=['#2c573840','#54834a69','#ffdf8d34','#5e793254'];
+ let t0=performance.now();
+ for(let i=0;i<total;i++){
+  let x=-5272+nextRnd()*12564,z=-5200+nextRnd()*18012,r=22+nextRnd()*(z<0?242:114);
+  c.fillStyle=cols[floor(nextRnd()*4)];c.beginPath();c.ellipse(x,z,r,r*.55,sin(x*.002+z*.0003)*1.6,0,TAU);c.fill();
+  if(!sync&&i%120===119&&performance.now()-t0>4){await yieldFrame();t0=performance.now()}
  }
  for(let [x,z] of townCenters){
   let r=x===4820?475:z===9750||z===11280||z===1790?290:69;
   c.fillStyle='#b6aaa0';c.beginPath();c.ellipse(x,z,r,r*.77,0,0,TAU);c.fill()
  }
  c.fillStyle='#c0a898';c.fillRect(-14,-150,182,243);
- for(let i=0;i<5300;i++){
-  const x=rnd()*12564-5272,z=rnd()*18012-5200;
-  c.fillStyle='#ffffff19';c.fillRect(x,z,12,12)
+ c.fillStyle='#ffffff19';
+ for(let i=0;i<speckles;i++){
+  const x=nextRnd()*12564-5272,z=nextRnd()*18012-5200;
+  c.fillRect(x,z,12,12)
  }
- seed=prior
+ reliefDone=true
 }
 function specialtyMap(c,s,rect){
  c.drawImage(relief,-5272,-5200,12564,18012);
@@ -219,11 +266,30 @@ function mapControls(){
   const old=atlasView.scale;atlasView.scale=clamp(old*Math.exp(-.0016*e.deltaY),.018,4.4);
   atlasView.x+=x*(1/old-1/atlasView.scale);atlasView.z+=z*(1/old-1/atlasView.scale)
  },{passive:false});
- map.onpointerdown=e=>{if(!freeMap)return;map.setPointerCapture(e.pointerId);mapPointer=[e.clientX,e.clientY,atlasView.x,atlasView.z]};
- map.onpointermove=e=>{if(!mapPointer)return;let [x,y,u,v]=mapPointer,k=416/map.getBoundingClientRect().width/atlasView.scale;
-  atlasView.x=u+(x-e.clientX)*k;atlasView.z=v+(y-e.clientY)*k};
- map.onpointerup=e=>{if(mapPointer&&hypot(mapPointer[0]-e.clientX,mapPointer[1]-e.clientY)<5)markPlace(e);mapPointer=null};
- map.onpointercancel=()=>mapPointer=null
+ const fingers=new Map();
+ let tap=null;
+ function gesture(){
+  const [a,b=a]=fingers.values(),rect=map.getBoundingClientRect(),k=416/rect.width;
+  return {x:((a.x+b.x)/2-rect.left)*k-208,z:((a.y+b.y)/2-rect.top)*k-208,d:max(1,hypot(a.x-b.x,a.y-b.y))}
+ }
+ map.onpointerdown=e=>{
+  if(!freeMap||fingers.size>=2)return;
+  map.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  tap=fingers.size===1?[e.clientX,e.clientY]:null
+ };
+ map.onpointermove=e=>{
+  const finger=fingers.get(e.pointerId);if(!freeMap||!finger)return;
+  const a=gesture(),old=atlasView.scale;
+  finger.x=e.clientX;finger.y=e.clientY;
+  if(tap&&hypot(tap[0]-finger.x,tap[1]-finger.y)>5)tap=null;
+  const b=gesture();
+  atlasView.scale=clamp(old*b.d/a.d,.018,4.4);
+  atlasView.x+=a.x/old-b.x/atlasView.scale;atlasView.z+=a.z/old-b.z/atlasView.scale
+ };
+ map.onpointerup=e=>{if(fingers.delete(e.pointerId)&&tap)markPlace(e);tap=null};
+ map.onpointercancel=map.onlostpointercapture=e=>{if(fingers.delete(e.pointerId))tap=null};
+ addEventListener('blur',()=>{fingers.clear();tap=null})
 }
 
 

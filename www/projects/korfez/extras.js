@@ -82,7 +82,7 @@ function installVehicles(){
  vehicle('boat',-23,-58.5,pi);vehicle('heli',27,99,-pi/2)
 }
 function driveSpecial(dt,c){
- let p=c.root.position,fly=c.kind==='heli',ship=c.kind==='boat',side=+!!keys.KeyA-!!keys.KeyD,f=+!!keys.KeyW-!!keys.KeyS;
+ let p=c.root.position,fly=c.kind==='heli',ship=c.kind==='boat',side=analog.active?-analog.right:+!!keys.KeyA-!!keys.KeyD,f=+!!keys.KeyW-!!keys.KeyS;
  let cap={moto:32,bike:10,boat:19,heli:80}[c.kind];
  c.v=clamp(c.v+dt*f*(fly?16:11),-cap*.4,cap)*Math.exp(-dt*(keys.Space?6:f?.08:1.12));
  if(fly){
@@ -131,7 +131,7 @@ function stopTalk(){dialogue.pause();dialogue.removeAttribute('src');voices?.can
 function speak(id,txt){
  if(!narration||waitForClick)return;
  stopTalk();
- if(!en&&DIALOG[txt]){
+ if(!en&&typeof DIALOG!=='undefined'&&DIALOG[txt]){
   dialogue.src=DIALOG[txt];dialogue.volume=.94;clipFallback=6.8;
   dialogue.play().catch(e=>{if(e.name!=='AbortError')clipFallback=0});return
  }

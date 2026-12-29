@@ -5,15 +5,22 @@ const arsenal=[
  ['Yumruk','Fists'],['Tabanca','Pistol'],['Karabina','Carbine'],['Pompalı','Shotgun'],
  ['Makineli tabanca','Machine pistol'],['Av tüfeği','Marksman'],['Altıpatlar','Revolver'],['Destek tüfeği','Support rifle']
 ];
-const armory=[gun,gun,longGun,scatter];
-for(let i=4;i<8;i++){
+const armory=[gun,gun,longGun,scatter,null,null,null,null];
+function ensureWeaponModel(i){
+ if(i<=1)return;
+ if(i===2){buildLongGun();return}
+ if(i===3){buildScatter();return}
+ if(armory[i])return;
+ if(i===5||i===7)buildLongGun();
  let shell=([4,6].includes(i)?gun:longGun).clone();
- item.add(shell);shell.visible=false;armory.push(shell);
+ item.add(shell);shell.visible=false;armory[i]=shell;
  if(i===4){box(shell,0x24292d,0,-.107,-.125,.05,.18,.065);box(shell,0x454955,0,0,-.245,.064,.068,.14)}
  if(i===5){cyl(shell,black,0,.116,-.15,.041,.32).rotation.x=pi/2;cyl(shell,0x4e5355,0,0,-.58,.024,.46).rotation.x=pi/2}
  if(i===6){cyl(shell,0xa89879,0,0,-.081,.051,.08).rotation.x=pi/2;box(shell,0xbfbfc1,0,0,-.22,.035,.045,.19)}
  if(i===7){box(shell,0x535544,0,-.105,-.106,.154,.125,.147);box(shell,0x313437,0,.071,-.246,.08,.038,.26)}
+ bake(shell)
 }
+function ensureAllWeapons(){for(let i=2;i<8;i++)ensureWeaponModel(i)}
 addEventListener('wheel',e=>{
  if(!canLook()||board||swim||!e.deltaY||ride?.kind)return;
  const step=e.deltaY>0?1:7;
@@ -119,20 +126,17 @@ function battleStatus(){
  if(ride&&!ride.kind)row.push(say('Araç ','Car ')+Math.ceil(ride.condition??100)+'%');
  if(foes)row.push(say('Rakip ','Hostiles ')+foes);
  if(taskState?.waves>1)row.push(say('Dalga ','Wave ')+taskState.wave+'/'+taskState.waves);
- danger.style.opacity=incoming*1.38;
- danger.style.transform='translate(-50%,-50%) rotate('+(camYaw-attackBearing)+'rad)';
- stats.style.whiteSpace='pre-line';
- stats.textContent=swim?say('Nefes ','Air ')+Math.ceil(20-career.breath)+' s  ·  C ↓  X ↑':row.join('   ')+'\n'+arsenal[weapon][+en]+(weapon?'   '+(reload?'…':clip+' / '+(unlimited?'∞':inventory[weapon].reserve)):'');
- stats.style.color=hurt?'#ff8068':'white'
+ if(incoming||danger.wasHit)danger.style.opacity=incoming*1.38;
+ danger.wasHit=!!incoming;
+ if(incoming)danger.style.transform='translate(-50%,-50%) rotate('+(camYaw-attackBearing)+'rad)';
+ if(!stats.style.whiteSpace)stats.style.whiteSpace='pre-line';
+ const summary=swim?say('Nefes ','Air ')+Math.ceil(20-career.breath)+' s  ·  C ↓  X ↑':row.join('   ')+'\n'+arsenal[weapon][+en]+(weapon?'   '+(reload?'…':clip+' / '+(unlimited?'∞':inventory[weapon].reserve)):'');
+ if(stats.textContent!==summary)stats.textContent=summary;
+ if(stats.dataset.hurt!==String(!!hurt)){stats.dataset.hurt=!!hurt;stats.style.color=hurt?'#ff8068':'white'}
 }
 function inCarShot(spec){
- let dir=camera.getWorldDirection(new V()),best=.966,foe;
- for(let a of encounter){
-  if(a.down||!a.model.root.visible)continue;
-  let q=a.model.root.position,ray=q.clone().setY(1.23).sub(camera.position).normalize(),dot=ray.dot(dir);
-  if(dot>best&&dist(q,here())<spec.range){foe=q;best=dot}
- }
- if(headingToRunner(dir))foe=runner.root.position;
+ let dir=camera.getWorldDirection(new V()),foe;
+ if(controlPrefs.aim&&chase&&headingToRunner(dir)&&lineClear(here(),runner.root.position))foe=runner.root.position;
  let src=here().clone().setY(1.39);
  let aim=foe?foe.clone().setY(1.26):camera.position.clone().addScaledVector(dir,spec.range);
  return {src,ray:aim.sub(src).normalize()}

@@ -16,14 +16,14 @@ bake(mist);let mistTime=0;
 function sprayEffect(){
  mistTime=1.7;mist.visible=true;mist.position.copy(here());if(typeof playSpray==='function')playSpray();sfx('clear')
 }
-const neon=group(scene),neonLights=[];
+const neon=group(scene),neonLights=[],neonGlows=[];
 function neonSign(x,z,k){
  let p=group(neon,x,0,z),t=k%2?'!ff3179':'!2efcec',c=k%2?0xff1786:0x0edde8;
  for(let y of [3.18,3.29,3.99,4.10,6.15]){
   box(p,t,0,y,0,.069,.044,16.72)
  }
  for(let s of [-1,1]){
-  box(p,t,.38,2.01,s*7.8,.057,3.99,.051);glow(p,-.17,3.58,s*6,c,4.6,.52);
+  box(p,t,.38,2.01,s*7.8,.057,3.99,.051);neonGlows.push({x:x-.17,y:3.58,z:z+s*6,color:c,size:4.6,opacity:.52});
   let floorGlow=mesh(p,plane,new T.MeshBasicMaterial({map:glowTex,opacity:.56,color:c,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),-2.48,.046,5*s,12,9);
   floorGlow.rotation.x=-pi/2
  }
@@ -31,14 +31,16 @@ function neonSign(x,z,k){
 }
 for(let [k,z] of [-126.25,-107.75,-18.25,.25,35.75,54.25].entries())neonSign(6.89,z,k);
 for(let i=0;i<12;i++){
- let p=group(neon,20,0,-63);p.rotation.y=i*pi/6;
- for(let j=0;j<11;j++){let a=j/10;glow(p,12*a,8.18-2.84*a-1.61*sin(a*pi),0,0xffbd49,.92,.81)}
+ let ang=i*pi/6,ca=cos(ang),sa=sin(ang);
+ for(let j=0;j<11;j++){let a=j/10,r=12*a;neonGlows.push({x:20+r*ca,y:8.18-2.84*a-1.61*sin(a*pi),z:-63-r*sa,color:0xffbd49,size:.92,opacity:.81})}
 }
+makeGlowBatch(neonGlows,neon);
+skipHidden(neon);
 const nightSpots=[0,1].map(()=>{let light=new T.PointLight(0xffffff,0,14);scene.add(light);return light});
 function lightDistrict(dt){
  const dark=nightU.value;
  neon.visible=room===-1&&dark>.05&&here().x<120&&here().x> -145&&abs(here().z)<218;
- let nearest=neon.visible?neonLights.slice().sort((a,b)=>dist(a,here())-dist(b,here())):[];
+ let nearest=!low&&neon.visible?neonLights.slice().sort((a,b)=>dist(a,here())-dist(b,here())):[];
  nightSpots.forEach((l,i)=>{let q=nearest[i];l.intensity=q&&!low?dark*92:0;if(q){l.position.set(q.x,3.22,q.z);l.color.setHex(q.color)}});
  if(mistTime>0){mistTime-=dt;mist.rotation.y+=dt*1.17;mist.scale.y=1+.13*sin(clock*12);mist.visible=mistTime>0}
 }

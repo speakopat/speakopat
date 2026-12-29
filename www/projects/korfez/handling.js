@@ -25,7 +25,7 @@ function handlingReset(c){
  for(let tire of c.tires)tire.rotation.y=0
 }
 function carPhysics(c,dt){
- const p=c.root.position,gas=+!!keys.KeyW-!!keys.KeyS,steer=+!!keys.KeyA-!!keys.KeyD,hand=keys.Space;
+ const p=c.root.position,gas=+!!keys.KeyW-!!keys.KeyS,steer=analog.active?-analog.right:+!!keys.KeyA-!!keys.KeyD,hand=keys.Space;
  if(c.travel===undefined)handlingReset(c);
  const road=onRoad(p.x,p.z),old=c.v,braking=gas*old<0||!!hand;
  const touring=c.type===2,sport=c.type===0,top=sport?36:touring?26:31;
@@ -33,7 +33,7 @@ function carPhysics(c,dt){
  c.v=clamp((old+acc*dt)*Math.exp(-dt*(hand?4.74:gas?.114:.87)),-10,top);
  if((c.condition??100)<25)c.v=clamp(c.v,-6,11);
  if(!road)c.v*=Math.exp(-dt*(abs(c.v)>13?2.45:.22));
- if(abs(c.v)<.06)c.v=0;
+ if(abs(c.v)<.06||gas*old<0&&old*c.v<=0)c.v=0;
  const speed=abs(c.v),grip=hand?3.5:road?14.4:6.8;
  c.turnInput=lerp(c.turnInput,steer,1-Math.exp(-dt*(steer?7:10)));
  const wheel=c.turnInput*(.56/(1+.0048*speed*speed));
@@ -59,8 +59,12 @@ function carPhysics(c,dt){
   p.x+=dx;p.z+=dz;c.a=a
  }else if(speed>.05){
   // Retain tangential motion during a glancing impact.
-  const slideX=abs(dx)>abs(dz);
-  const slide=clear(p.x+(slideX?dx:0),p.z+(slideX?0:dz),c.a)&&Math.min(abs(dx),abs(dz))<speed*dt*.55;
+  let slideX=abs(dx)>abs(dz);
+  let slide=clear(p.x+(slideX?dx:0),p.z+(slideX?0:dz),c.a);
+  if(!slide&&min(abs(dx),abs(dz))>speed*dt*.24){
+   slideX=!slideX;
+   slide=clear(p.x+(slideX?dx:0),p.z+(slideX?0:dz),c.a)
+  }
   if(slide){if(slideX)p.x+=dx;else p.z+=dz;c.v*=.92}
   else c.v*=-.17;
   if(other?.auto)other.v=0;

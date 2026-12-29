@@ -7,7 +7,7 @@ function bake(p){
   if(!o.isMesh||o.material.isMeshBasicMaterial||o.material.map||o.material.userData.coated)continue;
   o.updateMatrix();let g=o.geometry.clone().applyMatrix4(o.matrix),base=pos.length/3;
   pos.push(...g.attributes.position.array);norm.push(...g.attributes.normal.array);
-  for(let i=0;i<g.attributes.position.count;i++)col.push(...o.material.color.toArray());
+  if(g.attributes.color)col.push(...g.attributes.color.array);else for(let i=0;i<g.attributes.position.count;i++)col.push(...o.material.color.toArray());
   if(g.index)for(let j of g.index.array)idx.push(base+j);else for(let i=base;i<pos.length/3;i++)idx.push(i);
   p.remove(o);g.dispose()
  }
@@ -27,58 +27,12 @@ function shape(p,c,rows,n=14,ex=1){
 const hair=0x21191b,black=0x191827,white=0xfff8eb,metal=0xd0b589;
 function person(id=3,look=0){
  let root=group(scene),body=group(root),chest=group(body,0,.965,0),head=group(chest,0,.724,-.014),arms=[],legs=[],detail=id<3;
- let skin=detail?[0xd28e6a,0xba7858,0xe6ae90][id]:pick([0xd88e62,0xb27150,0x975339,0xe8ae7d]);
- let shirt=detail?(id===0?(look===1?black:white):id===1?0x202636:0x211e26):pick([0x356b82,0xb24158,0xf3be63,0x263342,0x269282,0xe2c3ad,0x9a5384]);
- let pants=detail?0x20202a:pick([0x323b58,0x222433,0x865d4b,0xb09075]),hc=detail?hair:pick([hair,0x69352b,0xb68146,0x3b3132]);
  shade(root,1.54,1.26);
- if(id===1||id===0&&look===0)clothes(chest,id,look,shirt);
- else shape(chest,shirt,[[id===2?-.29:-.062,.194,.131],[.03,.182,.128],[.073,.192,.136],[.099,.179,.122],[.195,.174,.119],[.36,.212,.136],[.48,.241,.124],[.53,.218,.108],[.572,.084,.086]]);
- cyl(chest,skin,0,.582,0,.072,.134);
- ball(body,pants,0,.934,0,.186,.118,.126);
- if(detail){faceModel(head,id,skin);locks(head,id)}
- else shape(head,skin,[[-.134,.05,.058,-.037],[-.106,.083,.09,-.018],[-.053,.099,.105,-.015],[.018,.108,.117,-.005],[.086,.106,.11],[.137,.079,.088],[.16,.031,.043]],18);
- ball(head,hc,0,.101,.025,.117,.087,.126);
- ball(head,hc,0,.03,.075,.113,.128,.065);
- if(id===0||(!detail&&rnd()<.32)){
-  for(let i=0;i<15;i++){
-   let a=i/14*3.88-.36,r=.103,xx=cos(a)*r,zz=sin(a)*r,L=.206+rnd()*.071;
-   shape(head,i%3?hc:0x322527,[[-L,.015,.018,zz+.046,xx*1.4],[-L+.046,.039,.036,zz+.049,xx*1.25],[-.12,.04,.04,zz+.025,xx*1.32],[-.035,.034,.042,zz+.016,xx*1.13],[.072,.033,.048,zz,xx],[.137,.04,.049,zz*.71,xx*.78],[.165,.03,.05,zz*.33,xx*.42]],8)
-  }
- }
- {
-  for(let s of [-1,1]){
-   if(!detail){
-    ball(head,skin,s*.105,-.014,0,.018,.033,.022);
-    ball(head,0xffe7d4,s*.045,.005,-.111,.023,.007,.006);ball(head,hair,s*.044,.005,-.117,.008,.008,.003);
-    ball(head,hair,s*.044,.029,-.111,.032,.006,.006).rotation.z=s*.107;
-   }
-   if(detail&&id!==1&&look!==2){
-    let lens=mesh(head,new T.TorusGeometry(.039,.0026,5,20),metal,s*.051,.003,-.133,1.16,.89,1);lens.rotation.y=-s*.11;
-    rod(head,metal,[s*.094,.015,-.132],[s*.11,.012,.01],.0028);
-    box(head,metal,0,.012,-.135,.022,.004,.004)
-   }
-  }
-  if(!detail){ball(head,skin,0,-.019,-.119,.017,.033,.019);ball(head,0x8f483e,0,-.071,-.119,.036,.005,.005);
-  }else if(id===0&&look===2){
-   ball(head,white,0,.122,.005,.143,.098,.15);ball(head,black,0,.098,-.124,.144,.012,.105);
-   mesh(head,new T.TorusGeometry(.019,.003,5,12),metal,-.12,-.052,-.01);
-   for(let s of [-1,1])rod(chest,metal,[.115*s,.543,-.12],[0,.354,-.146],.005)
-  }
-  else if(id===2){ball(chest,0x483746,0,.577,-.005,.153,.075,.136);box(chest,0x423143,-.059,.378,-.131,.098,.39,.05)}
- }
  for(let s of [-1,1]){
   let leg=group(body,s*.094,.953,0),knee=group(leg,0,-.442,0);
-  shape(leg,pants,[[-.483,.069,.073],[-.415,.078,.082],[-.22,.089,.092],[-.063,.101,.117],[.027,.084,.084]],10);
-  shape(knee,pants,[[-.431,.069,.07],[-.387,.074,.076],[-.332,.061,.068],[-.17,.079,.093,.018],[-.026,.072,.074],[.031,.069,.073]],10);
-  ball(knee,id===1?white:black,0,-.443,-.053,.075,.065,.149);box(knee,0x302734,0,-.487,-.055,.139,.027,.253);
-  let arm=group(chest,s*.214,.455,0),elbow=group(arm,0,-.302,0),short=id===0&&look!==2;
-  if(detail&&look===0)clothSleeve(arm,id);else shape(arm,shirt,[[-.328,.068,.072],[-.28,.071,.074],[-.261,.066,.068],[-.248,.073,.077],[-.13,.074,.078],[.016,.077,.091],[.063,.056,.066],[.075,.022,.033]],10);
-  shape(elbow,short?skin:shirt,[[-.266,.043,.045],[-.114,.061,.067],[-.042,.064,.062],[.008,.056,.06]],10);
-  if(detail)fingers(elbow,s,skin);else ball(elbow,skin,0,-.316,-.008,.044,.08,.05);
-  if(detail&&s<0){cyl(elbow,black,0,-.226,0,.054,.035);ball(elbow,metal,-.053,-.226,0,.011,.024,.022)}
-  arm.rotation.z=s*.103;legs.push([leg,knee]);arms.push([arm,elbow]);[leg,knee,arm,elbow].forEach(bake)
+  let arm=group(chest,s*.214,.455,0),elbow=group(arm,0,-.302,0);
+  arm.rotation.z=s*.103;legs.push([leg,knee]);arms.push([arm,elbow])
  }
- [head,chest,body].forEach(bake);
  if(!detail)root.scale.setScalar(.9+rnd()*.12);
  let phase=rnd()*6;
  function pose(dt,speed=0,crouch=0,reach=0){

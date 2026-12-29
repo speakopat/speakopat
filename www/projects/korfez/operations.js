@@ -141,7 +141,7 @@ function readyOperation(){
  if(!job)return;
  if(!weapon)changeGun(job.ci>1?2:1);
  if(clip===0&&inventory[weapon]?.reserve===0)refillAll();
- if(job.id===0&&step===0)notify(say('Sahilde pusu! Sağ tuş nişan • Sol tuş ateş • R doldur','Ambush! Right aim • Left fire • R reload'),6)
+ if(job.id===0&&step===0)notify(window.touchSetting?.()?say('Sahilde pusu! Solda yürü, sağda bak. Ateşi basılı tutarak hedefi izle.','Ambush! Move on the left, look on the right. Hold fire and drag to track.'):say('Sahilde pusu! Sağ tuş nişan • Sol tuş ateş • R doldur','Ambush! Right aim • Left fire • R reload'),6)
 }
 function operationTarget(t){
  if(!t||!job||!onTaskSite())return t;

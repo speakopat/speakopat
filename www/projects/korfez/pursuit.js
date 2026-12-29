@@ -67,16 +67,28 @@ const hostileTags=Array.from({length:4},()=>{
  t.style.cssText='position:absolute;pointer-events:none;transform:translate(-50%,-50%);color:#ff7255;font:900 15px system-ui;text-shadow:0 1px 4px #120915,1px 1px 1px #441111';
  t.textContent='▼';t.hidden=true;return t
 });
+const _tagVec=new V();
 function hostileView(){
- let list=encounter.filter(a=>!a.down&&a.model.root.visible);
- if(chase)list.push({model:runner,boss:true});
- hostileTags.forEach((tag,i)=>{
-  let a=list[i];tag.hidden=true;
-  if(!a||freeMap||room>=0||paused||cinema>=0)return;
+ let topBlocked=false,bottomBlocked=false;
+ const pHere=here(),portrait=innerHeight>innerWidth,top=portrait?210:99;
+ let idx=0;
+ const check=(a,boss)=>{
+  if(idx>=hostileTags.length)return;
+  const tag=hostileTags[idx++];
+  if(freeMap||room>=0||paused||cinema>=0)return;
   let p=a.model.root.position;
-  if(dist(p,here())>54||!lineClear(here(),p,1.64))return;
-  let v=p.clone().setY(2.13).project(camera);
+  if(dist(p,pHere)>54||!lineClear(pHere,p,1.64))return;
+  let v=_tagVec.copy(p).setY(2.13).project(camera);
   if(v.z<=0||v.z>1||abs(v.x)>.97||abs(v.y)>.94)return;
-  tag.hidden=false;tag.textContent=a.boss?'◆':'▼';tag.style.left=(1+v.x)*50+'%';tag.style.top=(1-v.y)*50+'%'
- })
+  const y=(1-v.y)*innerHeight*.5;
+  if(y>top-18&&y<top+120)topBlocked=true;
+  if(y>innerHeight-(portrait?368:156))bottomBlocked=true;
+  tag.hidden=false;tag.textContent=boss?'◆':'▼';tag.style.left=(1+v.x)*50+'%';tag.style.top=(1-v.y)*50+'%'
+ };
+ for(let i=0;i<hostileTags.length;i++)hostileTags[i].hidden=true;
+ for(let i=0;i<encounter.length;i++){const a=encounter[i];if(!a.down&&a.model.root.visible)check(a,a.boss)}
+ if(chase)check({model:runner},true);
+ const toast=$('toast');
+ toast.classList.toggle('lower',topBlocked);
+ toast.classList.toggle('obscured',topBlocked&&bottomBlocked)
 }

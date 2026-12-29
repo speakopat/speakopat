@@ -6,8 +6,10 @@ const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.055,830);
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 document.body.prepend(renderer.domElement);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
-let low=matchMedia('(pointer:coarse)').matches;renderer.shadowMap.enabled=!low;
-function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(min(devicePixelRatio,(low?870:1800)/innerWidth));renderer.setSize(innerWidth,innerHeight)}
+let qualityLevel=0;
+const touchDevice=matchMedia('(pointer:coarse)').matches;
+let low=touchDevice;renderer.shadowMap.enabled=!low;
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(min(devicePixelRatio,(low?870:1800)/innerWidth)*(low&&qualityLevel===3?.82:1));renderer.setSize(innerWidth,innerHeight)}
 onresize=resize;resize();
 scene.fog=new T.FogExp2(0xe7a092,.0068);
 const skyLight=new T.HemisphereLight(0xfff2ff,0xcca8aa,1.68),streetLights=[];scene.add(skyLight);
@@ -16,13 +18,21 @@ const sun=new T.DirectionalLight(0xffcc88,2.25);scene.add(sun,sun.target);
 sun.castShadow=true;sun.shadow.mapSize.set(low?768:1536,low?768:1536);
 Object.assign(sun.shadow.camera,{left:-38,right:38,bottom:-38,top:38,near:1,far:200});
 sun.shadow.normalBias=.026;sun.shadow.bias=-.00022;
-const cityBatches=[];let previousLightX=Infinity,previousLightZ=Infinity;
+const staticCells=[],cityBatches=[];let previousLightX=Infinity,previousLightZ=Infinity;
 function illuminate(x,z){
  if(Math.abs(previousLightX-x)+Math.abs(previousLightZ-z)>5){
   previousLightX=x;previousLightZ=z;
+  for(const cell of staticCells)cell.visible=false;
   for(let b of cityBatches){
    const {center,radius}=b.boundingSphere;
-   b.visible=(center.x-x)**2+(center.z-z)**2<(radius+(low?184:298))**2
+   const distance2=(center.x-x)**2+(center.z-z)**2;
+   if(b.userData.small&&touchDevice){
+    const limit=radius*.55+(45-qualityLevel*4);
+    b.visible=distance2<limit*limit
+   }else{
+    b.visible=distance2<(radius+(low?(touchDevice?139-qualityLevel*12:184-qualityLevel*24):298))**2
+   }
+   if(b.visible&&b.parent!==scene)b.parent.visible=true
   }
  }
  sun.position.set(x-56,39,z-60);sun.target.position.set(x,0,z)}
@@ -36,23 +46,112 @@ function mesh(p,geo,c,x,y,z,w=1,h=1,d=1){
 const box=(p,c,...a)=>mesh(p,cube,c,...a),ball=(p,c,...a)=>mesh(p,orb,c,...a),cyl=(p,c,x,y,z,r,h)=>mesh(p,pole,c,x,y,z,r,h,r);
 function rod(p,c,a,b,r){let v=new V(...a),u=new V(...b),m=v.clone().lerp(u,.5),o=cyl(p,c,m.x,m.y,m.z,r,v.distanceTo(u));o.quaternion.setFromUnitVectors(new V(0,1,0),u.sub(v).normalize());return o}
 function wall(x,z,w,d,h=3){walls.push({x,z,w:w/2,d:d/2,h})}
-function canvasTex(w,h,draw){let a=document.createElement('canvas');a.width=w;a.height=h;draw(a.getContext('2d'),w,h);let t=new T.CanvasTexture(a);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
-function floorMat(color,type,u,v){let t=canvasTex(512,512,(c,w,h)=>{
- c.fillStyle=color;c.fillRect(0,0,w,h);
- if(type){for(let y=0;y<16;y++)for(let i=-1;i<8;i++){let x=i*64+(y%2)*32;c.fillStyle='rgba(50,25,43,.22)';c.fillRect(x,y*32,64,32);c.fillStyle=color;c.fillRect(x+1,y*32+1,62,30);c.fillStyle='rgba(255,225,190,'+rnd()*.14+')';c.fillRect(x+1,y*32+1,62,30)}}
- for(let i=0;i<85000;i++){c.fillStyle=rnd()<.5?'#ffffff15':'#130e2b26';c.fillRect(rnd()*w,rnd()*h,1.6,1.6)}
- });t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(u,v);return new T.MeshStandardMaterial({map:t,roughness:.83})}
-function slab(c,x,y,z,w,d){let o=mesh(scene,plane,c,x,y,z,w,d);o.rotation.x=-pi/2;o.castShadow=false;return o}
+function canvasTex(w,h,draw){let a=document.createElement('canvas');a.width=w;a.height=h;draw(a.getContext('2d'),w,h);let t=new T.CanvasTexture(a);t.colorSpace=T.SRGBColorSpace;t.anisotropy=touchDevice?2:4;return t}
+const floorMats=new Map();
+function floorMat(color,type,u,v){
+ const key=color+'|'+type+'|'+u+'|'+v;
+ if(floorMats.has(key))return floorMats.get(key);
+ const hex=parseInt(color.slice(1),16),r0=(hex>>16)&255,g0=(hex>>8)&255,b0=hex&255;
+ let t=canvasTex(256,256,(c,w,h)=>{
+  const img=c.createImageData(w,h),d=img.data;
+  const tileVar=new Float32Array(128);
+  for(let i=0;i<128;i++)tileVar[i]=rnd()*18;
+  for(let py=0;py<h;py++){
+   const row=py>>4,yIn=py&15,shift=(row&1)*16;
+   for(let px=0;px<w;px++){
+    const idx=(py*w+px)*4,xOff=(px+shift)&31,col=((px+shift)>>5)&7;
+    const edge=type&&(yIn===0||xOff===0);
+    const tint=type?tileVar[(row&15)*8+col]:0;
+    const n=(rnd()-.5)*18;
+    const scale=edge?.78:1;
+    d[idx]=clamp((r0+tint)*scale+n,0,255);
+    d[idx+1]=clamp((g0+tint*.85)*scale+n,0,255);
+    d[idx+2]=clamp((b0+tint*.7)*scale+n,0,255);
+    d[idx+3]=255
+   }
+  }
+  c.putImageData(img,0,0)
+ });
+ t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(u,v);
+ const m=new T.MeshStandardMaterial({map:t,roughness:.83});
+ floorMats.set(key,m);return m
+}
+function slab(c,x,y,z,w,d){let o=mesh(scene,plane,c,x,y,z,w,d);o.rotation.x=-pi/2;o.castShadow=false;o.updateMatrix();o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false;return o}
 const glowTex=canvasTex(128,128,c=>{let g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'white');g.addColorStop(.19,'#ffffff75');g.addColorStop(.5,'#ffffff27');g.addColorStop(1,'#ffffff00');c.fillStyle=g;c.fillRect(0,0,128,128)});
-function glow(p,x,y,z,color,size,opacity=.72){let a=new T.Sprite(new T.SpriteMaterial({color,map:glowTex,opacity,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));a.scale.setScalar(size);a.position.set(x,y,z);p.add(a);return a}
+const pendingGlows=[],staticGlowMeshes=[];
+const glowBatchMat=new T.ShaderMaterial({
+ uniforms:{map:{value:glowTex}},
+ defines:touchDevice?{TOUCH_CULL:1}:{},
+ transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+ vertexShader:`varying vec2 vUv;
+varying vec3 vCol;
+void main(){
+ vUv=uv;
+#ifdef USE_INSTANCING_COLOR
+ vCol=instanceColor;
+#else
+ vCol=vec3(1.0);
+#endif
+ vec4 mv=modelViewMatrix*instanceMatrix*vec4(0.0,0.0,0.0,1.0);
+ float s=length(vec3(instanceMatrix[0][0],instanceMatrix[0][1],instanceMatrix[0][2]));
+#ifdef TOUCH_CULL
+ if(-mv.z>48.0)s=0.0;
+#endif
+ mv.xy+=position.xy*s;
+ gl_Position=projectionMatrix*mv;
+}`,
+ fragmentShader:`uniform sampler2D map;
+varying vec2 vUv;
+varying vec3 vCol;
+void main(){
+ vec4 t=texture2D(map,vUv);
+ gl_FragColor=vec4(vCol*t.rgb,t.a);
+#include <colorspace_fragment>
+}`
+});
+function makeGlowBatch(list,parent=scene){
+ const m=new T.InstancedMesh(plane,glowBatchMat,list.length),mat4=new T.Matrix4(),col=new T.Color(),q=new T.Quaternion(),posV=new V(),scV=new V();
+ for(let i=0;i<list.length;i++){
+  const g=list[i];
+  posV.set(g.x,g.y,g.z);scV.set(g.size,g.size,g.size);
+  mat4.compose(posV,q,scV);m.setMatrixAt(i,mat4);
+  col.setHex(g.color).multiplyScalar(g.opacity);m.setColorAt(i,col)
+ }
+ m.computeBoundingSphere();m.matrixAutoUpdate=false;m.matrixWorldAutoUpdate=false;
+ parent.add(m);return m
+}
+function flushStaticGlows(){
+ if(!pendingGlows.length)return;
+ staticGlowMeshes.push(makeGlowBatch(pendingGlows.splice(0),scene))
+}
+function glow(p,x,y,z,color,size,opacity=.72){
+ if(p===scene){pendingGlows.push({x,y,z,color,size,opacity});return {position:new V(x,y,z),scale:new V(size,size,size),visible:true}}
+ let a=new T.Sprite(new T.SpriteMaterial({color,map:glowTex,opacity,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));a.scale.setScalar(size);a.position.set(x,y,z);p.add(a);return a
+}
 const shadeMat=new T.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,color:0x100a22,opacity:.93});
 function shade(p,w,d){let o=mesh(p,plane,shadeMat,0,.041,0,w,d);o.rotation.x=-pi/2}
-const signs=new Map();
+const signs=new Map(),signPages=[];
 function sign(p,name,x,y,z,w,h,color='#ff5279',angle=-pi/2,bg='#201835'){
- let key=name+color+bg;if(!signs.has(key)){let map=canvasTex(768,160,(c,W,H)=>{
- c.fillStyle=bg;c.fillRect(0,0,W,H);c.strokeStyle=color;c.lineWidth=4;c.strokeRect(6,6,W-12,H-12);
- c.fillStyle=color;c.shadowColor=color;c.shadowBlur=22;c.textAlign='center';c.textBaseline='middle';c.font='italic 900 97px Segoe UI, Arial';c.fillText(name,384,74,714);c.shadowBlur=5;c.fillStyle='#fff5da';c.fillText(name,384,74,714)});signs.set(key,new T.MeshBasicMaterial({map,side:T.DoubleSide}))}
- let a=mesh(p,plane,signs.get(key),x,y,z,w,h);a.rotation.y=angle;return a
+ let key=name+color+bg;
+ if(!signs.has(key)){
+  let page=signPages.at(-1);
+  if(!page||page.count>=48){
+   const cv=document.createElement('canvas');cv.width=2048;cv.height=1024;
+   const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=touchDevice?2:4;
+   page={cv,c:cv.getContext('2d'),tex,mat:new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}),count:0};
+   signPages.push(page)
+  }
+  const slot=page.count++,col=slot%4,row=floor(slot/4),px=col*512,py=row*85,pw=512,ph=85,c=page.c;
+  c.save();c.translate(px,py);c.scale(pw/768,ph/160);
+  c.fillStyle=bg;c.fillRect(0,0,768,160);c.strokeStyle=color;c.lineWidth=4;c.strokeRect(6,6,756,148);
+  c.fillStyle=color;c.shadowColor=color;c.shadowBlur=22;c.textAlign='center';c.textBaseline='middle';c.font='italic 900 97px Segoe UI, Arial';c.fillText(name,384,74,714);c.shadowBlur=5;c.fillStyle='#fff5da';c.fillText(name,384,74,714);
+  c.restore();page.tex.needsUpdate=true;
+  const g=plane.clone(),uv=g.attributes.uv;
+  const u0=(px+2)/2048,u1=(px+pw-2)/2048,vTop=1-(py+2)/1024,vBot=1-(py+ph-2)/1024;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,lerp(u0,u1,uv.getX(i)),lerp(vBot,vTop,uv.getY(i)));
+  signs.set(key,{geo:g,mat:page.mat})
+ }
+ const entry=signs.get(key),a=mesh(p,entry.geo,entry.mat,x,y,z,w,h);a.rotation.y=angle;return a
 }
 // The horizon and water use the same solar direction.
 const timeU={value:0},nightU={value:0},dayU={value:0},vert='varying vec3 wp;void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}';
@@ -62,13 +161,13 @@ function shader(geo,source){let a=new T.Mesh(geo,new T.ShaderMaterial({side:T.Do
  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
  void main(){vec3 d=normalize(wp-cameraPosition);vec3 sun=normalize(vec3(-.44,.125,-1.));float dist=length(d-sun);
  `+source+'}'}));scene.add(a);return a}
-const sky=shader(new T.SphereGeometry(620,40,24),`
+const sky=shader(new T.SphereGeometry(620,low?22:40,low?14:24),`
  float y=max(0.,d.y);
  vec3 c=mix(vec3(1.,.68,.53),vec3(.96,.38,.53),smoothstep(0.,.24,y));
  c=mix(c,vec3(.22,.20,.48),smoothstep(.15,.58,y));
  c=mix(c,vec3(.075,.12,.27),smoothstep(.5,.95,y));
  vec2 q=d.xz/(y+.07)*vec2(1.8,5.)+t*.002;
- float f=noise(q)*.5+.27*noise(q*2.)+.14*noise(q*4.)+.09*noise(q*9.);
+ float f=${touchDevice?'noise(q)*.68+.32*noise(q*2.)':'noise(q)*.5+.27*noise(q*2.)+.14*noise(q*4.)+.09*noise(q*9.)'};
  c=mix(c,vec3(.99,.61,.61),smoothstep(.52,.77,f)*smoothstep(.06,.25,y)*.52);
  c+=vec3(.34,.29,.075)*exp(-dist*4.)+vec3(.28,.26,.12)*exp(-dist*19.);
  c=mix(c,vec3(1.,.998,.82),1.-smoothstep(.050,.051,dist));
@@ -78,7 +177,7 @@ const sky=shader(new T.SphereGeometry(620,40,24),`
  c=mix(c,nightSky,night);
  gl_FragColor=vec4(c,1.);`);
 const water=shader(new T.PlaneGeometry(31000,31000),`
- vec2 q=wp.xz*vec2(.53,2.9);float n=noise(q+t*.46)+.46*noise(q*2.7-t*.86)+.24*noise(q*6.+t);
+ vec2 q=wp.xz*vec2(.53,2.9);float n=${touchDevice?'1.2*noise(q+t*.46)+.5*noise(q*2.7-t*.86)':'noise(q+t*.46)+.46*noise(q*2.7-t*.86)+.24*noise(q*6.+t)'};
  float h=abs(d.y);float light=abs(d.x-sun.x+(n-.82)*.24);
  vec3 c=mix(vec3(.08,.32,.40),vec3(.98,.52,.46),pow(1.-h,12.));
  c=mix(c,vec3(.11,.56,.61),h*.75)+(n-.86)*.17;
@@ -147,7 +246,7 @@ function building(x,z,w,d,i){
 let lot=0;
 for(let i=0;i<3;i++)for(let j=0;j<4;j++){
  let x=24+i*48,z=-117+54*j;
- slab(surface('pavement_02',6.17,7.17,0xd9d0c6),x,.02,z,37,43);
+ let ps=mesh(fixed,plane,surface('pavement_02',6.17,7.17,0xd9d0c6),x,.02,z,37,43);ps.rotation.x=-pi/2;ps.castShadow=false;
  if(i===0&&j===1)continue;
  for(let a of [-1,1])for(let b of [-1,1])building(x+7.7*a,z+9.25*b,14.9,17.8,lot++);
 }
@@ -177,7 +276,7 @@ function winterPine(p){
  const geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(tips,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
  const pine=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}));
- pine.position.set(20,0,-63);pine.castShadow=pine.receiveShadow=true;scene.add(pine);
+ pine.position.set(20,0,-63);pine.castShadow=pine.receiveShadow=true;pine.updateMatrix();pine.matrixAutoUpdate=false;pine.matrixWorldAutoUpdate=false;scene.add(pine);
  const bauble=new T.SphereGeometry(1,9,7);
  for(let k=0;k<98;k++){
   let y=1.29+6.41*(k/98),r=(8.66-y)*.349,a=k*2.392;
@@ -230,16 +329,109 @@ function market(){
  for(let s of [-1,1]){palm(12,-63+s*12,6.3);palm(29,-63+s*17,7.6)}
 }
 market();
-// Group repetitive geometry by spatial cell and material, retaining per-instance colors.
+// Merge static meshes sharing a material per spatial cell, splitting small props for mobile distance culling.
+const batchStdMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.79});
+const batchBasicMat=new T.MeshBasicMaterial({vertexColors:true});
+const _mN=new T.Matrix3();
+function mergeStaticList(list,material,mode){
+ let totalVerts=0,totalIdx=0,cast=false,recv=false;
+ for(let i=0;i<list.length;i++){
+  const o=list[i],g=o.geometry;
+  totalVerts+=g.attributes.position.count;
+  totalIdx+=g.index?g.index.count:g.attributes.position.count;
+  if(o.castShadow)cast=true;if(o.receiveShadow)recv=true
+ }
+ const pos=new Float32Array(totalVerts*3),norm=new Float32Array(totalVerts*3);
+ const useCol=mode==='color',useUV=!useCol;
+ const col=useCol?new Float32Array(totalVerts*3):null;
+ const uv=useUV?new Float32Array(totalVerts*2):null;
+ const idx=totalVerts>65535?new Uint32Array(totalIdx):new Uint16Array(totalIdx);
+ let vOff=0,iOff=0;
+ for(let k=0;k<list.length;k++){
+  const o=list[k],g=o.geometry,pAttr=g.attributes.position,nAttr=g.attributes.normal,uAttr=useUV?g.attributes.uv:null;
+  const pArr=pAttr.array,nArr=nAttr?nAttr.array:null,uArr=uAttr?uAttr.array:null;
+  const m4=o.matrixWorld,e=m4.elements,count=pAttr.count,flip=m4.determinant()<0;
+  const e0=e[0],e1=e[1],e2=e[2],e4=e[4],e5=e[5],e6=e[6],e8=e[8],e9=e[9],e10=e[10],e12=e[12],e13=e[13],e14=e[14];
+  _mN.getNormalMatrix(m4);
+  const nm=_mN.elements,n0=nm[0],n1=nm[1],n2=nm[2],n3=nm[3],n4=nm[4],n5=nm[5],n6=nm[6],n7=nm[7],n8=nm[8];
+  const c=o.material.color,cr=c?c.r:1,cg=c?c.g:1,cb=c?c.b:1;
+  const fi=mode==='facade'?o.material.userData.facadeIndex:-1;
+  const ox=fi>=0?(fi%2)*.5+.0035:0,oy=fi>=0?(fi<2?.5:0)+.0035:0;
+  for(let i=0;i<count;i++){
+   const si=i*3,vi=(vOff+i)*3;
+   const x=pArr[si],y=pArr[si+1],z=pArr[si+2];
+   pos[vi]=e0*x+e4*y+e8*z+e12;
+   pos[vi+1]=e1*x+e5*y+e9*z+e13;
+   pos[vi+2]=e2*x+e6*y+e10*z+e14;
+   if(nArr){
+    const nx=nArr[si],ny=nArr[si+1],nz=nArr[si+2];
+    const tx=n0*nx+n3*ny+n6*nz,ty=n1*nx+n4*ny+n7*nz,tz=n2*nx+n5*ny+n8*nz;
+    const inv=1/(Math.hypot(tx,ty,tz)||1);
+    norm[vi]=tx*inv;norm[vi+1]=ty*inv;norm[vi+2]=tz*inv
+   }else{norm[vi]=0;norm[vi+1]=1;norm[vi+2]=0}
+   if(useCol){col[vi]=cr;col[vi+1]=cg;col[vi+2]=cb}
+   if(useUV){
+    const ui=(vOff+i)*2,su=i*2,ux=uArr?uArr[su]:0,uy=uArr?uArr[su+1]:0;
+    uv[ui]=fi>=0?ux*.493+ox:ux;uv[ui+1]=fi>=0?uy*.493+oy:uy
+   }
+  }
+  if(g.index){
+   const gArr=g.index.array,gLen=g.index.count;
+   if(flip){
+    for(let i=0;i<gLen;i+=3){
+     idx[iOff++]=vOff+gArr[i];idx[iOff++]=vOff+gArr[i+2];idx[iOff++]=vOff+gArr[i+1]
+    }
+   }else{
+    for(let i=0;i<gLen;i++)idx[iOff++]=vOff+gArr[i]
+   }
+  }else if(flip){
+   for(let i=0;i<count;i+=3){idx[iOff++]=vOff+i;idx[iOff++]=vOff+i+2;idx[iOff++]=vOff+i+1}
+  }else{
+   for(let i=0;i<count;i++)idx[iOff++]=vOff+i
+  }
+  vOff+=count
+ }
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.BufferAttribute(pos,3));
+ geo.setAttribute('normal',new T.BufferAttribute(norm,3));
+ if(useCol)geo.setAttribute('color',new T.BufferAttribute(col,3));
+ if(useUV)geo.setAttribute('uv',new T.BufferAttribute(uv,2));
+ geo.setIndex(new T.BufferAttribute(idx,1));
+ geo.computeBoundingSphere();
+ const b=new T.Mesh(geo,material);
+ b.castShadow=cast;b.receiveShadow=recv;b.boundingSphere=geo.boundingSphere;
+ b.matrixAutoUpdate=false;b.matrixWorldAutoUpdate=false;
+ return b
+}
 function batch(root){
- root.updateMatrixWorld(true);let batches=new Map();
- root.traverse(o=>{if(!o.isMesh)return;
- let m=o.material,v=o.matrixWorld.elements,key=[o.geometry.id,m.map?m.id:m.type,floor(v[12]/(root.userData.cell||56)),floor(v[14]/(root.userData.cell||56))].join('|');
- if(!batches.has(key))batches.set(key,[]);batches.get(key).push(o)});
- for(let list of batches.values()){
-  let o=list[0],m=o.material,b=new T.InstancedMesh(o.geometry,m.map?m:mat(m.isMeshBasicMaterial?'!ffffff':0xffffff),list.length);
-  list.forEach((a,i)=>{b.setMatrixAt(i,a.matrixWorld);b.setColorAt(i,a.material.color)});
-  b.castShadow=b.receiveShadow=o.castShadow;b.computeBoundingSphere();cityBatches.push(b);scene.add(b)
+ root.updateMatrixWorld(true);
+ const regional=!!root.userData.cell;
+ const cellSize=root.userData.cell||40;
+ const groups=new Map();
+ root.traverse(o=>{
+  if(!o.isMesh)return;
+  const m=o.material,e=o.matrixWorld.elements;
+  const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();
+  const bb=g.boundingBox;
+  const bw=(bb.max.x-bb.min.x)*hypot(e[0],e[1],e[2]);
+  const bh=(bb.max.y-bb.min.y)*hypot(e[4],e[5],e[6]);
+  const bd=(bb.max.z-bb.min.z)*hypot(e[8],e[9],e[10]);
+  const span=max(bw,bh,bd);
+  const isLong=!regional&&span>60;
+  const isSmall=touchDevice&&!regional&&!m.map&&span<2.2&&max(bw*bh,bw*bd,bh*bd)<2.5;
+  let matKey,targetMat,mode;
+  if(m.userData.facadeIndex!==undefined){matKey='facade';targetMat=facadeBatchMaterial();mode='facade'}
+  else if(!m.map){matKey=m.isMeshBasicMaterial?'basic':'std';targetMat=m.isMeshBasicMaterial?batchBasicMat:batchStdMat;mode='color'}
+  else{matKey='map:'+m.id;targetMat=m;mode='uv'}
+  const key=matKey+'|'+(isLong?2:isSmall?1:0)+'|'+floor(e[12]/cellSize)+'|'+floor(e[14]/cellSize);
+  let bucket=groups.get(key);
+  if(!bucket)groups.set(key,bucket={list:[],targetMat,mode,isSmall});
+  bucket.list.push(o)
+ });
+ for(const {list,targetMat,mode,isSmall} of groups.values()){
+  const b=mergeStaticList(list,targetMat,mode);
+  b.userData.small=isSmall;
+  cityBatches.push(b);scene.add(b)
  }
  scene.remove(root);root.clear()
 }
@@ -250,6 +442,7 @@ const rooms=[[-0+7.55,38.25,'Güvenli ev','Safe house'],[7.55,-12.75,'Ozan’ın
 const inside=group(scene);
 for(let i=0;i<rooms.length;i++){
  let [x,z,label]=rooms[i],u=310+30*i,p=group(inside,u,0,0),wood=0x83513f,paint=[0x5d8387,0x576475,0x443451,0x815858,0x3f515b,0x695747][i];
+ p.userData.roomIndex=i;
  box(inside,wood,x+(i===4?-.85:.85),1.4,z,.13,2.8,1.9);sign(inside,label,x+(i===4?-.24:.24),2.38,z,1.85,.43,'#fff4b4',i===4?pi/2:-pi/2);glow(scene,x+.25,2,z,0xffcc77,2);
  slab(floorMat(i===1?'#928989':'#ac7960',1,2,2),u,0,0,12,12);
  box(p,cream,0,4.49,0,12,.18,12);

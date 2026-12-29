@@ -1,50 +1,57 @@
 ﻿'use strict';
 for(let [k,[x,z,tr,eng]] of Object.entries(sites))points[k]=[x,z,tr+' yönüne git','Travel to '+eng];
-let ext=group(scene);ext.userData.cell=240;
-function pine(x,z,h){
- cyl(ext,0x65413b,x,h*.22,z,.18,h*.44);
- for(let i=0;i<3;i++)mesh(ext,cone,i%2?0x27564c:0x24483e,x,h*(.4+i*.195),z,h*(.235-i*.043),h*.57,h*(.235-i*.043));
- wall(x,z,.37,.37,h)
-}
-for(let [k,[x,z,n]] of Object.entries(sites)){
- if('VS'.includes(k))continue;
- let p=group(ext,x,0,z);
- sign(p,n,8,3,0,6,1.37,'#75f1de',0,'#112d43');for(let u of [6,10])cyl(p,dark,u,1.37,0,.06,2.7);
- if(k==='I'){
-  for(let j=0;j<7;j++){
-   let h=j===3?2:5.6;cyl(p,cream,-17,h/2,j*3-9,.51,h);cyl(p,cream,-17,h,j*3-9,.76,.52);wall(x-17,z+j*3-9,1,1,h)
+async function buildRegionSites(sync=false){
+ let ext=group(scene),t0=performance.now();ext.userData.cell=240;
+ function pine(x,z,h){
+  cyl(ext,0x65413b,x,h*.22,z,.18,h*.44);
+  for(let i=0;i<3;i++)mesh(ext,cone,i%2?0x27564c:0x24483e,x,h*(.4+i*.195),z,h*(.235-i*.043),h*.57,h*(.235-i*.043));
+  wall(x,z,.37,.37,h)
+ }
+ for(let [k,[x,z,n]] of Object.entries(sites)){
+  if('VS'.includes(k))continue;
+  let p=group(ext,x,0,z);
+  sign(p,n,8,3,0,6,1.37,'#75f1de',0,'#112d43');for(let u of [6,10])cyl(p,dark,u,1.37,0,.06,2.7);
+  if(k==='I'){
+   for(let j=0;j<7;j++){
+    let h=j===3?2:5.6;cyl(p,cream,-17,h/2,j*3-9,.51,h);cyl(p,cream,-17,h,j*3-9,.76,.52);wall(x-17,z+j*3-9,1,1,h)
+   }
+   box(p,cream,-17,6.18,-6,1.6,.86,8);box(p,cream,-17,6.18,6,1.6,.86,8)
+  }else if(k==='Q'){
+   for(let j=0;j<7;j++){let h=2+(j%3)*2;if(!roadFree(x+j*5-14,z-15,5))continue;
+    box(p,pick([0xff7843,0x418b90,0x8b4353]),j*5-14,h/2,-15,4.9,h,8);wall(x+j*5-14,z-15,4.9,8,h)}
+   box(p,0xe59736,21,8,-17,2,16,2);box(p,0xe59736,11,16,-17,26,1,2);wall(x+21,z-17,2,2,16)
+  }else if(k==='C'){
+   for(let j=0;j<24;j++){let u=x+(j%2?1:-1)*(11+rnd()*6);if(roadFree(u,z+j*4-48,1))pine(u,z+j*4-48,8+rnd()*6)}
+  }else{
+   for(let side of [-1,1])for(let j=-2;j<=2;j++){
+    if(!j)continue;
+    let u=side*19,v=j*16,h=k==='F'?12+rnd()*14:5+rnd()*6;
+    if(!roadFree(x+u,z+v,10)||!roadFree(x+side*9.1,z+v,1))continue;
+    box(p,pick([0xcc987b,0xf2bb83,0x8bbab1,0xba6765]),u,h/2,v,13,h,12);box(p,0x863c3c,u,h,v,13.7,.65,12.7);
+    let facade=group(p,u,0,v);
+    for(let face=0;face<4;face++){
+     let g=group(facade);g.rotation.y=face*pi/2;
+     let width=face%2?13:12,t=face%2?-6:-6.5;
+     let detail=mesh(g,plane,panelMaterial((j+2+(side+1)+face)%4),t-.039,h/2,0,width,h);
+     detail.rotation.y=-pi/2;
+     box(g,0xaa775b,t-.28,h*.315,0,.61,.12,width-.45);
+     box(g,cream,t-.24,h*.96,0,.58,.135,width)
+    }
+    if(j===1||j===-1){
+     let rail=group(p,side*9.1,0,v);cyl(rail,dark,0,2.25,0,.058,4.5);ball(rail,gold,0,4.56,0,.188,.222,.188);
+     glow(scene,x+side*9.1,4.56,z+v,0xffbf75,2);wall(x+side*9.1,z+v,.15,.15,4.8)
+    }
+    wall(x+u,z+v,13,12,h);blocks.push([x+u,z+v,13,12])
+   }
   }
-  box(p,cream,-17,6.18,-6,1.6,.86,8);box(p,cream,-17,6.18,6,1.6,.86,8)
- }else if(k==='Q'){
-  for(let j=0;j<7;j++){let h=2+(j%3)*2;if(!roadFree(x+j*5-14,z-15,5))continue;
-   box(p,pick([0xff7843,0x418b90,0x8b4353]),j*5-14,h/2,-15,4.9,h,8);wall(x+j*5-14,z-15,4.9,8,h)}
-  box(p,0xe59736,21,8,-17,2,16,2);box(p,0xe59736,11,16,-17,26,1,2);wall(x+21,z-17,2,2,16)
- }else if(k==='C'){
-  for(let j=0;j<24;j++){let u=x+(j%2?1:-1)*(11+rnd()*6);if(roadFree(u,z+j*4-48,1))pine(u,z+j*4-48,8+rnd()*6)}
- }else{
-  for(let side of [-1,1])for(let j=-2;j<=2;j++){
-   if(!j)continue;
-   let u=side*19,v=j*16,h=k==='F'?12+rnd()*14:5+rnd()*6;
-   if(!roadFree(x+u,z+v,10)||!roadFree(x+side*9.1,z+v,1))continue;
-   box(p,pick([0xcc987b,0xf2bb83,0x8bbab1,0xba6765]),u,h/2,v,13,h,12);box(p,0x863c3c,u,h,v,13.7,.65,12.7);
-   let facade=group(p,u,0,v);
-   for(let face=0;face<4;face++){
-    let g=group(facade);g.rotation.y=face*pi/2;
-    let width=face%2?13:12,t=face%2?-6:-6.5;
-    let detail=mesh(g,plane,panelMaterial((j+2+(side+1)+face)%4),t-.039,h/2,0,width,h);
-    detail.rotation.y=-pi/2;
-    box(g,0xaa775b,t-.28,h*.315,0,.61,.12,width-.45);
-    box(g,cream,t-.24,h*.96,0,.58,.135,width)
-   }
-   if(j===1||j===-1){
-    let rail=group(p,side*9.1,0,v);cyl(rail,dark,0,2.25,0,.058,4.5);ball(rail,gold,0,4.56,0,.188,.222,.188);
-    glow(scene,x+side*9.1,4.56,z+v,0xffbf75,2);wall(x+side*9.1,z+v,.15,.15,4.8)
-   }
-   wall(x+u,z+v,13,12,h);blocks.push([x+u,z+v,13,12])
+  if(!sync&&performance.now()-t0>4){
+   batch(ext);flushStaticGlows();indexWalls();if(typeof freezeNewBatches==='function')freezeNewBatches();
+   await yieldFrame();t0=performance.now();
+   ext=group(scene);ext.userData.cell=240
   }
  }
+ batch(ext);flushStaticGlows();indexWalls();if(typeof freezeNewBatches==='function')freezeNewBatches()
 }
-batch(ext);newProvince();
 points.J=[-74,-51,'Zeytinli Ada’da fenerin önüne git','Reach the island lighthouse'];
 const beats=[
  ['İstanbul’dan kaçarken cebimde tek bir anahtar vardı. Ozan’ınki.','I fled Istanbul with one key in my pocket. Ozan’s.'],

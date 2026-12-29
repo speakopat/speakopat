@@ -7,6 +7,7 @@ const gunShopPos=[42,24];
 
 // Build Silahçı (Gun Shop) storefront marker on Erdek shopping street
 const gunShopSign=sign(scene,'Silahçı',gunShopPos[0]+.64,2.55,gunShopPos[1],2.6,.59,'#ffae52',-pi/2);
+gunShopSign.updateMatrix();gunShopSign.matrixAutoUpdate=false;gunShopSign.matrixWorldAutoUpdate=false;
 const gunShopRing=mesh(scene,new T.RingGeometry(1.22,1.38,36),new T.MeshBasicMaterial({color:0xff9c3b,side:T.DoubleSide}),gunShopPos[0],.065,gunShopPos[1]);
 gunShopRing.rotation.x=-pi/2;
 const gunShopLamp=glow(scene,gunShopPos[0]-.5,2.5,gunShopPos[1],0xffaa44,2.2,.75);
@@ -73,12 +74,13 @@ for(let pk of worldPickups){
   box(g,0x64f0ff,0,.02,0,.22,.08,.2);
   box(g,0x64f0ff,0,.02,0,.08,.22,.2);
  }
+ bake(g);
  const ring=mesh(g,new T.TorusGeometry(.46,.038,8,24),new T.MeshBasicMaterial({color:col}),0,-.68,0);
  ring.rotation.x=pi/2;
  const beam=mesh(g,new T.CylinderGeometry(.24,.36,2.1,14,1,true),new T.MeshBasicMaterial({color:col,transparent:true,opacity:.16,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}),0,.22,0);
  pk.ring=ring;pk.beam=beam;
  glow(g,0,0,0,col,1.35);
- pk.mesh=g;
+ skipHidden(g);pk.mesh=g;
 }
 
 function nearGunShop(){
@@ -140,11 +142,11 @@ function openGunShop(){
 function updatePickups(dt){
  updateCombatFX(dt);
  gunShopRing.scale.setScalar(1+.04*sin(clock*3.2));
- const p=here();
+ const p=here(),cullD=low?45:72;
  for(let pk of worldPickups){
   if(pk.respawn>0)pk.respawn=max(0,pk.respawn-dt);
   const avail=pk.respawn<=0&&(pk.kind==='armor'||!ownedWeapons.has(pk.id)||inventory[pk.id].reserve<guns[pk.id].reserve);
-  pk.mesh.visible=room===-1&&avail&&dist(p,pk.mesh.position)<72;
+  pk.mesh.visible=room===-1&&avail&&dist(p,pk.mesh.position)<cullD;
   if(!pk.mesh.visible)continue;
   pk.mesh.rotation.y=clock*1.8;
   pk.mesh.position.y=.92+.1*sin(clock*3+pk.x);
