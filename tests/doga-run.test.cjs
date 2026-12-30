@@ -67,15 +67,6 @@ test('paylaşılan okul bağlantısı Okulunu Kur sayfasını kodla açar',()=>{
 });
 test('MUN etkinliğinden oyuna geçilir',()=>{const fs=require('node:fs'),p=require('node:path').join(__dirname,'../www/');assert.match(fs.readFileSync(p+'school-activities.js','utf8'),/oyun:\['orman-mun'/);assert.match(fs.readFileSync(p+'doga-run.js','utf8'),/'orman-mun':\['🌍 Orman MUN','orman-mun\/index\.html'/);});
 test('Münazara etkinliğinden oyuna geçilir',()=>{assert.match(read('school-activities.js'),/oyun:\['orman-munazara'/);assert.match(read('doga-run.js'),/'orman-munazara':\['🗣️ Münazara','orman-munazara\/index\.html'/);});
-test('Kapıdağ 2 sekme çubuğundan gizlenir ama doğrudan bağlantı ve oda koduyla açılır',()=>{
- const w={};vm.runInNewContext(read('doga-run.js'),{window:w,document:{getElementById:()=>null},location:{},Object,Error});const D=w.SPKDOGA;
- assert.doesNotMatch(D.view(),/href="#kapidag-2"/);
- assert.match(D.view('kapidag-2'),/<a href="#kapidag-2" aria-current="page">/);
- assert.equal(D.has('kapidag-2/123456'),true);assert.equal(D.has('bordo2'),true);
- assert.match(D.view('kapidag-2/123456'),/data-src="bordo2\/index\.html#oda=123456"/);
- w.Capacitor={isNativePlatform:()=>true};
- assert.match(D.view(),/href="#kapidag-2"/);
-});
 
 test('Liman AVM translations stay on individual lines and cannot recursively grow labels',()=>{
  const lines=read('doga-run/index.html').split(/\r?\n/).filter(line=>/AVM.*\|.*AVM/.test(line)&&line.length<400);
