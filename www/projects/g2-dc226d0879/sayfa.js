@@ -156,6 +156,74 @@ else (async () => {
   };
   const kopru = window.mt2Yeni = () => { let k; const a = mt2Kopru(m => k.gelen(m)); k = hub.yeni(m => a.gelen(m)); return a; };
 
+  function reportHTML(data) {
+    const escape = value => String(value).replace(/[&<>"']/g, c => ({
+      '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+    })[c]);
+    const score = (r, e) => Math.floor(100 * r / Math.max(1, +r + +e)) + '%';
+    const records = data.split('|');
+    const [date, since, level, right, wrong, days, streak, gold, silver, bronze, due, total, gm, name] = records.shift().split(':');
+    const rows = records.map(record => {
+      const [n, lv, r, e, medal, ...title] = record.split(':');
+      return {lv, title:title.join(':'), r, e, medal:['-', 'Bronze', 'Silver', 'Gold'][medal]};
+    });
+    const cells = values => '<tr>' + values.map(v => '<td>' + escape(v) + '</td>').join('') + '</tr>';
+    const next = rows.filter(row => +row.r + +row.e >= 3).slice(0, 10);
+    const heading = 'Grammar Metin2 - Learning report';
+    return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+      <title>${heading}</title><style>
+      body{max-width:900px;margin:auto;padding:24px;color:#182c40;background:white;font:16px/1.5 system-ui,sans-serif}
+      h1,h2{line-height:1.2} h2{margin:1.5em 0 .5em;font-size:1.25em}
+      table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:6px;text-align:left;border-bottom:1px solid #cad4df}
+      th{background:#eaf0f6}tr{break-inside:avoid}ol{columns:2}li{break-inside:avoid}
+      nav{position:sticky;top:0;background:white;padding:8px 0}button{padding:9px 14px;margin-right:8px;cursor:pointer}
+      @media print{nav{display:none}body{padding:0;font-size:11pt}table{font-size:10pt}h2{break-after:avoid}}
+      </style><body><h1>${heading}</h1>
+      <h2>${escape(name)} &middot; ${escape(level)} &middot; ${escape(date)}</h2>
+      <p>Right ${escape(right)} &nbsp; Wrong ${escape(wrong)} &nbsp; Accuracy ${score(right, wrong)}<br>
+      Active days ${escape(days)} &nbsp; Daily streak ${escape(streak)} &nbsp; Review ${escape(due)} due of ${escape(total)}<br>
+      Gold ${escape(gold)} &nbsp; Silver ${escape(silver)} &nbsp; Bronze ${escape(bronze)}</p>
+      <p>Topic mistakes and active days since ${escape(since)}.</p>
+      <h2>Next to practise</h2>${next.length ? '<ol>' + next.map(row => '<li>' + escape(row.title) + ' (' + score(row.r,row.e) + ')</li>').join('') + '</ol>' : '<p>Try three questions in a topic first.</p>'}
+      <h2>All topics with answers</h2><table><thead><tr><th>Level</th><th>Topic</th><th>Right</th><th>Wrong</th><th>Score</th><th>Medal</th></tr></thead>
+      <tbody>${rows.map(row => cells([row.lv,row.title,row.r,row.e,score(row.r,row.e),row.medal])).join('')}</tbody></table></body></html>`;
+  }
+
+  window.mt2Report = data => {
+    const html = reportHTML(data);
+    // A modal frame keeps keyboard and pointer events outside the game's document.
+    const dialog = document.createElement('dialog'), frame = document.createElement('iframe');
+    dialog.style.cssText = 'width:96vw;height:94vh;border:0;padding:0';
+    frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
+    frame.title = 'Learning report';
+    dialog.append(frame);
+    dialog.onclose = () => { dialog.remove(); document.getElementById('canvas').focus(); };
+    frame.onload = () => {
+      const doc = frame.contentDocument, nav = doc.createElement('nav');
+      doc.body.prepend(nav);
+      const button = (label, action) => {
+        const b = doc.createElement('button');
+        b.textContent = label;
+        b.onclick = action;
+        nav.append(b);
+      };
+      button('Print', () => frame.contentWindow.print());
+      button('Save as file', () => {
+        const a = doc.createElement('a');
+        a.href = URL.createObjectURL(new Blob([html], {type:'text/html;charset=utf-8'}));
+        a.download = 'learning-report.html';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      });
+      button('Close', () => dialog.close());
+      doc.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); dialog.close(); } });
+      nav.firstChild.focus();
+    };
+    frame.srcdoc = html;
+    document.body.append(dialog);
+    dialog.showModal();
+    frame.focus();
+  };
   // ---- reads a sentence aloud with the voice of the device
   window.mt2Soyle = t => { const s = window.speechSynthesis; if (!s) return; s.cancel(); const u = new SpeechSynthesisUtterance(t), v = s.getVoices().filter(x => /^en[-_]/i.test(x.lang)); u.voice = v.find(x => /GB/i.test(x.lang) && x.localService) || v.find(x => x.localService) || v[0] || null; u.lang = u.voice?.lang || 'en-GB'; u.rate = .9; s.speak(u); };
 
