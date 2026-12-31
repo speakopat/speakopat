@@ -1,7 +1,126 @@
 // The page of the web client: menu, the server worker, friends, the two halves of a split screen, and the game itself.
 //   ?oda=123456  joins that room   ?yari=1|2  a half of the split screen (made by this page itself)
 //   for tests: ?sunucusuz only the client   ?boy=1280x720 fixed size   ?gizli full speed in a hidden tab   ?hemen starts without the menu
-(async () => {
+const bolmeMetni = {
+  sol: '1. oyuncu · WASD hareket · Boşluk saldırı · Z topla · 1–4 · Q/E kamera · I çanta',
+  sag: '2. oyuncu · Oklar hareket · Sağ Ctrl saldırı · Sağ Shift topla · 7/8/9/0 · Virgül/Nokta kamera · P çanta'
+};
+
+// One owner per physical key, even if focus or the keyboard layout changes before keyup.
+function ortakKlavye(ana) {
+  const sag = new Map(Object.entries({
+    ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight',
+    ControlRight: 'Space', ShiftRight: 'KeyZ', Digit7: 'Digit1', Digit8: 'Digit2',
+    Digit9: 'Digit3', Digit0: 'Digit4', Comma: 'KeyQ', Period: 'KeyE', KeyP: 'KeyI'
+  }));
+  const yarilar = [null, null], basili = new Map(), kodla = new TextEncoder();
+  let kip = null, sagCtrl = false;
+  function tus(M, kod, down) {
+    const b = kodla.encode(kod + '\0'), p = M._malloc(b.length);
+    try { M.HEAPU8.set(b, p); M._mt2_olay_tus(p, down); }
+    finally { M._free(p); }
+  }
+  function birak(code) {
+    const k = basili.get(code);
+    if (!k) return;
+    basili.delete(code);
+    // Two physical punctuation keys can mean the same game key.
+    for (const diger of basili.values()) if (diger === k) return;
+    tus(k.M, k.kod, 0);
+  }
+  function temizle() {
+    basili.clear();
+    sagCtrl = false;
+    for (const w of yarilar) w?.M._mt2_olay_birak();
+  }
+  function sayfa(w) {
+    const el = w.document.activeElement;
+    return el?.isContentEditable || el?.closest('input,textarea,select,dialog,[data-menu]');
+  }
+  function durum() {
+    const odak = yarilar.find(w => w?.document.hasFocus()) || ana;
+    if (sayfa(odak)) return 'sayfa';
+    if (!yarilar.every(w => w && w.M._mt2_asama() === 4)) return null;
+    if (odak !== ana && odak.M._mt2_yaziyor()) return odak;
+    return yarilar.find(w => w.M._mt2_yaziyor()) || 'ortak';
+  }
+  // A mouse click can open chat or leave the game without any keyboard event.
+  function guncelle() {
+    const yeni = durum();
+    if (kip !== yeni) {
+      for (const code of basili.keys()) birak(code);
+      kip = yeni;
+    }
+  }
+  function olay(e) {
+    const { code, key, currentTarget: kaynak } = e, down = e.type === 'keydown';
+    guncelle();
+    if (code === 'F11' || code === 'F12') { e.stopImmediatePropagation(); return; }
+    if (code === 'ControlRight' && !e.repeat) sagCtrl = down && kip === 'ortak';
+    if (kip === 'sayfa') {
+      // OnKey already ignores inputs and menus, but not other editable elements.
+      if (kaynak !== ana && !kaynak.document.activeElement?.closest('input,dialog,[data-menu]'))
+        e.stopImmediatePropagation();
+      return;
+    }
+    if (!kip) {
+      // Keep the client's normal login/selection handling. Remember keys across world entry.
+      if (kaynak !== ana && down) basili.set(code, { M: kaynak.M, kod: code });
+      else if (!down) basili.delete(code);
+      return;
+    }
+    const ortak = kip === 'ortak', yerel = ['Escape', 'Enter', 'NumpadEnter'].includes(code);
+    if (ortak && yerel && kaynak === ana && !basili.has(code)) return;
+    e.stopImmediatePropagation();
+    const ctrl = e.ctrlKey && (!sagCtrl || basili.has('ControlLeft'));
+    if (kip !== kaynak || !ctrl || (code !== 'KeyC' && code !== 'KeyV')) e.preventDefault();
+    if (!down) return birak(code);
+    if (e.repeat || basili.has(code)) return;
+    const es = ortak && (key === ',' ? 'KeyQ' : key === '.' ? 'KeyE' : sag.get(code));
+    const hedef = ortak ? (yerel ? kaynak : yarilar[es ? 1 : 0]) : kip;
+    const M = hedef.M, kod = es || code;
+    for (const k of basili.values()) {
+      if (k.M === M && k.kod === kod) { basili.set(code, k); return; }
+    }
+    basili.set(code, { M, kod });
+    tus(M, kod, 1);
+    // Match OnKey, including AltGr, without turning player two's attack into Ctrl.
+    if ((!ctrl && !e.altKey && !e.metaKey) || (ctrl && e.altKey)) {
+      const harf = es ? (kod === 'Space' ? ' ' : kod.replace(/^(Key|Digit)/, '').toLowerCase()) : key;
+      const cp = harf.length === 1 ? harf.charCodeAt(0) :
+        ({ Enter: 13, Backspace: 8, Tab: 9, Escape: 27 })[harf];
+      if (cp) M._mt2_olay_harf(cp);
+    }
+  }
+  function dinle(w) {
+    w.addEventListener('keydown', olay, true);
+    w.addEventListener('keyup', olay, true);
+    w.addEventListener('focusin', guncelle, true);
+    w.addEventListener('blur', e => {
+      // Run before OnBlur. The top document regains focus after an internal transfer.
+      if (w !== ana && kip) e.stopImmediatePropagation();
+      else if (w !== ana) {
+        // During login OnBlur itself releases these.
+        for (const [code, k] of basili) if (k.M === w.M) basili.delete(code);
+      }
+      setTimeout(() => { if (!ana.document.hasFocus()) temizle(); else guncelle(); }, 0);
+    });
+  }
+  dinle(ana);
+  ana.document.addEventListener('visibilitychange', () => { if (ana.document.hidden) temizle(); });
+  setInterval(guncelle, 50);
+  return (i, w) => {
+    yarilar[i - 1] = w;
+    dinle(w);
+    w.addEventListener('pagehide', e => {
+      temizle();
+      if (!e.persisted) yarilar[i - 1] = null;
+    });
+  };
+}
+
+if (typeof window === 'undefined') module.exports = ortakKlavye;
+else (async () => {
   const Q = new URLSearchParams(location.search), $ = i => document.getElementById(i), K = window.kayit = { log: [], hata: [], sunucu: [] };
   const say = t => { $('s').textContent = t; }, ac = (...i) => { for (const x of ['ana', 'hesapform', 'yeniden']) $(x).hidden = !i.includes(x); $('d').hidden = false; }, yari = Number(Q.get('yari')) || 0;
   if (Q.has('gizli')) {
@@ -49,6 +168,7 @@
     mt2Dosya(M.FS, '/oyun', D); M.dosya = D;
     M.FS.writeFile('/oyun/metin2.cfg', `WIDTH ${boy[0]}\nHEIGHT ${boy[1]}\nBPP 32\nFREQUENCY 60\nSOFTWARE_CURSOR 0\nOBJECT_CULLING 1\nVISIBILITY 3\nMUSIC_VOLUME 0.500\nVOICE_VOLUME 5\nGAMMA 3\nIS_SAVE_ID 0\nSAVE_ID 0\nWINDOWED 1\nUSE_DEFAULT_IME 0\nSOFTWARE_TILING 0\nSHADOW_LEVEL 0\n`);
     say('Sunucu açılıyor…'); await sunucu; say('Oyun açılıyor…'); await new Promise(r => setTimeout(r, 30));
+    if (yari) parent.mt2Klavye?.(yari, window);
     const t = performance.now(); M.callMain([]); K.acilisMs = Math.round(performance.now() - t); $('d').hidden = true; if (Q.has('dokun') || matchMedia('(any-pointer:coarse)').matches) mt2Dokun(M, canvas); if (!yari) $('ust').hidden = false; canvas.focus(); if (hesap) girisYaz(hesap);
   };
   const dene = f => async e => { e?.preventDefault?.(); const d = document.querySelectorAll('#d button'); d.forEach(x => x.disabled = true); try { await f(e); } catch (x) { K.hata.push(String(x.stack || x)); console.error(x); say(x.message || 'Bir sorun çıktı.'); if (window.M || sunucu) ac('yeniden'); else ac('ana'); } finally { d.forEach(x => x.disabled = false); } };
@@ -65,6 +185,7 @@
     const ilk = !kanal && !K.hesapSayisi; say(''); $('hesapyazi').textContent = kanal ? 'Arkadaşının oyununda oynamak için orada bir hesabın olmalı.' : ilk ? 'Bu tarayıcıda henüz hesap yok. Kendine bir hesap aç.' : 'Hangi hesapla oynayacaksın?'; $('hesapvar').hidden = ilk; $('hesapac').classList.toggle('buyuk', ilk); ac('hesapform'); $('ad').focus(); };
   const tek = () => { ac(); return oyna(kopru()); };
   const bolunmus = () => {
+    window.mt2Klavye = ortakKlavye(window);
     $('d').hidden = true; $('canvas').hidden = true; $('ust').hidden = false; const b = document.createElement('div'); b.id = 'bolme';
     for (const i of [1, 2]) { const f = document.createElement('iframe'); f.title = i + '. oyuncu'; f.src = '?yari=' + i + (Q.has('gizli') ? '&gizli' : '') + '#k=' + ANAHTAR; f.allow = 'fullscreen; gamepad; autoplay'; b.append(f); } $('ust').before(b);
   };
@@ -94,6 +215,11 @@
   $('tam').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => ms('Bu cihaz tam ekranı desteklemiyor.')); M_.close(); };
 
   if (yari) return dene(async () => {
+    const bilgi = document.createElement('div');
+    bilgi.textContent = yari === 1 ? bolmeMetni.sol : bolmeMetni.sag;
+    bilgi.style.cssText = 'position:fixed;top:44px;left:50%;transform:translateX(-50%);z-index:100;pointer-events:none;box-sizing:border-box;width:max-content;max-width:94%;text-align:center;padding:5px;background:#000c;color:white;font-size:min(12px,2.45vw)';
+    document.body.append(bilgi);
+    const bak = setInterval(() => { if (window.M?._mt2_asama?.() !== 4) return; clearInterval(bak); setTimeout(() => bilgi.remove(), 12000); }, 500);	// the line goes 12 s after entering the game
     sunucu = Promise.resolve(); hesap = hatirla() || (yari === 1 ? JSON.parse(localStorage.getItem('mt2-hesap') || 'null') : null); const git = () => { ac(); return oyna(parent.mt2Yeni()); }; if (hesap) return git();
     sonra = git; say(''); $('hesapyazi').textContent = yari + '. oyuncu hangi hesapla oynayacak?'; ac('hesapform');
   })();
