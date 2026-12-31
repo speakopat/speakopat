@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Grammar Metin2</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="sayfa.css">
+<canvas id="canvas" tabindex="0"></canvas>
+<main id="d" data-menu>
+  <h1>Grammar Metin2</h1><p id="s" role="status"></p>
+  <div id="ana" hidden>
+    <button class="buyuk" id="oyna">Play</button>
+    <form id="katilform"><label for="kod">Your friend's room code</label><div class="sira"><input id="kod" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" placeholder="6 digits" required><button>Join</button></div></form>
+    <button id="degis" hidden>Play with another account</button>
+    <button id="bol">Split the screen (two players)</button>
+    <button id="kayitac">Load a save file</button>
+  </div>
+  <form id="hesapform" hidden><p id="hesapyazi"></p>
+    <label for="ad">User name</label><input id="ad" autocomplete="off" autocapitalize="off" spellcheck="false" minlength="4" maxlength="16" required>
+    <label for="sifre">Password</label><input id="sifre" type="password" autocomplete="off" minlength="4" maxlength="16" required>
+    <p class="ince">4-16 English letters and digits. The account is only used inside the game; do not type a password that you use anywhere else.</p>
+    <button class="buyuk" id="hesapvar">I have an account, log in</button><button id="hesapac">Make a new account and play</button></form>
+  <button id="yeniden" hidden>Restart</button>
+</main>
+<div id="ust" data-menu hidden><button id="menuac" aria-label="Game menu">☰</button></div>
+<dialog id="menu" aria-labelledby="mb"><h2 id="mb">Game menu</h2>
+  <section id="arkadas"><h3>Play together</h3><button id="odaac">Invite your friends</button><div id="oda" hidden><p>Code: <strong id="odakod"></strong></p><div id="qr"></div><button id="kopyala">Copy the link</button><p id="gelenler" role="status">Nobody has joined yet.</p><p class="ince">The game runs in this tab. If you close it, your friends leave too.</p></div></section>
+  <section><h3>Account</h3><form id="yenihesap"><input id="ad2" aria-label="User name" placeholder="User name" autocomplete="off" autocapitalize="off" minlength="4" maxlength="16" required><input id="sifre2" type="password" aria-label="Password" placeholder="Password" autocomplete="off" minlength="4" maxlength="16" required><button>Make a new account</button></form>
+    <form id="yetki"><input id="kr" aria-label="Character name" placeholder="Your character's name" autocomplete="off" required><button>Make admin (F9)</button></form></section>
+  <section id="kayitlar"><h3>Save</h3><button id="indir">Download the save</button><button id="yukle">Load a save</button></section>
+  <p id="ms" role="status"></p><button id="tam">Full screen</button><button id="kapat" class="buyuk">Back to the game</button></dialog>
+<input id="dosya" type="file" accept=".mt2kayit" hidden aria-hidden="true">
+<script src="depo.js"></script><script src="ag.js"></script><script src="qr.js"></script><script src="oda.js"></script><script src="dokun.js"></script><script src="istemci.js"></script><script src="sayfa.js"></script></html>

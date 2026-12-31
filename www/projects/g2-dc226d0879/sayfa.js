@@ -1,0 +1,105 @@
+// The page of the web client: menu, the server worker, friends, the two halves of a split screen, and the game itself.
+//   ?oda=123456  joins that room   ?yari=1|2  a half of the split screen (made by this page itself)
+//   for tests: ?sunucusuz only the client   ?boy=1280x720 fixed size   ?gizli full speed in a hidden tab   ?hemen starts without the menu
+(async () => {
+  const Q = new URLSearchParams(location.search), $ = i => document.getElementById(i), K = window.kayit = { log: [], hata: [], sunucu: [] };
+  const say = t => { $('s').textContent = t; }, ac = (...i) => { for (const x of ['ana', 'hesapform', 'yeniden']) $(x).hidden = !i.includes(x); $('d').hidden = false; }, yari = Number(Q.get('yari')) || 0;
+  if (Q.has('gizli')) {
+    const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 16)']))), q = new Map(); let n = 0;
+    window.requestAnimationFrame = f => { q.set(++n, f); return n; }; window.cancelAnimationFrame = i => q.delete(i);
+    w.onmessage = () => { const a = [...q.values()]; q.clear(); for (const f of a) f(performance.now()); };
+  }
+  addEventListener('error', e => { const x = e.error; if (K.coktu || !window.M || !(x instanceof WebAssembly.RuntimeError || x instanceof WebAssembly.Exception)) return; K.coktu = true; K.hata.push('COKTU ' + (x.stack || x)); say('The game stopped unexpectedly. Your character is saved; restart and go on.'); ac('yeniden'); });
+  // The files are encrypted; the key is the part of the link after #k= and is never sent to a server.
+  const ANAHTAR = (location.hash.match(/k=([\w-]{43})/) || [])[1] || localStorage.getItem('mt2-anahtar') || '';
+  if (!ANAHTAR) { say('This page opens with a private link.'); $('d').hidden = false; return; }
+  localStorage.setItem('mt2-anahtar', ANAHTAR); const prog = () => prog.d ??= mt2Depo('prog/', ANAHTAR, { bellek: 1 });
+  if (window.isSecureContext && navigator.serviceWorker && !yari) navigator.serviceWorker.register('sw.js').catch(() => { });
+  $('yeniden').onclick = () => location.reload();
+
+  // ---- the server: in this page, or a friend's
+  let hub = null, sunucu = null, bekleyen = new Map(), no = 0, kanal = null;
+  const cevap = (n, v) => { bekleyen.get(n)?.(v); bekleyen.delete(n); };
+  const sor = window.mt2Sor = (tur, v) => yari ? parent.mt2Sor(tur, v) : new Promise(ok => { bekleyen.set(++no, ok); if (kanal) kanal.gonder({ soru: { [tur]: v }, no }); else isci.postMessage({ [tur]: v, no }); });
+  const sunucuAc = () => sunucu ??= new Promise((ok, yok) => {
+    const isci = window.isci = new Worker('sunucu/isci.js' + (Q.get('harita') ? '?harita=' + encodeURIComponent(Q.get('harita')) : '') + '#' + ANAHTAR); hub = mt2Hub(m => isci.postMessage(m));
+    isci.onmessage = ({ data: m }) => {
+      if (m.ag) return hub.gelen(m); if (m.log) return K.sunucu.push(m.log);
+      if (m.no !== undefined) return cevap(m.no, m.hesap ?? m.yetki ?? m.hata ?? ''); if (m.dosya) return dosyaVer(m.dosya); if (m.yenile) return location.reload(); if (m.hata) { K.hata.push(m.hata); $('ms').textContent = 'That did not work: ' + m.hata; return; }
+      Object.assign(K, m); if (m.hazir) ok(); if (m.acik) yok(new Error('The game is open in another tab. Close that one first.'));
+    };
+    isci.onerror = e => yok(new Error('The server could not start: ' + e.message));
+  });
+  const odayaGir = async kod => {
+    say('Joining the room...'); let kapandi = false;
+    kanal = await mt2Oda.katil(kod, 'Player', { gelen: m => m.cevap !== undefined ? cevap(m.no, m.cevap) : hub.gelen(m), koptu: () => { if (kapandi) return; kapandi = true; hub.hepsiBitti(); say('The connection to your friend was lost. Your character is saved in their game.'); ac('yeniden'); } });
+    hub = mt2Hub(m => kanal.gonder(m)); sunucu = Promise.resolve(); $('kayitlar').hidden = $('arkadas').hidden = $('yetki').hidden = true;
+  };
+  const kopru = window.mt2Yeni = () => { let k; const a = mt2Kopru(m => k.gelen(m)); k = hub.yeni(m => a.gelen(m)); return a; };
+
+  // ---- reads a sentence aloud with the voice of the device
+  window.mt2Soyle = t => { const s = window.speechSynthesis; if (!s) return; s.cancel(); const u = new SpeechSynthesisUtterance(t), v = s.getVoices().filter(x => /^en[-_]/i.test(x.lang)); u.voice = v.find(x => /GB/i.test(x.lang) && x.localService) || v.find(x => x.localService) || v[0] || null; u.lang = u.voice?.lang || 'en-GB'; u.rate = .9; s.speak(u); };
+
+  // ---- the game
+  const oyna = async ag => {
+    const canvas = $('canvas'), tam = devicePixelRatio > 1 && matchMedia('(pointer:coarse)').matches ? Math.min(devicePixelRatio, 1.5) : 1, boy = Q.get('boy')?.split('x').map(Number) || (() => { const w = innerWidth * tam, h = innerHeight * tam, k = Math.max(1, 800 / w, 600 / h); return [Math.round(w * k), Math.round(h * k)]; })();
+    canvas.width = boy[0]; canvas.height = boy[1];
+    const fit = () => { const k = Math.min(innerWidth / canvas.width, innerHeight / canvas.height); canvas.style.width = canvas.width * k + 'px'; canvas.style.height = canvas.height * k + 'px'; }; fit(); addEventListener('resize', fit);
+    say('Loading the game...'); const [E, D, wasm] = await Promise.all([mt2Depo('veri/', ANAHTAR, { bellek: 24 }), mt2Depo('../m2-89a9173a55/veri/', ANAHTAR, { bellek: matchMedia('(pointer:coarse)').matches || yari ? 72 : 160 }), prog().then(d => d.oku('istemci.wasm'))]);
+    const M = window.M = await mt2Istemci({ mt2DxtYok: Q.has('dxtyok'), locateFile: () => URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' })), canvas, mt2Ag: ag, print: t => K.log.push(t), printErr: t => { K.hata.push(t); console.warn(t); }, bitti: () => { say('The game is closed.'); ac('yeniden'); }, acilamadi: () => { throw new Error('The game could not start.'); } });
+    for (const n in E.dosyalar) delete D.dosyalar[n]; mt2Dosya(M.FS, '/oyun', D); mt2Dosya(M.FS, '/oyun', E); M.dosya = D;
+    M.FS.writeFile('/oyun/metin2.cfg', `WIDTH ${boy[0]}\nHEIGHT ${boy[1]}\nBPP 32\nFREQUENCY 60\nSOFTWARE_CURSOR 0\nOBJECT_CULLING 1\nVISIBILITY 3\nMUSIC_VOLUME 0.500\nVOICE_VOLUME 5\nGAMMA 3\nIS_SAVE_ID 0\nSAVE_ID 0\nWINDOWED 1\nUSE_DEFAULT_IME 0\nSOFTWARE_TILING 0\nSHADOW_LEVEL 0\n`);
+    say('Starting the server...'); await sunucu; say('Starting the game...'); await new Promise(r => setTimeout(r, 30));
+    const t = performance.now(); M.callMain([]); K.acilisMs = Math.round(performance.now() - t); $('d').hidden = true; if (Q.has('dokun') || matchMedia('(any-pointer:coarse)').matches) mt2Dokun(M, canvas); if (!yari) $('ust').hidden = false; canvas.focus(); if (hesap) girisYaz(hesap);
+  };
+  const dene = f => async e => { e?.preventDefault?.(); const d = document.querySelectorAll('#d button'); d.forEach(x => x.disabled = true); try { await f(e); } catch (x) { K.hata.push(String(x.stack || x)); console.error(x); say(x.message || 'Something went wrong.'); if (window.M || sunucu) ac('yeniden'); else ac('ana'); } finally { d.forEach(x => x.disabled = false); } };
+  // The account is written into the game's own login screen. It is remembered once it has worked.
+  const YER = () => 'gm2-hesap' + (yari || '') + (kanal ? '-oda' : ''), hatirla = () => { try { return JSON.parse(localStorage.getItem(YER())); } catch { return null; } }; let hesap = null;
+  const girisYaz = async h => {
+    const bek = ms => new Promise(r => setTimeout(r, ms)), tus = (c, d) => { const b = new TextEncoder().encode(c + '\0'), p = M._malloc(b.length); M.HEAPU8.set(b, p); M._mt2_olay_tus(p, d); M._free(p); }, bas = async (c, k) => { tus(c, 1); M._mt2_olay_harf(k); await bek(60); tus(c, 0); await bek(60); };
+    for (let i = 0; !M._mt2_yaziyor(); i++) { if (i > 200) return; await bek(100); } await bek(600);
+    for (const c of h.ad) M._mt2_olay_harf(c.codePointAt(0)); await bek(200); await bas('Tab', 9); for (const c of h.sifre) M._mt2_olay_harf(c.codePointAt(0)); await bek(200); await bas('Enter', 13);
+    for (let i = 0; i < 300; i++) { await bek(200); if (M._mt2_asama() > 1) { localStorage.setItem(YER(), JSON.stringify(h)); return; } }
+  };
+  let sonra = null;
+  let baska = false; const basla = async f => { sonra = f; ac(); say('Starting the server...'); await sunucu; if (!kanal && !K.hesapSayisi) localStorage.removeItem(YER()); hesap = baska ? null : hatirla(); if (hesap || Q.has('hemen')) return f();
+    const ilk = !kanal && !K.hesapSayisi; say(''); $('hesapyazi').textContent = kanal ? 'To play in your friend\'s game you need an account there.' : ilk ? 'There is no account in this browser yet. Make one for yourself.' : 'Which account do you want to play with?'; $('hesapvar').hidden = ilk; $('hesapac').classList.toggle('buyuk', ilk); ac('hesapform'); $('ad').focus(); };
+  const tek = () => { ac(); return oyna(kopru()); };
+  const bolunmus = () => {
+    $('d').hidden = true; $('canvas').hidden = true; $('ust').hidden = false; const b = document.createElement('div'); b.id = 'bolme';
+    for (const i of [1, 2]) { const f = document.createElement('iframe'); f.title = 'Player ' + i; f.src = '?yari=' + i + (Q.has('gizli') ? '&gizli' : '') + '#k=' + ANAHTAR; f.allow = 'fullscreen; gamepad; autoplay'; b.append(f); } $('ust').before(b);
+  };
+  const katil = dene(async () => { ac(); await odayaGir($('kod').value.trim()); await basla(tek); });
+  $('oyna').onclick = dene(() => { sunucuAc(); return basla(tek); }); $('bol').onclick = dene(() => { sunucuAc(); return basla(bolunmus); }); $('katilform').onsubmit = katil;
+  $('degis').onclick = dene(() => { baska = true; sunucuAc(); return basla(tek); }); $('hesapform').onsubmit = dene(async e => { const h = { ad: $('ad').value.trim(), sifre: $('sifre').value }; if (e.submitter?.id !== 'hesapvar') { const r = await sor('hesap', h); if (r) { say(r); return; } } $('sifre').value = ''; hesap = h; await sonra(); });
+
+  // ---- the menu inside the game
+  const M_ = $('menu'), ms = t => { $('ms').textContent = t; }, dugme = (el, f) => { const g = async e => { e.preventDefault(); el.disabled = true; try { await f(); } catch (x) { console.error(x); ms(x.message || 'Something went wrong.'); } finally { el.disabled = false; } }; if (el.tagName === 'FORM') el.onsubmit = g; else el.onclick = g; };
+  $('menuac').onclick = () => { ms(''); M_.showModal(); }; $('kapat').onclick = () => M_.close(); M_.addEventListener('close', () => $('canvas').focus());
+  let oda = null; const adres = () => { const u = new URL(location.href); u.search = '?oda=' + oda.kod; u.hash = 'k=' + ANAHTAR; return u.href; };
+  dugme($('odaac'), async () => {
+    if (oda) return; ms('Opening the room...');
+    oda = await mt2Oda.kur({
+      yeni: (gonder, ad) => { let hesap = 0; const k = hub.yeni(gonder); return { gelen: async m => { if (m.ag) return k.gelen(m); const h = m.soru.hesap; if (h && ++hesap <= 5) gonder({ cevap: await sor('hesap', { ad: String(h.ad), sifre: String(h.sifre) }), no: m.no }); else gonder({ cevap: 'That is not allowed.', no: m.no }); }, bitti: () => k.bitti() }; },
+      degisti: a => { $('gelenler').textContent = a.length ? `Friends connected: ${a.length}` : 'Nobody is connected right now.'; },
+    });
+    $('odakod').textContent = oda.kod; $('qr').innerHTML = mt2QrSvg(adres()); $('oda').hidden = false; $('odaac').hidden = true; ms('');
+  });
+  dugme($('kopyala'), async () => { await navigator.clipboard.writeText(adres()); ms('The link is copied.'); });
+  dugme($('yenihesap'), async () => { const r = await sor('hesap', { ad: $('ad2').value.trim(), sifre: $('sifre2').value }); ms(r || 'The account is ready. Leave the game and log in with it.'); if (!r) $('yenihesap').reset(); });
+  dugme($('yetki'), async () => { const r = await sor('yetki', $('kr').value.trim()); ms(r || 'Done. It works after you reload the page and log in.'); });
+  const dosyaVer = b => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b])); a.download = 'grammar-metin2-' + new Date().toISOString().slice(0, 10) + '.mt2kayit'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); ms('The save file is downloaded.'); };
+  $('indir').onclick = () => isci.postMessage({ indir: 1 }); $('yukle').onclick = () => $('dosya').click();
+  $('kayitac').onclick = () => $('dosya').click();
+  $('dosya').onchange = async e => { const f = e.target.files[0]; if (!f) return; e.target.value = ''; const y = t => { say(t); ms(t); }; if (!confirm('The save in this browser will be replaced by the file you chose. Go on?')) return; try { y('Loading the save...'); await sunucuAc(); isci.postMessage({ yukle: new Uint8Array(await f.arrayBuffer()) }); } catch (x) { y(x.message); } };
+  $('tam').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => ms('This device does not support full screen.')); M_.close(); };
+
+  if (yari) return dene(async () => {
+    sunucu = Promise.resolve(); hesap = hatirla() || (yari === 1 ? JSON.parse(localStorage.getItem('gm2-hesap') || 'null') : null); const git = () => { ac(); return oyna(parent.mt2Yeni()); }; if (hesap) return git();
+    sonra = git; say(''); $('hesapyazi').textContent = 'Which account does player ' + yari + ' use?'; ac('hesapform');
+  })();
+  if (Q.has('sunucusuz')) { sunucu = Promise.resolve(); return dene(() => oyna(null))(); }
+  if (Q.has('hemen')) return dene(async () => { sunucuAc(); await sunucu; await tek(); })();
+  if (Q.has('oda')) { $('kod').value = Q.get('oda'); return katil(); }
+  $('degis').hidden = !hatirla(); if (hatirla()) $('oyna').textContent = 'Play (' + hatirla().ad + ')'; say(''); ac('ana');
+})();
