@@ -34,7 +34,7 @@ const F = { vt: MT2Vt, db: MT2_db, game: MT2_game };
   const yetkiVer = ad => {
     if (!/^[A-Za-z0-9]{2,24}$/.test(ad)) return 'This character name is not valid.';
     const q = (db, x) => { const r = s.vt.sor(db, x); if (r.err) throw new Error(r.err); return r.rows; };
-    const c = q('player', `SELECT account_id,name FROM player WHERE name='${ad}'`)[0]; if (!c) return 'Bu adda bir karakter yok.';
+    const c = q('player', `SELECT account_id,name FROM player WHERE name='${ad}'`)[0]; if (!c) return 'There is no character with this name.';
     const a = q('account', `SELECT login FROM account WHERE id=${Number(c[0] ?? c.account_id)}`)[0], login = a[0] ?? a.login;
     q('common', `DELETE FROM gmlist WHERE mName='${ad}'`);
     q('common', `INSERT INTO gmlist (mAccount,mName,mContactIP,mServerIP,mAuthority) VALUES ('${login}','${ad}','','ALL','IMPLEMENTOR')`); return '';

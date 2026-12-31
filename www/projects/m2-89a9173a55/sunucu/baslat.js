@@ -9,7 +9,7 @@ const parts = maps => ({
   ch1: { js: 'game', files: { CONFIG: 'HOSTNAME: channel1\nCHANNEL: 1\nCHECK_VERSION_SERVER: 0\nPORT: 13000\nP2P_PORT: 13010\nMAP_ALLOW: ' + (maps) + '\nMAX_LEVEL: 99\nCHECK_MULTIHACK: 0\nPACKAGE_ENABLE: 0\nEMPIRE_LANGUAGE_CHECK: 0\n' + common } },
 });
 globalThis.mt2Baslat = async function (opt) {
-  const log = opt.log, vt = await mt2VtAc(opt.factory('vt'), opt.vtFiles), run = [], hatalar = new Map(), P = parts(opt.maps || ALL);
+  const log = opt.log, vt = await mt2VtAc(opt.factory('vt'), opt.vtFiles), run = [], hatalar = new Map(), P = parts(opt.maps || ALL), ip = opt.ip || '127.0.0.1';
   if (opt.kayit) log(`kayit: ${vt.aktar(opt.kayit)} satir`);
   vt.hata = (n, q, r) => { const k = new TextDecoder('latin1').decode(r.slice(24, 440)); hatalar.set(k, (hatalar.get(k) || 0) + 1); };
   for (const n of opt.want || Object.keys(P)) {
@@ -22,7 +22,7 @@ globalThis.mt2Baslat = async function (opt) {
       const parts = to.split('/'); for (let i = 3; i < parts.length; i++) { const x = parts.slice(0, i).join('/'); if (!dirs.has(x)) { dirs.add(x); FS.mkdir(x); } }
       FS.writeFile(to, d, { canOwn: true });
     }
-    for (const [f, s] of Object.entries(p.files)) FS.writeFile('/c/' + f, s);
+    for (const [f, s] of Object.entries(p.files)) FS.writeFile('/c/' + f, s.replaceAll('127.0.0.1', ip));   // the address the game is told to go to
     let r; try { r = m.callMain(p.js === 'game' ? ['-v'] : []); } catch (e) { log(`[${n}] DURDU ${e.stack || e}`); r = -1; }
     run.push({ n, m, dead: r !== undefined, ms: Math.round(performance.now() - t), max: 0, sum: 0, since: performance.now() });
     log(`[${n}] acilis ${run.at(-1).ms} ms`);

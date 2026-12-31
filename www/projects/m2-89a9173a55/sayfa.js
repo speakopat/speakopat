@@ -39,9 +39,11 @@
 
   // ---- the game
   const oyna = async ag => {
-    const canvas = $('canvas'), tam = devicePixelRatio > 1 && matchMedia('(pointer:coarse)').matches ? Math.min(devicePixelRatio, 1.5) : 1, boy = Q.get('boy')?.split('x').map(Number) || (() => { const w = innerWidth * tam, h = innerHeight * tam, k = Math.max(1, 800 / w, 600 / h); return [Math.round(w * k), Math.round(h * k)]; })();
+    const canvas = $('canvas'), tam = devicePixelRatio > 1 && matchMedia('(pointer:coarse)').matches ? Math.min(devicePixelRatio, 1.5) : 1, sabit = Q.get('boy')?.split('x').map(Number), olc = () => { const w = innerWidth * tam, h = innerHeight * tam, k = Math.max(1, 800 / w, 600 / h); return [Math.round(w * k), Math.round(h * k)]; }, boy = sabit || olc();
     canvas.width = boy[0]; canvas.height = boy[1];
     const fit = () => { const k = Math.min(innerWidth / canvas.width, innerHeight / canvas.height); canvas.style.width = canvas.width * k + 'px'; canvas.style.height = canvas.height * k + 'px'; }; fit(); addEventListener('resize', fit);
+    // Full screen, a larger window, a turned phone: in the world the game itself takes the new size (elsewhere the picture is only scaled). Not while somebody writes: that is the keyboard of the phone.
+    let once = ''; if (!sabit) setInterval(() => { const M = window.M; if (!M?._mt2_olay_boyut || K.coktu || M._mt2_asama() !== 4 || M._mt2_yaziyor()) return; const b = olc(), yeni = b + ''; if (yeni === once && (b[0] !== canvas.width || b[1] !== canvas.height)) { M._mt2_olay_boyut(b[0], b[1]); fit(); } once = yeni; }, 400);
     say('Oyun yükleniyor…'); const [D, wasm] = await Promise.all([mt2Depo('veri/', ANAHTAR, { bellek: matchMedia('(pointer:coarse)').matches || yari ? 72 : 160 }), prog().then(d => d.oku('istemci.wasm'))]);
     const M = window.M = await mt2Istemci({ mt2DxtYok: Q.has('dxtyok'), locateFile: () => URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' })), canvas, mt2Ag: ag, print: t => K.log.push(t), printErr: t => { K.hata.push(t); console.warn(t); }, bitti: () => { say('Oyun kapandı.'); ac('yeniden'); }, acilamadi: () => { throw new Error('Oyun açılamadı.'); } });
     mt2Dosya(M.FS, '/oyun', D); M.dosya = D;
@@ -88,7 +90,7 @@
   const dosyaVer = b => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b])); a.download = 'metin2-' + new Date().toISOString().slice(0, 10) + '.mt2kayit'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); ms('Kayıt dosyası indirildi.'); };
   $('indir').onclick = () => isci.postMessage({ indir: 1 }); $('yukle').onclick = () => $('dosya').click();
   $('kayitac').onclick = () => $('dosya').click();
-  $('dosya').onchange = async e => { const f = e.target.files[0]; if (!f) return; e.target.value = ''; const y = t => { say(t); ms(t); }; if (!confirm('Bu tarayıcıdaki kayıt, seçtiğin dosyayla değiştirilecek. Devam edilsin mi?')) return; try { y('Kayıt yükleniyor…'); await sunucuAc(); isci.postMessage({ yukle: new Uint8Array(await f.arrayBuffer()) }); } catch (x) { y(x.message); } };
+  $('dosya').onchange = async e => { const f = e.target.files[0]; if (!f) return; e.target.value = ''; const y = t => { say(t); ms(t); }; if (!confirm('Bu tarayıcıdaki kayıt, seçtiğin dosyayla değiştirilecek. Devam edilsin mi?')) return; try { y('Kayıt yükleniyor…'); await sunucuAc(); const v = new Uint8Array(await f.arrayBuffer()); for (const x of ['', 1, 2]) localStorage.removeItem('mt2-hesap' + x); isci.postMessage({ yukle: v }); } catch (x) { y(x.message); } };
   $('tam').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => ms('Bu cihaz tam ekranı desteklemiyor.')); M_.close(); };
 
   if (yari) return dene(async () => {
