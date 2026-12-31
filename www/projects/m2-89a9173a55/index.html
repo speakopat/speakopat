@@ -1,0 +1,28 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><title>Offline Metin2</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="sayfa.css">
+<canvas id="canvas" tabindex="0"></canvas>
+<main id="d" data-menu>
+  <h1>Offline Metin2</h1><p id="s" role="status"></p>
+  <div id="ana" hidden>
+    <button class="buyuk" id="oyna">Oyna</button>
+    <form id="katilform"><label for="kod">Arkadaşının oda kodu</label><div class="sira"><input id="kod" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" placeholder="6 rakam" required><button>Katıl</button></div></form>
+    <button id="degis" hidden>Başka hesapla oyna</button>
+    <button id="bol">Ekranı böl (iki oyuncu)</button>
+    <button id="kayitac">Kayıt dosyası yükle</button>
+  </div>
+  <form id="hesapform" hidden><p id="hesapyazi"></p>
+    <label for="ad">Kullanıcı adı</label><input id="ad" autocomplete="off" autocapitalize="off" spellcheck="false" minlength="4" maxlength="16" required>
+    <label for="sifre">Şifre</label><input id="sifre" type="password" autocomplete="off" minlength="4" maxlength="16" required>
+    <p class="ince">4-16 harf ve rakam, Türkçe harf yok. Hesap yalnızca oyunun içinde kullanılır; başka yerde kullandığın bir şifreyi yazma.</p>
+    <button class="buyuk" id="hesapvar">Hesabım var, gir</button><button id="hesapac">Yeni hesap aç ve oyna</button></form>
+  <button id="yeniden" hidden>Yeniden başlat</button>
+</main>
+<div id="ust" data-menu hidden><button id="menuac" aria-label="Oyun menüsü">☰</button></div>
+<dialog id="menu" aria-labelledby="mb"><h2 id="mb">Oyun menüsü</h2>
+  <section id="arkadas"><h3>Birlikte oyna</h3><button id="odaac">Arkadaşlarını çağır</button><div id="oda" hidden><p>Kod: <strong id="odakod"></strong></p><div id="qr"></div><button id="kopyala">Bağlantıyı kopyala</button><p id="gelenler" role="status">Henüz kimse katılmadı.</p><p class="ince">Oyun bu sekmede çalışır. Sekmeyi kapatırsan arkadaşların da çıkar.</p></div></section>
+  <section><h3>Hesap</h3><form id="yenihesap"><input id="ad2" aria-label="Kullanıcı adı" placeholder="Kullanıcı adı" autocomplete="off" autocapitalize="off" minlength="4" maxlength="16" required><input id="sifre2" type="password" aria-label="Şifre" placeholder="Şifre" autocomplete="off" minlength="4" maxlength="16" required><button>Yeni hesap aç</button></form>
+    <form id="yetki"><input id="kr" aria-label="Karakter adı" placeholder="Karakterinin adı" autocomplete="off" required><button>Yönetici yap (F9)</button></form></section>
+  <section id="kayitlar"><h3>Kayıt</h3><button id="indir">Kaydı indir</button><button id="yukle">Kayıt yükle</button></section>
+  <p id="ms" role="status"></p><button id="tam">Tam ekran</button><button id="kapat" class="buyuk">Oyuna dön</button></dialog>
+<input id="dosya" type="file" accept=".mt2kayit" hidden aria-hidden="true">
+<script src="depo.js"></script><script src="ag.js"></script><script src="qr.js"></script><script src="oda.js"></script><script src="dokun.js"></script><script src="istemci.js"></script><script src="sayfa.js"></script></html>

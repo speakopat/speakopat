@@ -1,0 +1,26 @@
+:root{color-scheme:dark;--alt:#12100d;--kart:#1d1914;--cizgi:#4a3b22;--altin:#e2b75c;--yazi:#efe7d8;--ince:#b9ab91}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#000;color:var(--yazi);font:16px/1.5 system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+canvas{position:fixed;inset:0;margin:auto;display:block;outline:0;touch-action:none;-webkit-user-select:none;user-select:none}
+main{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:20px;background:radial-gradient(circle at 50% 20%,#2b2115,var(--alt) 65%)}
+main>div,main>form{width:min(360px,100%);display:grid;gap:12px}
+h1{margin:0;font:700 clamp(28px,6vw,44px)/1.1 Georgia,serif;color:var(--altin)}h2,h3{margin:0;color:var(--altin);font-family:Georgia,serif}h3{font-size:16px}p{margin:0;text-wrap:pretty}#s{text-align:center;max-width:40ch}
+.ince{color:var(--ince);font-size:14px}
+button,input{font:inherit;color:inherit;min-height:44px;border-radius:8px;border:1px solid var(--cizgi);background:var(--kart);padding:8px 14px;width:100%}
+button{cursor:pointer}button:hover{border-color:var(--altin)}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--altin);outline-offset:2px}
+.buyuk{background:var(--altin);color:#1b1408;border-color:var(--altin);font-weight:700}
+form{display:grid;gap:8px}.sira{display:grid;grid-template-columns:1fr auto;gap:8px}.sira button{width:auto}#kod{font-size:20px;letter-spacing:.2em}
+#ust{position:fixed;top:max(4px,env(safe-area-inset-top));left:50%;transform:translateX(-50%)}#menuac{width:44px;min-height:36px;padding:0;background:#0008;opacity:.75}
+dialog{border:1px solid var(--cizgi);border-radius:12px;background:var(--alt);color:inherit;width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:16px}dialog[open]{display:grid;gap:14px}dialog::backdrop{background:#0009}
+section{display:grid;gap:8px}#oda{display:grid;gap:8px}#odakod{font-size:28px;letter-spacing:.15em;color:var(--altin)}#qr svg{display:block;width:min(220px,100%);margin:auto;border-radius:8px}
+#bolme{position:fixed;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:2px;background:var(--cizgi)}#bolme iframe{border:0;width:100%;height:100%;background:#000}@media(orientation:portrait){#bolme{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
+#dokun{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none;--b:clamp(44px,11vmin,64px);-webkit-user-select:none;user-select:none;touch-action:none}
+#dokun>*{pointer-events:auto}#dokun button{width:auto;min-width:var(--b);min-height:44px;padding:4px 8px;font-size:14px;background:#120f0ba6;border-color:#e2b75c80;touch-action:none}#dokun .basik{background:var(--altin);color:#1b1408}
+#cubuk{position:absolute;left:14px;bottom:64px;width:calc(var(--b)*2.4);height:calc(var(--b)*2.4);border-radius:50%;border:2px solid #e2b75c80;background:#120f0b59;display:grid;place-items:center;touch-action:none}#cubuk i{width:44%;height:44%;border-radius:50%;background:#e2b75cb3}
+#eylem{position:absolute;right:12px;bottom:64px;display:grid;grid-template-columns:auto auto;gap:8px;justify-items:end;align-items:end}#dokun .vur{grid-row:span 3;grid-column:2;width:calc(var(--b)*1.6);height:calc(var(--b)*1.6);border-radius:50%;font-size:18px;font-weight:700}
+#yuva{position:absolute;right:calc(var(--b)*3.6);bottom:64px;display:grid;grid-template-columns:repeat(4,44px);gap:6px}#dokun #yuva button{min-width:44px;padding:0}
+#pencere{position:absolute;left:12px;top:35%;display:grid;grid-template-columns:auto auto;gap:8px;justify-items:start;justify-content:start}#daha{grid-column:1/-1}#daha{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#120f0be6;border:1px solid var(--cizgi);border-radius:10px;padding:8px}
+#yazi{position:absolute;left:50%;top:4px;transform:translateX(-50%);width:min(560px,96%);grid-template-columns:1fr auto auto}#dokun #yazi button{background:var(--kart)}
+body:not(.oyunda) :is(#cubuk,#eylem,#yuva,#dahaac,#daha){display:none!important}body:not(.oyunda,.yazar) #pencere{display:none!important}body.yazar #pencere{top:12px}
+body.sade :is(#eylem,#yuva){display:none!important}
+@media(orientation:portrait){#yuva{right:12px;bottom:calc(64px + var(--b)*2.8)}}
